@@ -1,80 +1,88 @@
-# MPT Optimiser
+<h1 align="center">MPT Optimiser</h1>
 
-## Web development
+<p align="center">A browser-based portfolio optimiser for South African investors. See how to rebalance your JSE holdings and what the trades could cost.</p>
 
-The Svelte web app requires Node.js 22.12 or newer in the 22.x line, or
-Node.js 24 or newer, and npm. The Python development requirements install
-pre-commit.
+<p align="center">
+  <a href="https://github.com/andrewboyley/mpt-optimiser/actions/workflows/ci.yml"><img src="https://github.com/andrewboyley/mpt-optimiser/actions/workflows/ci.yml/badge.svg?branch=main" alt="GitHub Actions CI status on main"></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#portfolio-workflow">Portfolio workflow</a> ·
+  <a href="#development">Development</a> ·
+  <a href="#documentation">Documentation</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+## Quick start
+
+Requires npm and Node.js 22.12+ on the 22.x line, or Node.js 24+.
 
 ```sh
+git clone https://github.com/andrewboyley/mpt-optimiser.git
+cd mpt-optimiser
 npm ci
-python -m pip install -r requirements-dev.txt
-pre-commit install
 npm run dev
+```
+
+Open the URL printed by Vite to manage holdings in this local preview.
+The Vite server does not serve `/api/history`. To try the full rebalance
+workflow offline with synthetic market data, put `chromium` and Netlify CLI
+26.2.0 on your `PATH`, then run `npm run test:rebalance`. The
+[browser testing guide](docs/browser-testing.md) also covers the separate
+opt-in live-provider check.
+
+## Portfolio workflow
+
+1. **Add your JSE holdings.** Enter a ticker and its current value in ZAR, or
+   import a `ticker,value` CSV. The legacy ticker-indexed `amount` format is
+   also accepted; exports use `ticker,value`.
+2. **Set cash and fees.** Enter the cash you plan to invest before any sale
+   proceeds, plus your buy and sell fee rates and per-trade minimums. Fee
+   fields start blank. Estimates use your inputs and may differ from
+   transaction-level EasyEquities charges.
+3. **Review the rebalance.** The app calculates hierarchical risk parity
+   (HRP) target weights in your browser and estimates buys, sells, fees and
+   remaining cash. Trades are for manual review; the app never places orders.
+
+The app keeps one ZAR portfolio in your browser. Only the ticker is sent in a
+market-history request; holding values, available cash, and fees stay in your
+browser. History is cached in IndexedDB. Refresh is user-initiated, and a
+one-year analysis window requires explicit opt-in. The app does not model
+broker accounts, withdrawals or FX.
+
+### Market data status
+
+The Netlify endpoint validates JSE instrument identity, currency and timezone,
+then uses Yahoo Finance adjusted closes. A valid ticker does not guarantee
+broker eligibility. Complete session coverage alone does not verify returns.
+The [verification report](docs/market-data-verification.md) records an NPN
+dividend-adjustment discrepancy and the independent evidence needed before a
+private pilot. Yahoo usage rights and separate approval for publication remain
+open.
+
+## Development
+
+The Svelte and TypeScript frontend builds to `dist/`. Portfolio calculations
+run in the browser; the Netlify function handles market-data requests.
+
+```sh
 npm run lint
 npm run format:check
 npm run check
 npm run build
 ```
 
-Install `just` using its official installation instructions. The equivalent
-everyday commands are available through `just`:
+The [`Justfile`](Justfile) also provides `just dev`, `just lint`,
+`just format-check`, `just check`, and `just build`. To install the hooks that
+lint and format-check staged JavaScript, TypeScript and Svelte files:
 
 ```sh
-just dev
-just lint
-just format-check
-just check
-just build
+python -m pip install -r requirements-dev.txt
+pre-commit install
 ```
 
-Oxlint checks JavaScript and TypeScript; Oxfmt checks JavaScript, TypeScript,
-and Svelte (Svelte formatting uses Oxfmt's bundled Prettier backend and the
-installed Svelte package). `svelte-check` remains the Svelte/TypeScript
-typecheck. The pre-commit.com hooks run lint and format checks only on staged
-JS/TS/Svelte files. To check files added by integrations or sibling worktrees,
-run `just lint`, `just format-check`, `just check`, and `just build` after
-integration. The HRP reference fixture and its optional Python generator are
-documented in [`tests/README-hrp.md`](tests/README-hrp.md).
-
-The production build is static and written to `dist/`. The UI SDK Svelte and
-core packages are installed for the browser workflow.
-
-## Local portfolio workflow
-
-Run `npm run dev`, then manage one ZAR portfolio in that browser's local
-storage. Enter JSE ticker identifiers; Yahoo metadata must confirm the exact
-JSE instrument, ZAc/ZAR currency and Johannesburg timezone. A valid ticker does
-not imply broker eligibility. Holdings import accepts
-`ticker,value` and the legacy ticker-indexed `amount` CSV. Export uses
-`ticker,value`. History is requested only for held symbols and cached in that
-browser's IndexedDB; refresh is user-initiated, and the one-year analysis
-window is an explicit opt-in.
-
-Enter buy/sell fee rates and per-trade minimums yourself before analysis.
-Fields start blank because no broker defaults are assumed. Published charges
-are documented in
-[`docs/2026-12-04-easyequities-fees-scope-research.md`](docs/2026-12-04-easyequities-fees-scope-research.md);
-the estimates use only the values entered and may not match published charges
-or transaction-level costs. Resulting trades are ZAR estimates for manual
-review only; the app has no broker connection, and its `cashToInvest` amount is
-the planned investment before net planned sale proceeds.
-
-The market-data endpoint dynamically validates JSE identity and uses Yahoo's
-adjusted closes only; corporate actions or differences from raw closes do not
-cause fallback or rejection. Yahoo usage rights and adjustment accuracy remain
-release concerns documented in
-[`docs/2026-12-04-yahoo-netlify-function-policy.md`](docs/2026-12-04-yahoo-netlify-function-policy.md).
-The bounded XJSE calendar and explicit stale-data policy are described in
-[`docs/market-data-policy.md`](docs/market-data-policy.md). Neither successful
-retrieval nor a complete calendar match by itself proves trustworthy returns.
-
-The browser workflow differs from the legacy prototype: it uses adjusted
-prices instead of legacy `Close` values, applies fees to proposed trades rather
-than subtracting a uniform fee from daily returns, and does not model broker
-accounts, withdrawals, FX, or order execution.
-
-## Local verification and release boundaries
+### Tests
 
 ```sh
 npm run test:unit
@@ -82,31 +90,50 @@ npm run test:history
 npm run test:rebalance
 ```
 
-Start Vite with `npm run dev -- --host 127.0.0.1 --port 4179 --strictPort`,
-then run `npm run test:portfolio` and `npm run test:playwright` in a separate
-terminal.
+For the portfolio and Playwright browser checks, start Vite in one terminal:
 
-The rebalance end-to-end check runs local Netlify with test-only synthetic
-calendar prices and verifies cache miss/hit, explicit stale use, and request
-contents/sizes. It is not a live-provider or production-deployment test. The
-Playwright e2e mocks `/api/history` with captured dates and synthetic prices,
-checks IndexedDB reuse, and blocks all external requests. See
-[`docs/browser-testing.md`](docs/browser-testing.md) for agent-browser
-exploration and the separately opted-in live recipe. The
-unit history-adapter tests verify malformed tickers are rejected without
-calling Yahoo. Run the typecheck and static build as
-well; no production deploy is authorized by these local checks.
+```sh
+npm run dev -- --host 127.0.0.1 --port 4179 --strictPort
+```
 
-Publishing requires separate approval.
+Then run these in another:
+
+```sh
+npm run test:portfolio
+npm run test:playwright
+```
+
+The portfolio, history and rebalance runners require `chromium` on `PATH`.
+Playwright uses its installed Chromium or falls back to system Chromium.
+These suites use captured session dates or synthetic fixtures without querying
+live market data. See the [CI workflow](.github/workflows/ci.yml) for the runner
+setup.
+
+## Documentation
+
+| Topic | Reference |
+| --- | --- |
+| Session calendar, cache freshness and stale data | [Market-data policy](docs/market-data-policy.md) |
+| Data accuracy and provider usage rights | [Verification report](docs/market-data-verification.md) · [Yahoo and Netlify policy](docs/2026-12-04-yahoo-netlify-function-policy.md) |
+| Fee scope and published charges | [EasyEquities fee research](docs/2026-12-04-easyequities-fees-scope-research.md) |
+| Browser tests and live smoke procedure | [Browser testing guide](docs/browser-testing.md) |
+| Independent optimiser comparison | [Python HRP reference](tests/README-hrp.md) |
 
 ## Legacy Python archive
 
-The former Python CLI, Streamlit prototype, and notebook are preserved on
-[`origin/archive/legacy-python`](https://github.com/andrewboyley/mpt-optimiser/tree/archive/legacy-python)
-at commit `601db627c766771a2bcb3b373b1b742c48f4b9e3`.
+The former CLI, Streamlit prototype and notebook are preserved on
+[`archive/legacy-python`](https://github.com/andrewboyley/mpt-optimiser/tree/archive/legacy-python)
+at `601db627c766771a2bcb3b373b1b742c48f4b9e3`. The web app differs from the
+prototype by using adjusted closes and applying fees to proposed trades rather
+than daily returns.
 
-## Next milestone
+Before making the repository public, review the saved notebook outputs and
+captured market-data fixtures in the reachable Git history for privacy and
+redistribution rights.
 
-The [market-data verification report](docs/market-data-verification.md)
-records the initial ETF5IT and NPN checks and the evidence needed for a private
-pilot.
+## Contributing and license
+
+See the [contribution guide](CONTRIBUTING.md) to open an issue or propose a
+change. Report vulnerabilities privately using the [security policy](SECURITY.md).
+The project's own code is licensed under the [MIT License](LICENSE). That license
+does not grant rights to redistribute third-party market data.
