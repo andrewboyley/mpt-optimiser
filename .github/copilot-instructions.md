@@ -1,67 +1,11 @@
-# MPT-Optimizer AI Instructions
+# MPT Optimiser
 
-## Project Architecture
+Follow the repository guidance in [AGENTS.md](../AGENTS.md) and use OpenSpec for changes.
 
-This is a **Modern Portfolio Theory (MPT) optimizer** transitioning from Jupyter notebook prototypes to a production Streamlit web application. The project implements portfolio optimization using hierarchical risk parity (HRP) algorithms.
+- `src/App.svelte` is the browser entry point for holdings, analysis, and trade review. Holdings stay in browser local storage; price history is cached in IndexedDB through `src/history.ts`.
+- Keep portfolio calculations in the domain modules (`src/hrp.ts`, `src/trade-plan.ts`) independent of Svelte, storage, and market-data providers.
+- `netlify/functions/history.mjs` serves `/api/history`. For changes to retrieval, caching, or freshness, read [the market-data policy](../docs/market-data-policy.md). Requests to this route carry ticker identifiers only.
 
-### Core Components
+Use `npm run dev` for UI development and `just dev` for local Netlify function integration. Run `npm run lint`, `npm run format:check`, `npm run check`, `npm run test:unit`, and `npm run build` for web changes. See [browser testing](../docs/browser-testing.md) for offline browser checks; live-provider smoke tests require explicit opt-in.
 
-- **`app.py`** - Main Streamlit application entry point with UI dialogs and forms
-- **`old/`** - Legacy prototype code with working optimization algorithms (reference only)
-
-### Key Patterns
-
-**Model Design**: The `Portfolio` and `Position` classes follow strict validation patterns:
-- All monetary values must be non-negative
-- Ticker symbols are auto-uppercased and validated for uniqueness
-- `datetime` tracking built into state changes
-- Properties like `total_value` return `None` when data is incomplete
-
-**Streamlit Integration**: Uses `@st.dialog` decorators for modal forms. The current `app.py` has incomplete form handling - positions are created but not persisted to the portfolio instance.
-
-**Data Flow**: 
-1. UI collects ticker/shares via Streamlit forms
-2. Models validate and store positions
-3. (Missing) Price fetching and optimization integration
-4. (Missing) Results display and portfolio management
-
-## Development Context
-
-**Migration Status**: The project is mid-refactor from notebook-based development (`old/mpt.ipynb`) to structured web app. Legacy code in `old/ui.py` contains working optimization logic using:
-- `yfinance_cache` for price data
-- `pypfopt.HRPOpt` for portfolio optimization  
-- pandas DataFrames for data manipulation
-
-**Missing Integration**: The new Streamlit app (`app.py`) doesn't yet integrate with:
-- Price fetching functionality from legacy code
-- Portfolio optimization algorithms
-- Data persistence beyond in-memory models
-
-## Key Dependencies
-
-From legacy code analysis:
-- **streamlit** - Web UI framework
-- **yfinance_cache** - Cached Yahoo Finance data (performance optimization)
-- **pypfopt** - Portfolio optimization library (HRP algorithms)
-- **pandas** - Data manipulation for price histories
-- **tqdm** - Progress bars for data fetching
-
-## Development Workflow
-
-**Running the app**: `streamlit run app.py`
-
-**Data Sources**: Historical price data comes from Yahoo Finance via `yfinance_cache`. The `old/request_cache.sqlite` file caches API responses to avoid rate limits during development.
-
-**Testing**: No formal test framework detected. Validation logic is embedded in model constructors.
-
-## AI Agent Guidance
-
-When working on this codebase:
-
-1. **Preserve model validation** - The `Portfolio` and `Position` classes have careful validation logic that should be maintained
-2. **Reference legacy patterns** - Look at `old/ui.py` and `old/mpt.ipynb` for working optimization implementations
-3. **Complete the integration** - The main gap is connecting the new models to price fetching and optimization algorithms
-4. **Follow Streamlit patterns** - Use `@st.dialog`, form submissions, and session state appropriately
-5. **Handle async data** - Price fetching and optimization can be slow; consider progress indicators and caching
-
-The project structure suggests a clean separation between data models, business logic, and UI - continue this pattern when adding features.
+For the former Python entry points, see the [legacy archive](../README.md#legacy-python-archive).

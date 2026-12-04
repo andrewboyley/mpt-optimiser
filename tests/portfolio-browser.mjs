@@ -1,9 +1,10 @@
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // Start the dev server separately; this runner uses an isolated browser profile.
-const profile = await mkdtemp("/tmp/opencode/portfolio-browser-");
+const profile = await mkdtemp(join(tmpdir(), "portfolio-browser-"));
 const browser = spawn(
   "chromium",
   [

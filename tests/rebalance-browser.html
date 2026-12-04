@@ -133,7 +133,23 @@
             () => doc().body.textContent.replace(/\s+/g, " ").includes("(1-year window)"),
             "one-year analysis should require and honor explicit selection",
           );
-          assert(requestEntries().length === 2, "one-year analysis should reuse cached series");
+          const successfulEntries = requestEntries();
+          assert(successfulEntries.length === 2, "one-year analysis should reuse cached series");
+          const successfulSymbols = successfulEntries.map((entry) =>
+            new URL(entry.name).searchParams.get("symbol"),
+          );
+          assert(
+            successfulSymbols.includes("ETF5IT") && successfulSymbols.includes("STX40"),
+            "successful fixture histories should stay isolated by symbol",
+          );
+          const bodyBytes = successfulEntries.reduce(
+            (sum, entry) => sum + entry.encodedBodySize,
+            0,
+          );
+          assert(
+            bodyBytes > 0,
+            "same-origin fixture responses should expose encoded payload sizes",
+          );
 
           await set("Ticker", "UNKNOWN");
           await set("Value (ZAR)", "50");
@@ -153,15 +169,6 @@
             "requests must contain only a market-data symbol",
           );
           assert(
-            new Set(urls.map((url) => url.searchParams.get("symbol"))).size === 2,
-            "successful fixture histories should stay isolated by symbol",
-          );
-          const bodyBytes = requestEntries().reduce((sum, entry) => sum + entry.encodedBodySize, 0);
-          assert(
-            bodyBytes > 0,
-            "same-origin fixture responses should expose encoded payload sizes",
-          );
-          assert(
             doc().documentElement.scrollWidth <= doc().documentElement.clientWidth,
             `application overflows narrow viewport (${doc().documentElement.clientWidth}/${doc().documentElement.scrollWidth}px): ${[
               ...doc().querySelectorAll("body *"),
@@ -179,7 +186,7 @@
           await new Promise((resolve) =>
             window.addEventListener("continue-rebalance-test", resolve, { once: true }),
           );
-          result.textContent = `PASS cache miss/hit, explicit stale and one-year paths, fees, request privacy, ${urls.length} requests/${bodyBytes} encoded response bytes`;
+          result.textContent = `PASS cache miss/hit, explicit stale and one-year paths, fees, request privacy, ${successfulEntries.length} successful requests/${bodyBytes} encoded response bytes`;
         } catch (error) {
           result.textContent = "FAIL " + error.message;
           window.__keyboardProbeReady = true;

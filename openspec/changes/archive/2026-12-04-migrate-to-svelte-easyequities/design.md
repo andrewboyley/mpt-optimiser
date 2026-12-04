@@ -1,10 +1,10 @@
 ## Context
 
-`main.py` and `portfolio/portfolio.py` persist ticker/value holdings. `old/ui.py` adds Yahoo-backed price retrieval, Python HRP, and a trade plan, but uses `Close` without establishing its adjustment semantics and subtracts a uniform fee estimate from daily returns. See the [migration research](../../../docs/2026-12-04-frontend-migration-exploration.md) and [Yahoo research](../../../docs/2026-12-04-yahoo-market-data-research.md).
+`main.py` and `portfolio/portfolio.py` persist ticker/value holdings. `old/ui.py` adds Yahoo-backed price retrieval, Python HRP, and a trade plan, but uses `Close` without establishing its adjustment semantics and subtracts a uniform fee estimate from daily returns. See the [migration research](../../../../docs/2026-12-04-frontend-migration-exploration.md) and [Yahoo research](../../../../docs/2026-12-04-yahoo-market-data-research.md).
 
 An unauthenticated Yahoo chart probe for `ETF5IT.JO` returned 1,248 usable adjusted closes from a five-year request, with 748 usable rows from 4 December 2023 onward. Yahoo reported `ZAc`; the last timestamp had a null close. Adjusted and raw closes matched in the sample and no corporate actions were returned. That verifies technical availability in the probe, not independent adjustment accuracy. Neither tested Yahoo host returned an allow-origin header for a Netlify-style origin. Proceed under the agreed Yahoo-use assumption and verify technical behaviour during implementation.
 
-The subsequent [local Netlify smoke check](../../../docs/2026-12-04-yahoo-netlify-smoke-npn.md) confirmed the NPN split event against independent sources but found that Yahoo's adjusted close materially under-adjusted a confirmed dividend. The cause and independent total-return accuracy remain unresolved. Yahoo remains the selected source; successful retrieval does not establish trustworthy adjusted history.
+The subsequent [local Netlify smoke check](../../../../docs/2026-12-04-yahoo-netlify-smoke-npn.md) confirmed the NPN split event against independent sources but found that Yahoo's adjusted close materially under-adjusted a confirmed dividend. The cause and independent total-return accuracy remain unresolved. Yahoo remains the selected source; successful retrieval does not establish trustworthy adjusted history.
 
 ## Goals / Non-Goals
 

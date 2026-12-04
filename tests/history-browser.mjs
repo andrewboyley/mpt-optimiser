@@ -1,10 +1,11 @@
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const profile = await mkdtemp("/tmp/opencode/history-browser-");
+const profile = await mkdtemp(join(tmpdir(), "history-browser-"));
 const serverUrl = "http://127.0.0.1:4297";
 const server = spawn(
   process.execPath,

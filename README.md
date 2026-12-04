@@ -1,12 +1,10 @@
 # MPT Optimiser
 
-<https://docs.python-guide.org/writing/structure/>
-
 ## Web development
 
-The Svelte web app is under development alongside the existing Python entry
-points. It requires Node.js 22.12 or newer in the 22.x line, or Node.js 24
-or newer, and npm.
+The Svelte web app requires Node.js 22.12 or newer in the 22.x line, or
+Node.js 24 or newer, and npm. The Python development requirements install
+pre-commit.
 
 ```sh
 npm ci
@@ -36,7 +34,8 @@ installed Svelte package). `svelte-check` remains the Svelte/TypeScript
 typecheck. The pre-commit.com hooks run lint and format checks only on staged
 JS/TS/Svelte files. To check files added by integrations or sibling worktrees,
 run `just lint`, `just format-check`, `just check`, and `just build` after
-integration. Existing Python files and fixtures are not reformatted.
+integration. The HRP reference fixture and its optional Python generator are
+documented in [`tests/README-hrp.md`](tests/README-hrp.md).
 
 The production build is static and written to `dist/`. The UI SDK Svelte and
 core packages are installed for the browser workflow.
@@ -81,8 +80,11 @@ accounts, withdrawals, FX, or order execution.
 npm run test:unit
 npm run test:history
 npm run test:rebalance
-npm run test:playwright
 ```
+
+Start Vite with `npm run dev -- --host 127.0.0.1 --port 4179 --strictPort`,
+then run `npm run test:portfolio` and `npm run test:playwright` in a separate
+terminal.
 
 The rebalance end-to-end check runs local Netlify with test-only synthetic
 calendar prices and verifies cache miss/hit, explicit stale use, and request
@@ -95,10 +97,16 @@ unit history-adapter tests verify malformed tickers are rejected without
 calling Yahoo. Run the typecheck and static build as
 well; no production deploy is authorized by these local checks.
 
-Publishing requires separate approval. Before removing any legacy files,
-confirm the preservation branch, remote, and exact file scope; push the
-preservation branch and verify it before an approved removal.
+Publishing requires separate approval.
 
-## Todo
+## Legacy Python archive
 
-- [ ] Implement some sort of system architecture. MVC or something
+The former Python CLI, Streamlit prototype, and notebook are preserved on
+[`origin/archive/legacy-python`](https://github.com/andrewboyley/mpt-optimiser/tree/archive/legacy-python)
+at commit `601db627c766771a2bcb3b373b1b742c48f4b9e3`.
+
+## Next milestone
+
+The [market-data verification report](docs/market-data-verification.md)
+records the initial ETF5IT and NPN checks and the evidence needed for a private
+pilot.
