@@ -119,18 +119,6 @@ setup.
 | Browser tests and live smoke procedure | [Browser testing guide](docs/browser-testing.md) |
 | Independent optimiser comparison | [Python HRP reference](tests/README-hrp.md) |
 
-## Legacy Python archive
-
-The former CLI, Streamlit prototype and notebook are preserved on
-[`archive/legacy-python`](https://github.com/andrewboyley/mpt-optimiser/tree/archive/legacy-python)
-at `601db627c766771a2bcb3b373b1b742c48f4b9e3`. The web app differs from the
-prototype by using adjusted closes and applying fees to proposed trades rather
-than daily returns.
-
-Before making the repository public, review the saved notebook outputs and
-captured market-data fixtures in the reachable Git history for privacy and
-redistribution rights.
-
 ## Contributing and license
 
 See the [contribution guide](CONTRIBUTING.md) to open an issue or propose a
