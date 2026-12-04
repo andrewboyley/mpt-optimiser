@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.23.0
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run check
+      - run: npm run test:unit
+      - run: npm run build
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.23.0
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Install pinned Netlify CLI
+        run: |
+          npm install --global netlify-cli@26.2.0
+          netlify --version
+      - name: Expose Playwright Chromium to existing browser runners
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          ln -s "$(node -e 'process.stdout.write(require("playwright").chromium.executablePath())')" "$RUNNER_TEMP/bin/chromium"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Start Vite for the portfolio browser smoke test
+        run: |
+          ./node_modules/.bin/vite --host 127.0.0.1 --port 4179 --strictPort &
+          vite_pid=$!
+          trap 'kill "$vite_pid" 2>/dev/null || true; wait "$vite_pid" 2>/dev/null || true' EXIT
+          node --input-type=module -e '
+            for (let i = 0; i < 100; i++) {
+              try {
+                if ((await fetch("http://127.0.0.1:4179/tests/portfolio-browser.html")).ok) process.exit(0);
+              } catch {}
+              await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            throw new Error("Vite did not become ready");
+          '
+          npm run test:portfolio
+          npm run test:playwright
+      - run: npm run test:history
+      - run: npm run test:rebalance

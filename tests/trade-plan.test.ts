@@ -1,0 +1,133 @@
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import { planTrades, type FeeAssumption } from "../src/trade-plan.ts";
+import { optimiseHrp } from "../src/hrp.ts";
+
+const noFee: FeeAssumption = { ratePercent: 0, minimumZar: 0 };
+
+test("trade fee estimates round to cents and honor editable per-trade minimums", () => {
+  const result = planTrades({
+    holdings: { A: 100 },
+    targetWeights: { A: 0, B: 1 },
+    cashToInvest: 0,
+    sellFee: { ratePercent: 0.25, minimumZar: 0.01 },
+    buyFee: { ratePercent: 0.25, minimumZar: 0.01 },
+  });
+  assert.deepEqual(
+    result.trades.map(({ ticker, side, grossZar, estimatedFeeZar }) => ({
+      ticker,
+      side,
+      grossZar,
+      estimatedFeeZar,
+    })),
+    [
+      { ticker: "A", side: "sell", grossZar: 100, estimatedFeeZar: 0.25 },
+      { ticker: "B", side: "buy", grossZar: 99.5, estimatedFeeZar: 0.25 },
+    ],
+  );
+  assert.equal(result.residualCashZar, 0);
+  assert.equal(result.estimateOnly, true);
+});
+
+test("one-cent trades use minimums and buys never exceed proceeds", () => {
+  const result = planTrades({
+    holdings: { A: 0.01 },
+    targetWeights: { A: 0, B: 1 },
+    cashToInvest: 0,
+    sellFee: { ratePercent: 0, minimumZar: 0.01 },
+    buyFee: noFee,
+  });
+  assert.equal(result.trades[0].estimatedFeeZar, 0.01);
+  assert.equal(result.trades[0].cashImpactZar, 0);
+  assert.equal(result.trades.filter(({ side }) => side === "buy").length, 0);
+});
+
+test("the initial investment amount and net sales cover purchases plus estimated fees", () => {
+  const result = planTrades({
+    holdings: { A: 80, B: 20 },
+    targetWeights: { A: 0.25, B: 0.75 },
+    cashToInvest: 10,
+    sellFee: { ratePercent: 0.25, minimumZar: 0.01 },
+    buyFee: { ratePercent: 0.25, minimumZar: 0.01 },
+  });
+  const sells = result.trades.filter(({ side }) => side === "sell");
+  const buys = result.trades.filter(({ side }) => side === "buy");
+  assert.ok(
+    sells.every(({ ticker, grossZar }) => grossZar <= { A: 80, B: 20 }[ticker as "A" | "B"]),
+  );
+  assert.ok(
+    buys.reduce((sum, trade) => sum + trade.grossZar + trade.estimatedFeeZar, 0) <=
+      result.cashToInvestZar +
+        sells.reduce((sum, trade) => sum + trade.grossZar - trade.estimatedFeeZar, 0),
+  );
+  assert.equal(result.residualCashZar, 0);
+});
+
+test("invalid weights, money, and editable fee assumptions fail closed", () => {
+  const base = {
+    holdings: { A: 1 },
+    targetWeights: { A: 1 },
+    cashToInvest: 0,
+    buyFee: noFee,
+    sellFee: noFee,
+  };
+  assert.throws(() => planTrades({ ...base, targetWeights: { A: 0.9 } }), /sum to one/);
+  assert.throws(() => planTrades({ ...base, cashToInvest: -1 }), /Cash/);
+  assert.throws(() => planTrades({ ...base, cashToInvest: Infinity }), /Cash/);
+  assert.throws(() => planTrades({ ...base, cashToInvest: 1e20 }), /cent precision/);
+  assert.throws(
+    () => planTrades({ ...base, buyFee: { ratePercent: NaN, minimumZar: 0 } }),
+    /fee assumptions/,
+  );
+  assert.throws(
+    () =>
+      planTrades({
+        ...base,
+        holdings: { A: 0.01 },
+        targetWeights: { A: 0, B: 1 },
+        sellFee: { ratePercent: 0, minimumZar: 1 },
+      }),
+    /exceeds/,
+  );
+});
+
+test("changing trade fee estimates cannot change HRP inputs or weights", () => {
+  const returns = { A: [0.01, -0.02, 0.03, -0.01], B: [-0.02, 0.01, -0.01, 0.02] };
+  const original = structuredClone(returns);
+  const weightsBefore = optimiseHrp(returns);
+  const holdings = { A: 50, B: 50 };
+  planTrades({
+    holdings,
+    targetWeights: weightsBefore,
+    cashToInvest: 0,
+    buyFee: noFee,
+    sellFee: noFee,
+  });
+  planTrades({
+    holdings,
+    targetWeights: weightsBefore,
+    cashToInvest: 0,
+    buyFee: { ratePercent: 1, minimumZar: 0.05 },
+    sellFee: { ratePercent: 1, minimumZar: 0.05 },
+  });
+  assert.deepEqual(returns, original);
+  assert.deepEqual(optimiseHrp(returns), weightsBefore);
+});
+
+test("local HRP weights feed a manual cash-to-invest trade plan with explicit fees", () => {
+  const weights = optimiseHrp({
+    ETF5IT: [0.01, -0.02, 0.03, -0.01],
+    STX40: [-0.02, 0.01, -0.01, 0.02],
+  });
+  const plan = planTrades({
+    holdings: { ETF5IT: 100, STX40: 100 },
+    targetWeights: weights,
+    cashToInvest: 25,
+    buyFee: { ratePercent: 0.25, minimumZar: 0.5 },
+    sellFee: { ratePercent: 0.4, minimumZar: 1 },
+  });
+  assert.ok(Math.abs(Object.values(weights).reduce((sum, weight) => sum + weight, 0) - 1) < 1e-12);
+  assert.equal(plan.cashToInvestZar, 25);
+  assert.equal(plan.estimateOnly, true);
+  assert.ok(plan.trades.every(({ estimatedFeeZar }) => estimatedFeeZar > 0));
+});

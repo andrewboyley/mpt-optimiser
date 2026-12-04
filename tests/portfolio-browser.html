@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Portfolio browser workflow</title>
+  </head>
+  <body>
+    <pre id="result">RUNNING</pre>
+    <iframe title="Application" src="/"></iframe>
+    <script>
+      const frame = document.querySelector("iframe");
+      const result = document.querySelector("#result");
+      const wait = () => new Promise((resolve) => setTimeout(resolve, 100));
+      const doc = () => frame.contentDocument;
+      const field = (name) => {
+        const label = [...doc().querySelectorAll("label")].find((label) =>
+          label.textContent.trim().startsWith(name),
+        );
+        if (!label) throw Error(`Missing field: ${name}`);
+        return label.control || label.querySelector("input, select");
+      };
+      const set = async (name, value) => {
+        const input = field(name);
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        await wait();
+      };
+      const setRapidly = (name, values) => {
+        const input = field(name);
+        for (const value of values) {
+          input.value = value;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      };
+      const click = async (text) => {
+        const button = [...doc().querySelectorAll("button")].find(
+          (button) => button.textContent.trim() === text,
+        );
+        if (!button) throw Error(`Missing button: ${text}`);
+        button.click();
+        await wait();
+      };
+      const upload = async (text, accepted) => {
+        const input = field("Import holdings CSV");
+        const original = frame.contentWindow.confirm;
+        frame.contentWindow.confirm = () => accepted;
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([text], "holdings.csv", { type: "text/csv" }));
+        input.files = transfer.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        await wait();
+        frame.contentWindow.confirm = original;
+      };
+      const assert = (condition, message) => {
+        if (!condition) throw Error(message);
+      };
+      frame.onload = async () => {
+        let stage = "initial load";
+        try {
+          frame.onload = null;
+          stage = "access iframe storage";
+          const store = () => frame.contentWindow.localStorage;
+          const confirm = frame.contentWindow.confirm;
+          store().setItem(
+            "portfolio-ZAR",
+            JSON.stringify({ holdings: [{ ticker: "ETF5IT", value: 100 }], cash: 20 }),
+          );
+          store().setItem(
+            "portfolio-TFSA",
+            JSON.stringify({ holdings: [], cash: 75, buyFee: 0.2 }),
+          );
+          frame.contentWindow.confirm = () => false;
+          frame.contentWindow.location.reload();
+          await new Promise((resolve) => (frame.onload = resolve));
+          await wait();
+          assert(
+            store().getItem("portfolio-ZAR") && store().getItem("portfolio-TFSA"),
+            "declining reset must preserve both legacy records",
+          );
+          assert(
+            !doc().body.textContent.includes("ETF5IT: 100"),
+            "legacy records must not silently merge",
+          );
+          assert(
+            !doc().body.textContent.includes("Account"),
+            "single portfolio must not expose account selection",
+          );
+          frame.contentWindow.confirm = confirm;
+          frame.contentWindow.__latestPortfolio = null;
+          frame.contentWindow.addEventListener("portfoliochange", (event) => {
+            frame.contentWindow.__latestPortfolio = event.detail;
+          });
+          await set("Ticker", "ETF5IT");
+          await set("Value", "1200");
+          await click("Add holding");
+          await set("Cash to invest", "250");
+          await set("Buy fee (%)", "0.25");
+          await set("Sell fee (%)", "0.5");
+          assert(
+            frame.contentWindow.__latestPortfolio?.cashToInvest === 250 &&
+              frame.contentWindow.__latestPortfolio?.holdings[0]?.ticker === "ETF5IT" &&
+              frame.contentWindow.__latestPortfolio?.buyFee === 0.25,
+            "portfoliochange must expose the current portfolio shape",
+          );
+          assert(
+            doc().body.textContent.includes("ETF5IT: 1200"),
+            "supported ticker must be addable",
+          );
+          await set("Ticker", "STXNDQ");
+          await set("Value", "333");
+          await click("Add holding");
+          assert(
+            doc().body.textContent.includes("STXNDQ: 333"),
+            "supported ETF tickers must be accepted",
+          );
+          await set("Ticker", "UNKNOWN");
+          await set("Value", "27");
+          await click("Add holding");
+          assert(
+            doc().body.textContent.includes("UNKNOWN: 27"),
+            "valid user-entered JSE ticker must be addable",
+          );
+          await set("Ticker", "../BAD");
+          await click("Add holding");
+          assert(
+            doc().body.textContent.includes("valid JSE ticker"),
+            "malformed ticker must be rejected",
+          );
+          await upload("ticker,value\nETF5IT,321\nSTX40,44\n", true);
+          assert(
+            doc().body.textContent.includes("ETF5IT: 321") &&
+              doc().body.textContent.includes("STX40: 44"),
+            "current CSV must import",
+          );
+          await upload("ticker,amount\nSTXEMG,99\n", false);
+          assert(
+            doc().body.textContent.includes("ETF5IT: 321"),
+            "cancelled import must preserve holdings",
+          );
+          await upload("ticker,amount\nSTXEMG,-1\n", true);
+          assert(
+            doc().body.textContent.includes("row 2") &&
+              doc().body.textContent.includes("ETF5IT: 321"),
+            "invalid CSV must preserve holdings",
+          );
+          await upload("ticker,value\nSTXWDM,22\n../UNKNOWN,12\n", true);
+          assert(
+            doc().body.textContent.includes("row 3") &&
+              doc().body.textContent.includes("ETF5IT: 321"),
+            "whole file must validate before replacement",
+          );
+          await upload("ticker,amount\nSTXNDQ,999\n", true);
+          const link = [...doc().querySelectorAll("a")].find(
+            (a) => a.textContent.trim() === "Export holdings CSV",
+          );
+          const csv = await (await fetch(link.href)).text();
+          assert(csv.trim() === "ticker,value\nSTXNDQ,999", "export must use current format");
+          await upload(csv, true);
+          assert(doc().body.textContent.includes("STXNDQ: 999"), "current export must round-trip");
+          setRapidly("Cash to invest", ["251", "252", "253"]);
+          await wait();
+          assert(
+            JSON.parse(store().getItem("portfolio")).cashToInvest === 253,
+            "rapid edits must persist the latest value",
+          );
+          const storage = frame.contentWindow.Storage.prototype;
+          const originalSetItem = storage.setItem;
+          storage.setItem = () => {
+            throw new DOMException("quota", "QuotaExceededError");
+          };
+          await set("Cash to invest", "300");
+          assert(
+            doc().body.textContent.includes("Unable to save"),
+            "storage write errors must be visible",
+          );
+          assert(
+            JSON.parse(store().getItem("portfolio")).cashToInvest === 253,
+            "failed save must preserve the previous stored value",
+          );
+          storage.setItem = originalSetItem;
+          await set("Cash to invest", "253");
+          assert(
+            !doc().body.textContent.includes("Unable to save"),
+            "successful save retry clears the storage error",
+          );
+          frame.contentWindow.location.reload();
+          await new Promise((resolve) => (frame.onload = resolve));
+          await wait();
+          assert(doc().body.textContent.includes("STXNDQ: 999"), "holdings survive reload");
+          assert(field("Cash to invest").value === "253", "cash setting survives reload");
+          assert(
+            field("Buy fee (%)").value === "0.25" && field("Sell fee (%)").value === "0.5",
+            "fee settings survive reload",
+          );
+          frame.contentWindow.confirm = () => false;
+          await click("Clear holdings");
+          assert(
+            doc().body.textContent.includes("STXNDQ: 999"),
+            "cancelled clear preserves holdings",
+          );
+          frame.contentWindow.confirm = () => true;
+          await click("Clear holdings");
+          assert(
+            !doc().body.textContent.includes("STXNDQ: 999"),
+            "confirmed clear removes holdings",
+          );
+          store().setItem(
+            "portfolio",
+            JSON.stringify({
+              holdings: [],
+              cash: 250,
+              addedCash: 30,
+              buyFee: 0.25,
+              sellFee: 0.5,
+            }),
+          );
+          frame.contentWindow.location.reload();
+          await new Promise((resolve) => (frame.onload = resolve));
+          await wait();
+          assert(
+            field("Cash to invest").value === "280",
+            "single-portfolio v1 migration combines cash and added cash",
+          );
+          await set("Cash to invest", "280");
+          const migrated = JSON.parse(store().getItem("portfolio"));
+          assert(
+            migrated.cashToInvest === 280 && !("cash" in migrated) && !("addedCash" in migrated),
+            "v1 migration saves one cash value",
+          );
+          store().removeItem("portfolio");
+          store().setItem(
+            "portfolio-ZAR",
+            JSON.stringify({ holdings: [{ ticker: "ETF5IT", value: 1 }], cash: 2 }),
+          );
+          store().setItem("portfolio-TFSA", JSON.stringify({ holdings: [], cash: 3 }));
+          frame.contentWindow.confirm = () => true;
+          frame.contentWindow.location.reload();
+          await new Promise((resolve) => (frame.onload = resolve));
+          await wait();
+          assert(
+            !store().getItem("portfolio-ZAR") && !store().getItem("portfolio-TFSA"),
+            "confirmed migration removes old records",
+          );
+          assert(
+            !doc().body.textContent.includes("ETF5IT: 1") && field("Cash to invest").value === "0",
+            "confirmed migration starts empty",
+          );
+          result.textContent =
+            "PASS single local portfolio, migration confirmation, reload and CSV workflows";
+        } catch (error) {
+          result.textContent = `FAIL (${stage}) ` + (error.stack || error.message);
+        }
+      };
+    </script>
+  </body>
+</html>

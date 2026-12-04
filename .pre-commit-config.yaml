@@ -1,0 +1,16 @@
+repos:
+  - repo: https://github.com/oxc-project/mirrors-oxlint
+    rev: v1.96.0
+    hooks:
+      - id: oxlint
+        name: oxlint (staged JS/TS/Svelte)
+        args: [--deny-warnings]
+        files: \.(js|jsx|mjs|cjs|ts|tsx|mts|cts|svelte)$
+  - repo: local
+    hooks:
+      - id: oxfmt
+        name: oxfmt check (staged JS/TS/Svelte)
+        entry: npx --no-install oxfmt --check
+        language: system
+        types: [file]
+        files: \.(js|jsx|mjs|cjs|ts|tsx|mts|cts|svelte)$

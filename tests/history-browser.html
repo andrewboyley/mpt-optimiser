@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>History browser verification</title>
+  </head>
+  <body>
+    <pre id="result">RUNNING</pre>
+    <script type="module">
+      import { alignHistory } from "/src/alignment.ts";
+      import { JSE_SESSIONS } from "/src/jseCalendar.ts";
+      import { getHistory } from "/src/history.ts";
+      import adapterOutput from "./fixtures/synthetic-history-series.json";
+      import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
+
+      const result = document.querySelector("#result");
+      const assert = (condition, message) => {
+        if (!condition) throw Error(message);
+      };
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const makeSeries = (symbol, retrievedAt, observations) => ({
+        provider: "yahoo",
+        symbol: `${symbol}.JO`,
+        currency: "ZAR",
+        sourceCurrency: "ZAc",
+        timezone: "Africa/Johannesburg",
+        adjustment: "adjusted-close",
+        retrievedAt,
+        observations,
+      });
+      const makeObservations = () =>
+        JSE_SESSIONS.map((date, index) => ({ date, close: 100 + index / 10 }));
+      const deleteDatabase = () =>
+        new Promise((resolve, reject) => {
+          const request = indexedDB.deleteDatabase("mpt-market-history");
+          request.onsuccess = resolve;
+          request.onerror = () => reject(request.error);
+        });
+
+      try {
+        await deleteDatabase();
+        const fixtureResult = await getHistory("ETF5IT", {
+          fetcher: async () => Response.json(adapterOutput),
+        });
+        assert(
+          fixtureResult.storageAvailable &&
+            !fixtureResult.stale &&
+            JSON.stringify(fixtureResult.series) === JSON.stringify(adapterOutput),
+          "browser history validator must accept the adapter-output fixture unchanged",
+        );
+        await deleteDatabase();
+        const rows = makeObservations();
+        assert(
+          JSE_SESSIONS.length === 1249 &&
+            JSE_SESSIONS[0] === "2023-01-03" &&
+            JSE_SESSIONS.at(-1) === "2027-12-31",
+          "bounded generated XJSE fixture must have its expected coverage",
+        );
+        let calls = 0;
+        const fetcher = async () => {
+          calls++;
+          return new Response(
+            JSON.stringify(makeSeries("ETF5IT", new Date().toISOString(), rows)),
+            { status: 200 },
+          );
+        };
+        const first = await getHistory("ETF5IT", { fetcher });
+        assert(calls === 1 && first.storageAvailable, "miss must fetch and persist in IndexedDB");
+        await getHistory("ETF5IT", { fetcher });
+        assert(calls === 1, "fresh cache reuse must not call the network");
+
+        let failed = false;
+        try {
+          await getHistory("ETF5IT", {
+            refresh: true,
+            fetcher: async () => {
+              throw Error("offline");
+            },
+          });
+        } catch {
+          failed = true;
+        }
+        assert(failed, "refresh failure must not silently use stale history");
+        const stale = await getHistory("ETF5IT", {
+          refresh: true,
+          allowStale: true,
+          fetcher: async () => {
+            throw Error("offline");
+          },
+        });
+        assert(
+          stale.stale && stale.series.observations.length === rows.length,
+          "explicit stale use must return the preserved full series",
+        );
+        const preserved = await getHistory("ETF5IT", { fetcher });
+        assert(!preserved.stale && calls === 1, "failed refresh must preserve reusable cache");
+
+        let releaseOld, releaseNew;
+        const old = new Promise((resolve) => (releaseOld = resolve));
+        const newer = new Promise((resolve) => (releaseNew = resolve));
+        const startedAt = new Date(Date.now() - 1000).toISOString();
+        const oldRequest = getHistory("ETF5IT", { refresh: true, fetcher: () => old });
+        await wait(0);
+        const newRequest = getHistory("ETF5IT", { refresh: true, fetcher: () => newer });
+        const revised = rows.map((row, i) => ({ ...row, close: row.close + 5 + i / 1000 }));
+        releaseNew(
+          new Response(JSON.stringify(makeSeries("ETF5IT", new Date().toISOString(), revised))),
+        );
+        await newRequest;
+        releaseOld(new Response(JSON.stringify(makeSeries("ETF5IT", startedAt, rows))));
+        await oldRequest;
+        const afterRace = await getHistory("ETF5IT", { fetcher });
+        assert(
+          afterRace.series.observations[0].close === revised[0].close,
+          "older concurrent refresh must not overwrite newer response",
+        );
+        let releaseConcurrentOld, releaseConcurrentNew;
+        const concurrentOld = new Promise((resolve) => (releaseConcurrentOld = resolve));
+        const concurrentNew = new Promise((resolve) => (releaseConcurrentNew = resolve));
+        const pendingOld = getHistory("ETF5IT", { refresh: true, fetcher: () => concurrentOld });
+        await wait(0);
+        const pendingNew = getHistory("ETF5IT", { refresh: true, fetcher: () => concurrentNew });
+        releaseConcurrentNew(new Response("unavailable", { status: 503 }));
+        try {
+          await pendingNew;
+        } catch {}
+        releaseConcurrentOld(
+          new Response(JSON.stringify(makeSeries("ETF5IT", new Date().toISOString(), rows))),
+        );
+        await pendingOld;
+        const afterFailedRace = await getHistory("ETF5IT", { fetcher });
+        assert(
+          afterFailedRace.series.observations[0].close === revised[0].close,
+          "an older in-flight response must not replace good cache when newer refresh fails",
+        );
+
+        const failingDatabase = {
+          open() {
+            throw Error("blocked");
+          },
+        };
+        const memory = await getHistory("STX40", {
+          database: failingDatabase,
+          fetcher: async () =>
+            new Response(JSON.stringify(makeSeries("STX40", new Date().toISOString(), rows))),
+        });
+        assert(
+          !memory.storageAvailable && memory.series.symbol === "STX40.JO",
+          "storage failure must still return fetched in-memory data",
+        );
+        await deleteDatabase();
+        let ttlCalls = 0;
+        const fetchedAt = Date.parse("2026-01-01T00:00:00Z");
+        const ttlFetcher = async () => {
+          ttlCalls++;
+          return new Response(
+            JSON.stringify(makeSeries("STXEMG", new Date(fetchedAt).toISOString(), rows)),
+          );
+        };
+        await getHistory("STXEMG", { now: fetchedAt, fetcher: ttlFetcher });
+        await getHistory("STXEMG", {
+          now: fetchedAt + 24 * 60 * 60 * 1000 - 1,
+          fetcher: ttlFetcher,
+        });
+        assert(ttlCalls === 1, "revalidation TTL must not expire before 24 hours");
+        await getHistory("STXEMG", { now: fetchedAt + 24 * 60 * 60 * 1000, fetcher: ttlFetcher });
+        assert(
+          ttlCalls === 2,
+          "24-hour revalidation must be independent of completed-session dates",
+        );
+        let malformed = false;
+        let malformedCalls = 0;
+        try {
+          await getHistory("../NPN", {
+            fetcher: async () => {
+              malformedCalls += 1;
+              return fetcher();
+            },
+          });
+        } catch {
+          malformed = true;
+        }
+        assert(
+          malformed && malformedCalls === 0,
+          "malformed ticker must be rejected before fetching",
+        );
+
+        const assetA = makeSeries("ETF5IT", new Date().toISOString(), rows);
+        const assetB = makeSeries("STX40", new Date().toISOString(), rows);
+        const asOf = { todayInJohannesburg: "2026-12-04" };
+        const syntheticStaleSeries = makeSeries(
+          "ETF5IT",
+          "2026-12-04T08:00:00Z",
+          syntheticSessionDates.map((date, index) => ({ date, close: 100 + index / 10 })),
+        );
+        const replay = alignHistory({ ETF5IT: syntheticStaleSeries }, 3, {
+          ...asOf,
+          allowStale: true,
+        });
+        assert(
+          replay.stale &&
+            replay.boundaryDate === "2023-12-01" &&
+            replay.endDate === "2026-12-02" &&
+            replay.returnDates.length === 748,
+          "synthetic stale history must support the full three-year window after explicit opt-in",
+        );
+        const aligned = alignHistory({ ETF5IT: assetA, STX40: assetB }, 3, asOf);
+        const oneYear = alignHistory({ ETF5IT: assetA, STX40: assetB }, 1, asOf);
+        assert(
+          aligned.dates.length === aligned.returnDates.length + 1,
+          "boundary observation must support first return",
+        );
+        assert(
+          oneYear.endDate === aligned.endDate && oneYear.startDate > aligned.startDate,
+          "one-year analysis must be explicit and use its own full boundary",
+        );
+        assert(
+          aligned.boundaryDate <= aligned.startDate && aligned.returnDates[0] > aligned.startDate,
+          "full window must include a pre-window boundary and exclude pre-window returns",
+        );
+        assert(
+          aligned.returnDates.length === 749,
+          "three-year minimum must equal actual XJSE sessions, not a percentage or fixed weekday estimate",
+        );
+        assert(
+          aligned.endDate === "2026-12-03" && !aligned.stale,
+          "the latest completed exchange session must be the effective end",
+        );
+        assert(
+          alignHistory({ ETF5IT: assetA, STX40: assetB }, 3, { todayInJohannesburg: "2026-12-05" })
+            .endDate === "2026-12-04",
+          "a completed Friday observation must remain usable over a weekend",
+        );
+        assert(
+          !JSE_SESSIONS.includes("2023-12-15") &&
+            !JSE_SESSIONS.includes("2024-05-29") &&
+            !JSE_SESSIONS.includes("2026-11-04"),
+          "ad hoc public holidays must not be expected as sessions",
+        );
+        assert(
+          !JSE_SESSIONS.includes("2024-12-16") &&
+            !JSE_SESSIONS.includes("2025-12-25") &&
+            !JSE_SESSIONS.includes("2026-12-16") &&
+            !JSE_SESSIONS.includes("2027-12-27"),
+          "officially closed JSE dates must be absent from expected sessions",
+        );
+        const dec2024 = rows.filter((row) => row.date <= "2024-12-13");
+        const holidayWindow = alignHistory({ ETF5IT: makeSeries("ETF5IT", "", dec2024) }, 1, {
+          todayInJohannesburg: "2024-12-17",
+        });
+        assert(
+          holidayWindow.endDate === "2024-12-13" && !holidayWindow.stale,
+          "the completed Friday before the 16 December JSE holiday is fresh, not stale",
+        );
+        assert(
+          aligned.returnDates.every(
+            (date, i) =>
+              aligned.returns.ETF5IT[i] ===
+              aligned.prices.ETF5IT[i + 1] / aligned.prices.ETF5IT[i] - 1,
+          ),
+          "returns must use same adjacent intervals",
+        );
+        assert(
+          aligned.returnDates.every(
+            (date) =>
+              aligned.prices.ETF5IT[aligned.dates.indexOf(date)] !== undefined &&
+              aligned.prices.STX40[aligned.dates.indexOf(date)] !== undefined,
+          ),
+          "assets must share each return endpoint",
+        );
+        assert(!aligned.dates.includes("2026-12-04"), "in-progress local session must be excluded");
+        let insufficient = false;
+        try {
+          alignHistory({ ETF5IT: makeSeries("ETF5IT", "", rows.slice(-100)) }, 3, asOf);
+        } catch {
+          insufficient = true;
+        }
+        assert(insufficient, "short history must fail instead of shortening the requested window");
+        let recentSessionMissing = false;
+        const withoutLast = rows.filter((row) => row.date !== "2026-12-03");
+        try {
+          alignHistory({ ETF5IT: makeSeries("ETF5IT", "", withoutLast) }, 3, asOf);
+        } catch (error) {
+          recentSessionMissing = error.message.includes("explicitly allow stale");
+        }
+        assert(
+          recentSessionMissing,
+          "missing latest expected session must require explicit stale selection",
+        );
+        const staleAlignment = alignHistory({ ETF5IT: makeSeries("ETF5IT", "", withoutLast) }, 3, {
+          ...asOf,
+          allowStale: true,
+        });
+        assert(
+          staleAlignment.stale &&
+            staleAlignment.endDate === "2026-12-02" &&
+            staleAlignment.returnDates.length ===
+              JSE_SESSIONS.filter(
+                (date) => date > staleAlignment.startDate && date <= staleAlignment.endDate,
+              ).length,
+          "stale selection must retain every expected return in its full historical window",
+        );
+        let missingMiddleSession = false;
+        const withGap = rows.filter((row) => row.date !== aligned.returnDates[20]);
+        try {
+          alignHistory({ ETF5IT: makeSeries("ETF5IT", "", withGap) }, 3, {
+            ...asOf,
+            allowStale: true,
+          });
+        } catch (error) {
+          missingMiddleSession = error.message.includes("missing expected JSE session");
+        }
+        assert(
+          missingMiddleSession,
+          "stale selection must not waive a missing session inside the analysis window",
+        );
+        let outsideCoverage = false;
+        try {
+          alignHistory({ ETF5IT: assetA }, 3, {
+            todayInJohannesburg: "2028-01-03",
+            allowStale: true,
+          });
+        } catch (error) {
+          outsideCoverage = error.message.includes("No confirmed JSE calendar");
+        }
+        assert(outsideCoverage, "calendar must fail closed outside confirmed coverage");
+        const duplicate = makeSeries("ETF5IT", "", [rows[0], rows[0]]);
+        let invalid = false;
+        try {
+          alignHistory({ ETF5IT: duplicate }, 1, asOf);
+        } catch {
+          invalid = true;
+        }
+        assert(invalid, "duplicate session dates must be rejected");
+
+        result.textContent = `PASS IndexedDB reuse, refresh/failure, explicit stale, concurrent ordering, memory fallback, equal-interval alignment; synthetic stale history at 2026-12-04 (${replay.returnDates.length} returns through ${replay.endDate})`;
+      } catch (error) {
+        result.textContent = "FAIL " + error.message;
+      }
+    </script>
+  </body>
+</html>

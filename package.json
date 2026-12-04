@@ -1,0 +1,33 @@
+{
+  "name": "mpt-optimiser-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "build": "vite build",
+    "test:unit": "node --experimental-strip-types --test tests/hrp.test.ts tests/trade-plan.test.ts tests/history.test.mjs",
+    "test:history": "node tests/history-browser.mjs",
+    "test:rebalance": "node tests/rebalance-browser.mjs",
+    "test:portfolio": "node tests/portfolio-browser.mjs",
+    "test:playwright": "node tests/playwright-e2e.mjs",
+    "lint": "oxlint src tests netlify",
+    "format:check": "oxfmt --check src tests netlify"
+  },
+  "dependencies": {
+    "@ui-sdk/core": "^0.1.0-beta.24",
+    "@ui-sdk/svelte": "^0.1.0-beta.24"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "playwright": "1.65.2",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.1"
+  }
+}
