@@ -1,0 +1,21 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "symbol": "ETF5IT.JO",
+          "exchangeName": "JNB",
+          "currency": "ZAc",
+          "timezone": "SAST",
+          "exchangeTimezoneName": "Africa/Johannesburg"
+        },
+        "timestamp": [1738537200, 1738623600, 1738710000],
+        "indicators": {
+          "quote": [{ "close": [4312, 5200, 5300] }],
+          "adjclose": [{ "adjclose": [4312, null, null] }]
+        }
+      }
+    ],
+    "error": null
+  }
+}

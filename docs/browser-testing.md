@@ -3,7 +3,7 @@
 ## Repeatable offline end-to-end test
 
 `npm run test:playwright` exercises an actual portfolio analysis in Chromium with
-a synthetic response built from the captured Yahoo JSE session-date fixture.
+a synthetic response with invented prices on dates from the repo’s XJSE calendar.
 The test fixes browser time, opts into stale history for the fixture's last
 session, checks the aligned window, and reruns analysis to prove IndexedDB
 avoids a second request. Playwright intercepts `/api/history`; it aborts and
@@ -57,6 +57,6 @@ separate risks.
 
 The local Netlify route smoke in `tests/rebalance-browser.mjs` uses malformed
 input (`../NPN`) and proves the production handler rejects it before Yahoo
-traffic. Captured dates are replayed with synthetic prices at the fixed
-2026-12-04 analysis date in `tests/history-browser.html`; neither check makes
-a live provider request.
+traffic. `tests/history-browser.html` checks stale alignment with the same
+calendar-derived dates and synthetic prices at the fixed 2026-12-04 analysis date.
+Neither check makes a live provider request.

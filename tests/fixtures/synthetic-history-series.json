@@ -1,0 +1,10 @@
+{
+  "provider": "yahoo",
+  "symbol": "ETF5IT.JO",
+  "currency": "ZAR",
+  "sourceCurrency": "ZAc",
+  "timezone": "Africa/Johannesburg",
+  "adjustment": "adjusted-close",
+  "retrievedAt": "2025-02-06T00:00:00.000Z",
+  "observations": [{ "date": "2025-02-03", "close": 43.12 }]
+}

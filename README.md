@@ -51,6 +51,31 @@ browser. History is cached in IndexedDB. Refresh is user-initiated, and a
 one-year analysis window requires explicit opt-in. The app does not model
 broker accounts, withdrawals or FX.
 
+### How data flows
+
+```mermaid
+flowchart TD
+    accTitle: Portfolio rebalance data flow
+    accDescr: The browser sends only the ticker to Netlify for Yahoo Finance price history. Holdings, cash, fees, the history cache and the rebalance calculations stay in the browser.
+
+    subgraph browser["Browser"]
+        portfolio["Holdings, cash and fees"]
+        history["Price history"]
+        cache[("IndexedDB cache")]
+        optimise["HRP and fee-aware trade estimates"]
+        trades["Target weights, trades, fees and cash left"]
+
+        history <-->|Cached history| cache
+        portfolio --> optimise
+        history --> optimise
+        optimise --> trades
+    end
+
+    history -->|Ticker only| netlify["Netlify /api/history"]
+    netlify -->|Price history| history
+    yahoo["Yahoo Finance"] -->|Adjusted closes| netlify
+```
+
 ### Market data status
 
 The Netlify endpoint validates JSE instrument identity, currency and timezone,
