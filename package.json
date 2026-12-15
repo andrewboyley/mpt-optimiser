@@ -7,7 +7,7 @@
     "dev": "vite",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "build": "vite build",
-    "test:unit": "node --experimental-strip-types --test tests/hrp.test.ts tests/trade-plan.test.ts tests/trade-review.test.ts tests/fee-profiles.test.ts tests/history.test.mjs tests/analysis.test.ts",
+    "test:unit": "node --experimental-strip-types --test tests/hrp.test.ts tests/trade-plan.test.ts tests/trade-review.test.ts tests/fee-profiles.test.ts tests/history.test.mjs tests/analysis.test.ts tests/series-rule.test.ts tests/alignment.test.ts tests/history-cache.test.ts",
     "test:history": "node tests/history-browser.mjs",
     "test:rebalance": "node tests/rebalance-browser.mjs",
     "test:portfolio": "node tests/portfolio-browser.mjs",
@@ -25,7 +25,9 @@
   },
   "dependencies": {
     "@ui-sdk/core": "^0.1.0-beta.24",
-    "@ui-sdk/svelte": "^0.1.0-beta.24"
+    "@ui-sdk/svelte": "^0.1.0-beta.24",
+    "idb": "^8.0.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@fission-ai/openspec": "1.6.0",
@@ -33,6 +35,7 @@
     "@google/design.md": "0.5.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "carbon-components-svelte": "0.114.11",
+    "fake-indexeddb": "^6.2.9",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "playwright": "1.65.2",

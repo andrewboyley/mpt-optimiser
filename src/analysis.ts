@@ -1,4 +1,5 @@
 import { alignHistory, type LookbackYears } from "./alignment.ts";
+import { defaultMarket } from "./market/default.ts";
 import { reviewAllocation, type AllocationReview } from "./allocation-review.ts";
 import { bundledEasyEquitiesTariff } from "./fees/bundled-easyequities-tariff.ts";
 import { FeeUnavailableError } from "./fees/fee-schedule.ts";
@@ -112,7 +113,7 @@ export async function runAnalysis(
     const aligned = alignHistory(
       Object.fromEntries(fetched.map(({ ticker, result }) => [ticker, result.series])),
       lookbackYears,
-      { allowStale },
+      { market: defaultMarket, allowStale },
     );
     const weights = optimiseHrp(aligned.returns);
     const planned = tryPlanTrades(

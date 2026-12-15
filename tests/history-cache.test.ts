@@ -1,0 +1,171 @@
+import "fake-indexeddb/auto";
+import assert from "node:assert/strict";
+import test from "node:test";
+import { IDBFactory } from "fake-indexeddb";
+import { getHistory, HISTORY_CACHE_MAX_AGE_MS } from "../src/history.ts";
+import { defaultMarket } from "../src/market/default.ts";
+import { fixtureMarket } from "./fixtures/market/fixture-market.ts";
+import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
+import { readRecord, writeRecord } from "../src/market/history-cache.ts";
+import { StaleHistoryError } from "../src/stale-history-error.ts";
+
+const today = "2026-12-04";
+const series = (ticker: string, retrievedAt = new Date().toISOString(), market = defaultMarket) =>
+  syntheticSeries(market, ticker, { today, retrievedAt });
+const respond =
+  (body: unknown, status = 200) =>
+  async () =>
+    new Response(JSON.stringify(body), { status });
+const offline = async (): Promise<Response> => {
+  throw new Error("offline");
+};
+const counting = (body: unknown) => {
+  const fetcher = Object.assign(
+    async () => {
+      fetcher.calls++;
+      return new Response(JSON.stringify(body));
+    },
+    { calls: 0 },
+  );
+  return fetcher;
+};
+
+test("a miss fetches and stores; a fresh hit does not call the network", async () => {
+  const database = new IDBFactory();
+  const fetcher = counting(series("ETF5IT"));
+  assert.equal((await getHistory("ETF5IT", { fetcher, database })).storageAvailable, true);
+  await getHistory("ETF5IT", { fetcher, database });
+  assert.equal(fetcher.calls, 1);
+});
+
+test("revalidates exactly at 24 hours", async () => {
+  const database = new IDBFactory();
+  const at = Date.parse("2026-01-01T00:00:00Z");
+  const fetcher = counting(series("STXEMG", new Date(at).toISOString()));
+  await getHistory("STXEMG", { now: at, fetcher, database });
+  await getHistory("STXEMG", { now: at + HISTORY_CACHE_MAX_AGE_MS - 1, fetcher, database });
+  assert.equal(fetcher.calls, 1);
+  await getHistory("STXEMG", { now: at + HISTORY_CACHE_MAX_AGE_MS, fetcher, database });
+  assert.equal(fetcher.calls, 2);
+});
+
+test("a failed refresh preserves the cache; stale use is explicit", async () => {
+  const database = new IDBFactory();
+  const fetcher = counting(series("A"));
+  await getHistory("A", { fetcher, database });
+  await assert.rejects(
+    getHistory("A", { refresh: true, fetcher: offline, database }),
+    StaleHistoryError,
+  );
+  const stale = await getHistory("A", {
+    refresh: true,
+    allowStale: true,
+    fetcher: offline,
+    database,
+  });
+  assert.equal(stale.stale, true);
+  assert.equal((await getHistory("A", { fetcher, database })).stale, false);
+  assert.equal(fetcher.calls, 1);
+});
+
+test("rejects malformed tickers before fetching", async () => {
+  const fetcher = counting(series("A"));
+  await assert.rejects(getHistory("../NPN", { fetcher, database: new IDBFactory() }));
+  assert.equal(fetcher.calls, 0);
+});
+
+test("an invalid cached record is a miss, never a fresh hit, and a good refresh repairs it", async () => {
+  const database = new IDBFactory();
+  const recent = Date.now() - 1000;
+  const bad = {
+    ...series("CORRUPT", new Date(recent).toISOString()),
+    observations: [{ date: "2026-01-02", close: -1 }],
+  };
+  await writeRecord(
+    database,
+    { key: "yahoo:CORRUPT:v1", formatVersion: 1, series: bad },
+    () => false,
+  );
+  const fetcher = counting(series("CORRUPT", new Date(recent - 1000).toISOString()));
+  await assert.rejects(getHistory("CORRUPT", { fetcher: offline, database }), /offline/);
+  await assert.rejects(
+    getHistory("CORRUPT", { refresh: true, allowStale: true, fetcher: offline, database }),
+    /offline/,
+  );
+  const repaired = await getHistory("CORRUPT", { fetcher, database });
+  assert.equal(repaired.storageAvailable, true);
+  assert.equal((await getHistory("CORRUPT", { fetcher: offline, database })).stale, false);
+  assert.equal(fetcher.calls, 1);
+});
+
+test("an older response never replaces a newer valid record", async () => {
+  const database = new IDBFactory();
+  const newer = series("A", new Date(Date.now() - 1000).toISOString());
+  await getHistory("A", { fetcher: respond(newer), database });
+  const older = series("A", new Date(Date.now() - 5000).toISOString());
+  older.observations[0].close += 1;
+  await getHistory("A", { refresh: true, fetcher: respond(older), database });
+  const stored = await readRecord(database, "yahoo:A:v1");
+  assert.equal(stored?.series.observations[0].close, newer.observations[0].close);
+});
+
+test("only the latest of concurrent refreshes writes", async () => {
+  const database = new IDBFactory();
+  let releaseOld!: (r: Response) => void;
+  const old = new Promise<Response>((resolve) => (releaseOld = resolve));
+  const oldRequest = getHistory("A", { refresh: true, fetcher: () => old, database });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const revised = series("A");
+  revised.observations[0].close += 5;
+  await getHistory("A", { refresh: true, fetcher: respond(revised), database });
+  releaseOld(new Response(JSON.stringify(series("A", new Date(Date.now() - 1000).toISOString()))));
+  await oldRequest;
+  assert.equal(
+    (await readRecord(database, "yahoo:A:v1"))?.series.observations[0].close,
+    revised.observations[0].close,
+  );
+});
+
+test("an unavailable store still returns fetched data and reports it", async () => {
+  const database = {
+    open: () => {
+      throw new Error("blocked");
+    },
+  } as unknown as IDBFactory;
+  const result = await getHistory("A", { fetcher: respond(series("A")), database });
+  assert.equal(result.storageAvailable, false);
+  assert.equal(result.series.symbol, "A.JO");
+});
+
+test("surfaces HTTP failures and honours AbortSignal", async () => {
+  const database = new IDBFactory();
+  await assert.rejects(getHistory("A", { fetcher: respond({}, 429), database }), /busy/);
+  await assert.rejects(getHistory("A", { fetcher: respond({}, 500), database }), /\(500\)/);
+  await assert.rejects(getHistory("A", { fetcher: respond({ bad: true }), database }), /Invalid/);
+  const controller = new AbortController();
+  const fetcher = ((_url: string, init: RequestInit) =>
+    new Promise((_, reject) => {
+      if (init.signal!.aborted) reject(init.signal!.reason);
+      init.signal!.addEventListener("abort", () => reject(init.signal!.reason));
+    })) as unknown as typeof fetch;
+  const pending = getHistory("A", { fetcher, database, signal: controller.signal });
+  controller.abort(new DOMException("aborted", "AbortError"));
+  await assert.rejects(pending, { name: "AbortError" });
+});
+
+test("a second market uses its own url, cache key and rule", async () => {
+  const database = new IDBFactory();
+  let requested = "";
+  const body = series("abc", new Date().toISOString(), fixtureMarket);
+  const fetcher = (async (url: string) => {
+    requested = url;
+    return new Response(JSON.stringify(body));
+  }) as unknown as typeof fetch;
+  await getHistory("abc", { market: fixtureMarket, fetcher, database });
+  assert.equal(requested, "/fixture/history/abc");
+  assert.ok(await readRecord(database, "fixture:abc:v1"));
+  await assert.rejects(
+    getHistory("ABC", { market: fixtureMarket, fetcher, database }),
+    /Invalid FIXTURE ticker/,
+  );
+});

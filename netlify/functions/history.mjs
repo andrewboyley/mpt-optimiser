@@ -1,6 +1,10 @@
-const validTicker = (symbol) =>
-  typeof symbol === "string" && /^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(symbol);
-const yahooSymbol = (symbol) => `${symbol}.JO`;
+import { defaultMarket as market } from "../../src/market/default.ts";
+import { isTicker } from "../../src/market/profile.ts";
+import { parseHistorySeries } from "../../src/market/series-rule.ts";
+import { localDate } from "../../src/market/dates.ts";
+
+const validTicker = (symbol) => isTicker(market, symbol);
+const yahooSymbol = (symbol) => market.symbolFor(symbol);
 
 const json = (status, body) =>
   new Response(JSON.stringify(body), {
@@ -42,9 +46,9 @@ export function historyFromYahoo(data, symbol, now = new Date()) {
   if (
     !result ||
     meta?.symbol !== yahooSymbol(symbol) ||
-    meta?.exchangeName !== "JNB" ||
-    (meta?.currency !== "ZAc" && meta?.currency !== "ZAR") ||
-    meta?.exchangeTimezoneName !== "Africa/Johannesburg"
+    meta?.exchangeName !== market.providerExchange ||
+    !Object.hasOwn(market.sourceCurrencies, meta?.currency) ||
+    meta?.exchangeTimezoneName !== market.calendar.timezone
   ) {
     throw new Error("Yahoo returned unexpected instrument or market metadata.");
   }
@@ -69,31 +73,26 @@ export function historyFromYahoo(data, symbol, now = new Date()) {
     if (close == null) continue;
     if (!Number.isFinite(close) || close <= 0)
       throw new Error("Yahoo returned an invalid adjusted-close observation.");
-    const date = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Africa/Johannesburg",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date(timestamps[i] * 1000));
+    const date = localDate(market.calendar.timezone, new Date(timestamps[i] * 1000));
     if (seenDates.has(date))
       throw new Error("Yahoo returned duplicate exchange-local session dates.");
     seenDates.add(date);
-    observations.push({ date, close: meta.currency === "ZAc" ? close / 100 : close });
+    observations.push({ date, close: close / market.sourceCurrencies[meta.currency] });
   }
   if (!observations.length)
     throw new Error("Yahoo returned no usable adjusted-close observations.");
   observations.sort((a, b) => a.date.localeCompare(b.date));
 
-  return {
-    provider: "yahoo",
+  return parseHistorySeries(market, symbol, {
+    provider: market.provider,
     symbol: yahooSymbol(symbol),
-    currency: "ZAR",
+    currency: market.currency,
     sourceCurrency: meta.currency,
-    timezone: "Africa/Johannesburg",
-    adjustment: "adjusted-close",
+    timezone: market.calendar.timezone,
+    adjustment: market.adjustment,
     retrievedAt: now.toISOString(),
     observations,
-  };
+  });
 }
 
 export async function fetchYahooHistory(symbol, fetchImpl = fetch) {

@@ -19,7 +19,7 @@
   import Download from "carbon-components-svelte/src/icons/Download.svelte";
   import { onMount, tick } from "svelte";
   import type { LookbackYears } from "./alignment";
-  import { getHistory, isJseTicker } from "./history";
+  import { getHistory, isSupportedTicker } from "./history";
   import {
     runAnalysis,
     snapshotAnalysisInput,
@@ -40,7 +40,7 @@
   import NumberField from "./components/NumberField.svelte";
   const storageKey = "portfolio";
   const legacyKeys = ["portfolio-ZAR", "portfolio-TFSA"];
-  const supported = isJseTicker;
+  const supported = isSupportedTicker;
   const empty = (): Portfolio => ({ holdings: [], cashToInvest: 0 });
   let storageError = "";
   let message = "";
