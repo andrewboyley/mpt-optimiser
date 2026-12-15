@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { cp, mkdtemp, readFile, readdir, rm, mkdir, copyFile, symlink } from "node:fs/promises";
+import {
+  cp,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  mkdir,
+  copyFile,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,15 +50,13 @@ try {
     sandboxEntries.map((entry) => cp(join(root, entry), join(sandbox, entry), { recursive: true })),
   );
   await Promise.all(
-    [
-      "index.html",
-      "netlify.toml",
-      "package.json",
-      "svelte.config.js",
-      "tsconfig.json",
-      "vite.config.ts",
-    ].map((entry) => copyFile(join(root, entry), join(sandbox, entry))),
+    ["index.html", "package.json", "svelte.config.js", "tsconfig.json", "vite.config.ts"].map(
+      (entry) => copyFile(join(root, entry), join(sandbox, entry)),
+    ),
   );
+  // The harness page uses inline scripts and a frame; the production CSP headers would block it.
+  const config = await readFile(join(root, "netlify.toml"), "utf8");
+  await writeFile(join(sandbox, "netlify.toml"), config.slice(0, config.indexOf("[[headers]]")));
   await mkdir(join(sandbox, "node_modules"));
   await Promise.all(
     (await readdir(join(root, "node_modules")))
