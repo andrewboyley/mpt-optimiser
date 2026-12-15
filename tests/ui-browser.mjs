@@ -110,7 +110,7 @@ try {
     await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
     await page.getByText("Using stale history by your explicit choice").waitFor();
     await page.getByRole("heading", { name: "HRP target weights" }).waitFor();
-    await page.getByRole("heading", { name: "Manual trade estimates (ZAR)" }).waitFor();
+    await page.getByRole("heading", { name: "Proposed trades (ZAR)" }).waitFor();
     await shot(page, `${width}-results`);
 
     assert.ok(await noOverflow(page), `no horizontal overflow at ${width}px`);

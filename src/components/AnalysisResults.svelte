@@ -14,11 +14,14 @@
   import type { AllocationReview } from "../allocation-review";
   import type { TariffResult } from "../fees/easyequities-tariff";
   import type { FeeProfileId } from "../fees/fee-profile";
+  import { buildTradeReview } from "../trade-review.ts";
   import AllocationTable from "./AllocationTable.svelte";
+  import TradeReview from "./TradeReview.svelte";
 
   export let weights: Record<string, number>;
-  export let plan: TradePlan;
-  export let review: AllocationReview;
+  export let plan: TradePlan | undefined;
+  export let review: AllocationReview | undefined;
+  export let planUnavailable: { reason: string; nextStep: string } | undefined = undefined;
   export let profile: FeeProfileId;
   export let tariff: TariffResult;
   export let startDate: string;
@@ -26,6 +29,8 @@
   export let stale: boolean;
   export let storageAvailable: boolean;
   export let lookbackYears: LookbackYears;
+
+  $: tradeReview = plan ? buildTradeReview(plan) : undefined;
 </script>
 
 <Stack gap={5}>
@@ -52,8 +57,14 @@
       subtitle="Browser storage is unavailable; fetched history is only available in memory for this session."
     />
   {/if}
+  <TradeReview review={tradeReview} unavailable={planUnavailable} />
   <section>
     <h3 class="bx--type-heading-02">HRP target weights</h3>
+    {#if !tradeReview}
+      <p class="bx--type-helper-text-01 secondary">
+        Allocation only: these weights are the intended asset mix, not a trade recommendation.
+      </p>
+    {/if}
     <Table size="short" useStaticWidth>
       <TableHead>
         <TableRow>
@@ -71,44 +82,15 @@
       </TableBody>
     </Table>
   </section>
-  <section>
-    <h3 class="bx--type-heading-02">Allocation: current, target and projected</h3>
-    <AllocationTable {review} />
-  </section>
-  <section>
-    <h3 class="bx--type-heading-02">Manual trade estimates (ZAR)</h3>
-    {#if plan.trades.length}
-      <Table size="short" useStaticWidth>
-        <TableHead>
-          <TableRow>
-            <TableHeader>Trade</TableHeader>
-            <TableHeader class="numeric">Gross</TableHeader>
-            <TableHeader class="numeric">Estimated fee</TableHeader>
-            <TableHeader class="numeric">Cash impact</TableHeader>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {#each plan.trades as trade}
-            <TableRow>
-              <TableCell>{trade.side === "buy" ? "Buy" : "Sell"} {trade.ticker}</TableCell>
-              <TableCell class="numeric">{trade.grossZar.toFixed(2)}</TableCell>
-              <TableCell class="numeric">{trade.estimatedFeeZar.toFixed(2)}</TableCell>
-              <TableCell class="numeric">{trade.cashImpactZar.toFixed(2)}</TableCell>
-            </TableRow>
-          {/each}
-        </TableBody>
-      </Table>
-    {:else}
-      <p class="bx--type-body-01">
-        No trades are estimated for the current holdings and investment amount.
+  {#if review}
+    <section>
+      <h3 class="bx--type-heading-02">Allocation: current, target and projected</h3>
+      <p class="bx--type-helper-text-01 secondary">
+        Explains the effect of the proposed trades above. Target is the intended asset mix.
       </p>
-    {/if}
-  </section>
-  <p class="bx--type-body-01">
-    Estimated fees: {plan.totalFeesZar.toFixed(2)}. Residual cash: {plan.residualCashZar.toFixed(
-      2,
-    )}.
-  </p>
+      <AllocationTable {review} />
+    </section>
+  {/if}
   <p class="bx--type-body-01">
     Fee profile: {profile === "easyequities"
       ? `EasyEquities estimate, tariff ${tariff.ok ? tariff.tariff.version : "unavailable"}`

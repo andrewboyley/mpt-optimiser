@@ -86,7 +86,7 @@ try {
   await alert.waitFor();
   assert.match(await alert.innerText(), /cannot be priced/);
   assert.deepEqual(historyRequests, [], "pricing must be blocked before any market-data request");
-  assert.equal(await page.getByText("Estimated fees:").count(), 0);
+  assert.equal(await page.getByText("Total estimated fees").count(), 0);
   assert.equal((await saved()).feeProfile, "easyequities", "no silent fallback to Standard");
 
   // Reload keeps the selected profile and the untouched Standard values.
@@ -117,9 +117,9 @@ try {
   }
   await page.getByRole("button", { name: "Analyse portfolio" }).click();
   await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
-  await page.getByText("Estimated fees:").waitFor();
+  await page.getByText("Total estimated fees").waitFor();
   const text = await page.locator("main").innerText();
-  assert.match(text, /Residual cash:/);
+  assert.match(text, /Residual cash/);
   assert.match(text, /EasyEquities estimate, tariff 2026-02-12-zar-tfsa-etf/);
   assert.match(text, /excluding cash/);
   assert.match(text, /include residual cash/);
@@ -136,7 +136,7 @@ try {
   await page.getByLabel("Fee profile").selectOption("standard");
   await page.getByRole("button", { name: "Analyse portfolio" }).click();
   await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
-  await page.getByText("Estimated fees:").waitFor();
+  await page.getByText("Total estimated fees").waitFor();
   const standardTargets = await page
     .getByRole("heading", { name: "HRP target weights" })
     .evaluate((heading) => heading.nextElementSibling.innerText);
