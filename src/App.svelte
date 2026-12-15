@@ -19,33 +19,32 @@
   import Download from "carbon-components-svelte/src/icons/Download.svelte";
   import { onMount, tick } from "svelte";
   import type { LookbackYears } from "./alignment";
-  import { getHistory, isJseTicker } from "./history";
+  import { getHistory } from "./history";
+  import { runAnalysis, snapshotAnalysisInput, type Analysis } from "./analysis";
   import {
-    runAnalysis,
-    snapshotAnalysisInput,
-    type Analysis,
-    type Holding,
-    type Portfolio,
-  } from "./analysis";
+    PortfolioStorage,
+    LEGACY_RESET_PROMPT,
+    addHolding as addPortfolioHolding,
+    browserStorage,
+    emptyPortfolio,
+    hasHolding,
+    holdingsCsv,
+    parseHoldingsCsv,
+    replaceHoldings,
+    setCashToInvest,
+  } from "./portfolio";
   import { bundledEasyEquitiesTariff } from "./fees/bundled-easyequities-tariff";
   import type { EasyEquitiesEligibility } from "./fees/easyequities-fee-schedule";
-  import {
-    isValidFeeProfileSettings,
-    selectedProfile,
-    type FeeProfileId,
-  } from "./fees/fee-profile";
+  import { selectedProfile, type FeeProfileId } from "./fees/fee-profile";
   import AnalysisResults from "./components/AnalysisResults.svelte";
   import FeeAssumptions from "./components/FeeAssumptions.svelte";
   import FeeProfilePanel from "./components/FeeProfilePanel.svelte";
   import NumberField from "./components/NumberField.svelte";
-  const storageKey = "portfolio";
-  const legacyKeys = ["portfolio-ZAR", "portfolio-TFSA"];
-  const supported = isJseTicker;
-  const empty = (): Portfolio => ({ holdings: [], cashToInvest: 0 });
+  const store = new PortfolioStorage(browserStorage());
   let storageError = "";
   let message = "";
   let inputErrors: Record<string, string> = {};
-  let portfolio = empty();
+  let portfolio = emptyPortfolio();
   let ticker = "";
   let value: number | null | undefined;
   let unsaved = false;
@@ -63,29 +62,6 @@
       new CustomEvent("portfoliochange", { detail: structuredClone(portfolio) }),
     );
   }
-  function validPortfolio(parsed: any): parsed is Portfolio {
-    const cash = parsed?.cashToInvest ?? (parsed?.cash ?? 0) + (parsed?.addedCash ?? 0);
-    return (
-      !!parsed &&
-      Array.isArray(parsed.holdings) &&
-      Number.isFinite(cash) &&
-      cash >= 0 &&
-      ["cash", "addedCash", "buyFee", "buyMinimum", "sellFee", "sellMinimum"].every(
-        (field) =>
-          parsed[field] === undefined || (Number.isFinite(parsed[field]) && parsed[field] >= 0),
-      ) &&
-      isValidFeeProfileSettings(parsed) &&
-      parsed.holdings.every(
-        (holding: Holding) =>
-          holding &&
-          supported(holding.ticker) &&
-          Number.isFinite(holding.value) &&
-          holding.value >= 0,
-      ) &&
-      new Set(parsed.holdings.map((holding: Holding) => holding.ticker)).size ===
-        parsed.holdings.length
-    );
-  }
   function invalidateAnalysis() {
     activeRun?.abort();
     activeRun = new AbortController();
@@ -100,58 +76,18 @@
     if (storageError) return;
     invalidateAnalysis();
     publish();
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(portfolio));
+    if (store.save(portfolio) === "saved") {
       unsaved = false;
       message = "";
-    } catch {
+    } else {
       unsaved = true;
       message = "Unable to save in this browser. Your changes may be lost on reload.";
     }
   }
   function initialize() {
-    try {
-      const legacy = legacyKeys
-        .map((key) => [key, localStorage.getItem(key)] as const)
-        .filter(([, data]) => data !== null);
-      if (
-        legacy.length &&
-        confirm(
-          "Earlier ZAR and TFSA browser records will be permanently deleted. Continue with one empty portfolio?",
-        )
-      ) {
-        try {
-          for (const [key] of legacy) localStorage.removeItem(key);
-        } catch {
-          for (const [key, data] of legacy) {
-            try {
-              if (data !== null) localStorage.setItem(key, data);
-            } catch {
-              /* best-effort rollback */
-            }
-          }
-          storageError =
-            "Earlier records could not be safely removed. They have been left in place; editing is disabled.";
-          return;
-        }
-      }
-      const data = localStorage.getItem(storageKey);
-      if (data !== null) {
-        const parsed = JSON.parse(data);
-        if (!validPortfolio(parsed)) throw new Error("Invalid saved portfolio");
-        const saved = parsed as Portfolio & { cash?: number; addedCash?: number };
-        portfolio = {
-          ...saved,
-          cashToInvest: saved.cashToInvest ?? (saved.cash ?? 0) + (saved.addedCash ?? 0),
-        };
-        delete (portfolio as any).cash;
-        delete (portfolio as any).addedCash;
-      }
-      publish();
-    } catch {
-      storageError =
-        "Saved portfolio could not be read. Changes cannot be saved; existing data has not been replaced.";
-    }
+    portfolio = store.load(() => confirm(LEGACY_RESET_PROMPT));
+    storageError = store.readOnlyReason;
+    if (!storageError) publish();
   }
   onMount(() => {
     initialize();
@@ -162,28 +98,23 @@
     return () => window.removeEventListener("beforeunload", warn);
   });
   function addHolding() {
-    const symbol = ticker.trim().toUpperCase();
-    const amount = value;
-    if (!supported(symbol) || amount == null || !Number.isFinite(amount) || amount < 0) {
-      message = "Enter a valid JSE ticker and a non-negative value in ZAR.";
+    const added = addPortfolioHolding(portfolio, ticker, value);
+    if (!added.ok) {
+      message = added.message;
       return;
     }
-    const existing = portfolio.holdings.some((holding) => holding.ticker === symbol);
-    if (existing && !confirm(`Replace the ${symbol} holding value?`)) return;
-    portfolio.holdings = existing
-      ? portfolio.holdings.map((holding) =>
-          holding.ticker === symbol ? { ticker: symbol, value: amount } : holding,
-        )
-      : [...portfolio.holdings, { ticker: symbol, value: amount }];
+    const symbol = ticker.trim().toUpperCase();
+    if (hasHolding(portfolio, symbol) && !confirm(`Replace the ${symbol} holding value?`)) return;
+    portfolio = added.value;
     ticker = "";
     value = undefined;
     save();
   }
   function updateCashToInvest(input: HTMLInputElement) {
-    const amount = Number(input.value);
-    if (input.value !== "" && !input.validity.badInput && Number.isFinite(amount) && amount >= 0) {
+    const updated = setCashToInvest(portfolio, Number(input.value));
+    if (input.value !== "" && !input.validity.badInput && updated.ok) {
       inputErrors = { ...inputErrors, cashToInvest: "" };
-      portfolio.cashToInvest = amount;
+      portfolio = updated.value;
       save();
     } else
       inputErrors = {
@@ -269,91 +200,26 @@
     lookbackYears = Number(event.detail) as LookbackYears;
     invalidateAnalysis();
   }
-  function parseCsv(text: string): Holding[] {
-    const rows: string[][] = [];
-    let row: string[] = [],
-      cell = "",
-      quoted = false,
-      closed = false;
-    text = text.replace(/^\uFEFF/, "");
-    for (let i = 0; i < text.length; i++) {
-      const ch = text[i];
-      if (quoted) {
-        if (ch === '"' && text[i + 1] === '"') {
-          cell += '"';
-          i++;
-        } else if (ch === '"') {
-          quoted = false;
-          closed = true;
-        } else cell += ch;
-      } else if (ch === '"' && !cell && !closed) quoted = true;
-      else if (ch === "," || ch === "\n" || ch === "\r") {
-        row.push(cell);
-        cell = "";
-        closed = false;
-        if (ch !== ",") {
-          rows.push(row);
-          row = [];
-          if (ch === "\r" && text[i + 1] === "\n") i++;
-        }
-      } else {
-        if (closed || ch === '"') throw new Error("Malformed CSV quoting.");
-        cell += ch;
-      }
-    }
-    if (quoted) throw new Error("Malformed CSV quoting.");
-    if (cell || row.length || closed) {
-      row.push(cell);
-      rows.push(row);
-    }
-    const header = rows.shift()?.map((value) => value.trim().toLowerCase());
-    if (
-      !header ||
-      header.length !== 2 ||
-      !(
-        (header[0] === "ticker" && ["value", "amount"].includes(header[1])) ||
-        (header[0] === "" && header[1] === "amount")
-      )
-    )
-      throw new Error("Expected ticker,value or a ticker-indexed amount CSV.");
-    const seen = new Set<string>();
-    return rows.map((cells, index) => {
-      const symbol = cells[0]?.trim().toUpperCase();
-      const raw = cells[1]?.trim();
-      const amount = Number(raw);
-      if (
-        cells.length !== 2 ||
-        !symbol ||
-        !supported(symbol) ||
-        !raw ||
-        !Number.isFinite(amount) ||
-        amount < 0 ||
-        seen.has(symbol)
-      ) {
-        throw new Error(`Invalid or duplicate holding on row ${index + 2}.`);
-      }
-      seen.add(symbol);
-      return { ticker: symbol, value: amount };
-    });
-  }
   async function importCsv(event: CustomEvent<readonly File[]>) {
     const file = event.detail[0];
     importFiles = [];
     if (!file) return;
     message = "";
     try {
-      const holdings = parseCsv(await file.text());
+      const parsed = parseHoldingsCsv(await file.text());
+      if (!parsed.ok) {
+        message = parsed.message;
+        return;
+      }
       if (!confirm("Replace all holdings in this portfolio?")) return;
-      portfolio.holdings = holdings;
+      portfolio = replaceHoldings(portfolio, parsed.value);
       save();
       if (!unsaved) message = "Holdings imported.";
     } catch (error) {
       message = error instanceof Error ? error.message : "Unable to import CSV.";
     }
   }
-  $: csv =
-    "ticker,value\n" +
-    portfolio.holdings.map((holding) => `${holding.ticker},${holding.value}\n`).join("");
+  $: csv = holdingsCsv(portfolio.holdings);
   $: messageKind = (message === "Holdings imported." ? "success" : "error") as "success" | "error";
 </script>
 
@@ -469,7 +335,7 @@
                       disabled={!portfolio.holdings.length}
                       on:click={() => {
                         if (confirm("Clear all holdings in this portfolio?")) {
-                          portfolio.holdings = [];
+                          portfolio = replaceHoldings(portfolio, []);
                           save();
                         }
                       }}>Clear holdings</Button

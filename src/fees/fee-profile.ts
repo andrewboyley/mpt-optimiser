@@ -4,6 +4,7 @@ import {
 } from "./easyequities-fee-schedule.ts";
 import type { TariffResult } from "./easyequities-tariff.ts";
 import type { FeeSchedule } from "./fee-schedule.ts";
+import { isAmount } from "../portfolio/rules.ts";
 import { StandardFeeSchedule } from "./standard-fee-schedule.ts";
 
 export type FeeProfileId = "standard" | "easyequities";
@@ -18,26 +19,9 @@ export type FeeProfileSettings = {
   easyEquities?: EasyEquitiesEligibility;
 };
 
-const isAmount = (value: unknown) =>
-  typeof value === "number" && Number.isFinite(value) && value >= 0;
-
 /** Legacy records have no profile and load as Standard. */
 export const selectedProfile = (settings: FeeProfileSettings): FeeProfileId =>
   settings.feeProfile ?? "standard";
-
-export function isValidFeeProfileSettings(saved: any): boolean {
-  if (saved.feeProfile !== undefined && !["standard", "easyequities"].includes(saved.feeProfile))
-    return false;
-  const ee = saved.easyEquities;
-  if (ee === undefined) return true;
-  return (
-    !!ee &&
-    typeof ee === "object" &&
-    (ee.wallet === undefined || ee.wallet === "ZAR" || ee.wallet === "TFSA") &&
-    Array.isArray(ee.confirmedEtfs) &&
-    ee.confirmedEtfs.every((ticker: unknown) => typeof ticker === "string")
-  );
-}
 
 export type FeeScheduleChoice =
   | { ok: true; schedule: FeeSchedule }
