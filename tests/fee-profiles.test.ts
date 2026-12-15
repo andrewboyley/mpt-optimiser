@@ -4,7 +4,14 @@ import { readFileSync } from "node:fs";
 import { reviewAllocation } from "../src/allocation-review.ts";
 import { EasyEquitiesFeeSchedule } from "../src/fees/easyequities-fee-schedule.ts";
 import { validateEasyEquitiesTariff } from "../src/fees/easyequities-tariff.ts";
-import { chooseFeeSchedule, pricingBlockers, selectedProfile } from "../src/fees/fee-profile.ts";
+import {
+  checkPricing,
+  isValidFeeProfileSettings,
+  offersStandardSwitch,
+  profileLabel,
+  selectedProfile,
+  showsStandardFeeFields,
+} from "../src/fees/fee-profile.ts";
 import { FeeUnavailableError, type FeeSchedule } from "../src/fees/fee-schedule.ts";
 import { StandardFeeSchedule } from "../src/fees/standard-fee-schedule.ts";
 import { planTrades } from "../src/trade-plan.ts";
@@ -14,8 +21,8 @@ const snapshot = JSON.parse(
 );
 const tariff = validateEasyEquitiesTariff(snapshot);
 assert.ok(tariff.ok);
-const eligible = { wallet: "ZAR" as const, confirmedEtfs: ["ETF1", "ETF2"] };
-const easy = new EasyEquitiesFeeSchedule(tariff, eligible);
+const wallet = { wallet: "ZAR" as const };
+const easy = new EasyEquitiesFeeSchedule(tariff, wallet);
 const quoteOf = (schedule: FeeSchedule, grossCents: number, side: "buy" | "sell" = "buy") =>
   schedule.quote({ side, ticker: "ETF1", currency: "ZAR", grossCents });
 const feeOf = (schedule: FeeSchedule, grossCents: number, side: "buy" | "sell" = "buy") => {
@@ -79,26 +86,19 @@ test("quotes are deterministic and exact at a half-cent tie", () => {
 });
 
 test("unsupported inputs return a reason instead of a zero charge", () => {
-  const cases = [
-    new EasyEquitiesFeeSchedule(tariff, { confirmedEtfs: ["ETF1"] }), // no wallet
-    new EasyEquitiesFeeSchedule(tariff, { wallet: "ZAR", confirmedEtfs: [] }), // unconfirmed
-  ];
-  for (const schedule of cases) {
-    const quote = quoteOf(schedule, 100_000);
-    assert.equal(quote.status, "unavailable");
-  }
+  assert.equal(quoteOf(new EasyEquitiesFeeSchedule(tariff, {}), 100_000).status, "unavailable");
   assert.equal(
     easy.quote({ side: "buy", ticker: "ETF1", currency: "USD" as "ZAR", grossCents: 1 }).status,
     "unavailable",
   );
-  assert.deepEqual(pricingBlockers(easy, ["ETF1", "SHARE"]).length, 1);
+  const noWallet = new EasyEquitiesFeeSchedule(tariff, {});
   assert.throws(
     () =>
       planTrades({
         holdings: { SHARE: 100 },
         targetWeights: { SHARE: 0, ETF1: 1 },
         cashToInvest: 0,
-        feeSchedule: easy,
+        feeSchedule: noWallet,
       }),
     FeeUnavailableError,
   );
@@ -133,23 +133,66 @@ test("tariff validation fails closed on any invalid field", () => {
 
 test("an invalid tariff blocks pricing and never falls back to Standard", () => {
   const invalid = validateEasyEquitiesTariff({});
-  const choice = chooseFeeSchedule({ feeProfile: "easyequities", buyFee: 0 }, invalid);
-  assert.equal(choice.ok, false);
-  assert.equal(!choice.ok && choice.canSwitchToStandard, true);
-  const direct = new EasyEquitiesFeeSchedule(invalid, eligible);
-  assert.equal(quoteOf(direct, 100).status, "unavailable");
+  const check = checkPricing({ feeProfile: "easyequities", buyFee: 0 }, invalid, ["ETF1"]);
+  assert.ok(!check.ok);
+  assert.equal(check.offerStandardSwitch, true);
+  assert.match(check.message, /cannot price trades/);
+  assert.equal(quoteOf(new EasyEquitiesFeeSchedule(invalid, wallet), 100).status, "unavailable");
 });
 
 test("legacy records load as Standard and keep their fee settings", () => {
   const legacy = { buyFee: 0.25, buyMinimum: 1, sellFee: 0.3, sellMinimum: 2 };
   assert.equal(selectedProfile(legacy), "standard");
-  const standard = chooseFeeSchedule(legacy, tariff);
+  const standard = checkPricing(legacy, tariff, ["ETF1"]);
   assert.ok(standard.ok);
   assert.equal(feeOf(standard.ok ? standard.schedule : easy, 100_000), 250);
-  const switched = { ...legacy, feeProfile: "easyequities" as const };
-  assert.equal(selectedProfile({ ...switched, feeProfile: "standard" }), "standard");
-  assert.equal(switched.buyFee, 0.25);
-  assert.equal(chooseFeeSchedule({ buyFee: 1 }, tariff).ok, false);
+  assert.equal(checkPricing({ buyFee: 1 }, tariff, ["ETF1"]).ok, false);
+});
+
+test("legacy records with per-holding eligibility still load and the field is ignored", () => {
+  const saved = {
+    feeProfile: "easyequities",
+    buyFee: 0.25,
+    easyEquities: { wallet: "TFSA", confirmedEtfs: ["ETF1"] },
+  };
+  assert.equal(isValidFeeProfileSettings(saved), true);
+  assert.equal(isValidFeeProfileSettings({ easyEquities: { confirmedEtfs: [3] } }), true);
+  assert.equal(isValidFeeProfileSettings({ easyEquities: { wallet: "USD" } }), false);
+  assert.equal(isValidFeeProfileSettings({ feeProfile: "other" }), false);
+  const check = checkPricing(saved, tariff, ["ETF1", "ANY"]);
+  assert.ok(check.ok, "every holding is assumed to qualify");
+});
+
+test("the profile module answers fields, blockers, switch offer and label", () => {
+  const standard = { buyFee: 1, buyMinimum: 1, sellFee: 1, sellMinimum: 1 };
+  const easyProfile = { feeProfile: "easyequities" as const, ...standard };
+  assert.equal(showsStandardFeeFields(standard), true);
+  assert.equal(showsStandardFeeFields(easyProfile), false);
+
+  const missing = checkPricing({}, tariff, ["ETF1"]);
+  assert.ok(!missing.ok && !missing.offerStandardSwitch);
+  assert.match(!missing.ok ? missing.message : "", /Enter your buy and sell fee rates/);
+
+  const noWallet = checkPricing(easyProfile, tariff, ["ETF1", "ETF2"]);
+  assert.ok(!noWallet.ok && noWallet.offerStandardSwitch);
+  assert.equal(!noWallet.ok && noWallet.message.match(/Choose the single/g)?.length, 1);
+
+  const priced = checkPricing({ ...easyProfile, easyEquities: { wallet: "ZAR" } }, tariff, [
+    "ETF1",
+  ]);
+  assert.ok(priced.ok);
+
+  const unavailable = new FeeUnavailableError(["x"]);
+  assert.equal(offersStandardSwitch(easyProfile, unavailable), true);
+  assert.equal(offersStandardSwitch(standard, unavailable), false);
+  assert.equal(offersStandardSwitch(easyProfile, new Error("x")), false);
+
+  assert.equal(profileLabel("standard", tariff), "Standard (your own rates)");
+  assert.equal(
+    profileLabel("easyequities", tariff),
+    `EasyEquities estimate, tariff ${snapshot.version}`,
+  );
+  assert.match(profileLabel("easyequities", validateEasyEquitiesTariff({})), /unavailable/);
 });
 
 test("target weights are unchanged by profile; fees and funding follow the schedule", () => {

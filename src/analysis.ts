@@ -1,10 +1,9 @@
 import { alignHistory, type LookbackYears } from "./alignment.ts";
 import { reviewAllocation, type AllocationReview } from "./allocation-review.ts";
 import { bundledEasyEquitiesTariff } from "./fees/bundled-easyequities-tariff.ts";
-import { FeeUnavailableError } from "./fees/fee-schedule.ts";
 import {
-  chooseFeeSchedule,
-  pricingBlockers,
+  checkPricing,
+  offersStandardSwitch,
   selectedProfile,
   type FeeProfileId,
   type FeeProfileSettings,
@@ -62,11 +61,11 @@ const failure = (
   offerStaleRetry: flags.offerStaleRetry ?? false,
 });
 
-function tryPlanTrades(input: TradePlanInput, easyEquities: boolean) {
+function tryPlanTrades(input: TradePlanInput, portfolio: Portfolio) {
   try {
     return { plan: planTrades(input), unavailable: undefined };
   } catch (error) {
-    const offerStandardSwitch = error instanceof FeeUnavailableError && easyEquities;
+    const offerStandardSwitch = offersStandardSwitch(portfolio, error);
     const unavailable = {
       reason: error instanceof Error ? error.message : "Trades could not be planned.",
       nextStep: offerStandardSwitch
@@ -85,20 +84,13 @@ export async function runAnalysis(
 ): Promise<AnalysisOutcome> {
   if (!portfolio.holdings.length)
     return failure("Add at least one supported holding before analysing.");
-  const easyEquities = selectedProfile(portfolio) === "easyequities";
-  const choice = chooseFeeSchedule(portfolio, bundledEasyEquitiesTariff);
-  const blockers = choice.ok
-    ? pricingBlockers(
-        choice.schedule,
-        portfolio.holdings.map((holding) => holding.ticker),
-      )
-    : [choice.reason];
-  if (!choice.ok || blockers.length)
-    return easyEquities
-      ? failure(`Trades cannot be priced with the EasyEquities estimate: ${blockers.join(" ")}`, {
-          offerStandardSwitch: true,
-        })
-      : failure(blockers.join(" "));
+  const pricing = checkPricing(
+    portfolio,
+    bundledEasyEquitiesTariff,
+    portfolio.holdings.map((holding) => holding.ticker),
+  );
+  if (!pricing.ok)
+    return failure(pricing.message, { offerStandardSwitch: pricing.offerStandardSwitch });
   const holdings = Object.fromEntries(
     portfolio.holdings.map(({ ticker, value }) => [ticker, value]),
   );
@@ -120,9 +112,9 @@ export async function runAnalysis(
         holdings,
         targetWeights: weights,
         cashToInvest: portfolio.cashToInvest,
-        feeSchedule: choice.schedule,
+        feeSchedule: pricing.schedule,
       },
-      easyEquities,
+      portfolio,
     );
     return {
       kind: "success",
@@ -140,7 +132,7 @@ export async function runAnalysis(
     };
   } catch (error) {
     return failure(error instanceof Error ? error.message : "Unable to analyse this portfolio.", {
-      offerStandardSwitch: error instanceof FeeUnavailableError && easyEquities,
+      offerStandardSwitch: offersStandardSwitch(portfolio, error),
       offerStaleRetry: !allowStale && error instanceof StaleHistoryError,
     });
   }

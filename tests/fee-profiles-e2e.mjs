@@ -77,10 +77,10 @@ try {
   await page.keyboard.press("ArrowDown");
   assert.equal(await profile.inputValue(), "easyequities");
   assert.equal((await saved()).feeProfile, "easyequities");
-  assert.match(await page.locator("main").innerText(), /Estimate only, not a broker quote/);
+  assert.match(await page.locator("main").innerText(), /Estimate, not a broker quote/);
   assert.match(await page.locator("main").innerText(), /Tariff 2026-02-12-zar-tfsa-etf/);
 
-  // Unsupported until the wallet and each ETF are confirmed: blocked, with an explicit switch.
+  // Unsupported until the wallet is chosen: blocked, with an explicit switch.
   await page.getByRole("button", { name: "Analyse portfolio" }).click();
   const alert = page.getByRole("alert");
   await alert.waitFor();
@@ -106,15 +106,10 @@ try {
   assert.equal(await page.getByLabel("Fee profile").inputValue(), "standard");
   assert.equal(await page.getByLabel("Buy fee (%)").inputValue(), "0.4");
 
-  // Confirm eligibility with the keyboard, then analyse.
+  // Choose a wallet (no per-holding confirmation exists), then analyse.
   await page.getByLabel("Fee profile").selectOption("easyequities");
+  assert.equal(await page.getByRole("checkbox").count(), 0);
   await page.getByLabel("EasyEquities wallet").selectOption("TFSA");
-  for (const ticker of ["STX40", "ETF5IT"]) {
-    const box = page.getByLabel(`${ticker} is a qualifying ETF`);
-    await box.focus();
-    await page.keyboard.press("Space");
-    assert.equal(await box.isChecked(), true);
-  }
   await page.getByRole("button", { name: "Analyse portfolio" }).click();
   await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
   await page.getByText("Total estimated fees").waitFor();
@@ -146,7 +141,7 @@ try {
   assert.deepEqual([...new Set(historyRequests)].sort(), ["ETF5IT", "STX40"]);
   await context.close();
   console.log(
-    "PASS fee profiles: legacy load, keyboard switch at 390px, reload, blocked unsupported state, explicit Standard switch, estimate, unchanged targets; no external requests",
+    "PASS fee profiles: legacy load, keyboard switch at 390px, reload, blocked missing-wallet state, explicit Standard switch, estimate, unchanged targets; no external requests",
   );
 } finally {
   await browser.close();

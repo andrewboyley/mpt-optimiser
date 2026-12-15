@@ -28,11 +28,12 @@
     type Portfolio,
   } from "./analysis";
   import { bundledEasyEquitiesTariff } from "./fees/bundled-easyequities-tariff";
-  import type { EasyEquitiesEligibility } from "./fees/easyequities-fee-schedule";
   import {
     isValidFeeProfileSettings,
     selectedProfile,
+    showsStandardFeeFields,
     type FeeProfileId,
+    type FeeProfileSettings,
   } from "./fees/fee-profile";
   import AnalysisResults from "./components/AnalysisResults.svelte";
   import FeeAssumptions from "./components/FeeAssumptions.svelte";
@@ -196,8 +197,8 @@
     portfolio.feeProfile = profile;
     save();
   }
-  function setEligibility(eligibility: EasyEquitiesEligibility) {
-    portfolio.easyEquities = eligibility;
+  function setWallet(wallet: NonNullable<FeeProfileSettings["easyEquities"]>["wallet"]) {
+    portfolio.easyEquities = { wallet };
     save();
   }
   function updateOptional(
@@ -239,7 +240,7 @@
   function firstInvalidVisibleInput() {
     const visible = [
       ["cashToInvest", "cash-to-invest"],
-      ...(selectedProfile(portfolio) === "standard" ? Object.entries(feeFieldIds) : []),
+      ...(showsStandardFeeFields(portfolio) ? Object.entries(feeFieldIds) : []),
     ];
     return visible.find(([field]) => inputErrors[field])?.[1];
   }
@@ -401,13 +402,12 @@
               />
               <FeeProfilePanel
                 profile={selectedProfile(portfolio)}
-                eligibility={portfolio.easyEquities}
-                tickers={portfolio.holdings.map((holding) => holding.ticker)}
+                wallet={portfolio.easyEquities?.wallet}
                 tariff={bundledEasyEquitiesTariff}
                 onProfile={setFeeProfile}
-                onEligibility={setEligibility}
+                onWallet={setWallet}
               />
-              <div hidden={selectedProfile(portfolio) !== "standard"}>
+              <div hidden={!showsStandardFeeFields(portfolio)}>
                 <FeeAssumptions fees={portfolio} errors={inputErrors} onInput={updateOptional} />
               </div>
               <section aria-labelledby="holdings-heading">

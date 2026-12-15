@@ -13,7 +13,7 @@
   import type { TradePlan } from "../trade-plan";
   import type { AllocationReview } from "../allocation-review";
   import type { TariffResult } from "../fees/easyequities-tariff";
-  import type { FeeProfileId } from "../fees/fee-profile";
+  import { profileLabel, type FeeProfileId } from "../fees/fee-profile";
   import { buildTradeReview } from "../trade-review.ts";
   import AllocationTable from "./AllocationTable.svelte";
   import TradeReview from "./TradeReview.svelte";
@@ -95,9 +95,7 @@
     </section>
   {/if}
   <p class="bx--type-body-01">
-    Fee profile: {profile === "easyequities"
-      ? `EasyEquities estimate, tariff ${tariff.ok ? tariff.tariff.version : "unavailable"}`
-      : "Standard (your own rates)"}.
+    Fee profile: {profileLabel(profile, tariff)}.
   </p>
   <p class="bx--type-helper-text-01 secondary">
     Estimate for manual review only; no broker connection or orders.

@@ -2,10 +2,10 @@
 
 The planner prices orders through the `FeeSchedule` interface in `src/fees/fee-schedule.ts`. It never imports broker rules.
 
-| Profile               | Class                     | Notes                                                                                                               |
-| --------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Standard (default)    | `StandardFeeSchedule`     | The user's own buy and sell rate and minimum. Saved legacy records load as Standard.                                |
-| EasyEquities estimate | `EasyEquitiesFeeSchedule` | Published-tariff estimate for explicitly confirmed qualifying ETFs, standard market orders, one ZAR or TFSA wallet. |
+| Profile               | Class                     | Notes                                                                                                                                 |
+| --------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Standard (default)    | `StandardFeeSchedule`     | The user's own buy and sell rate and minimum. Saved legacy records load as Standard; any old per-holding eligibility data is ignored. |
+| EasyEquities estimate | `EasyEquitiesFeeSchedule` | Published-tariff estimate. Assumes every holding qualifies; standard market orders, one ZAR or TFSA wallet.                           |
 
 ## Quote contract
 
@@ -17,7 +17,7 @@ An unavailable quote blocks the priced trade. The UI shows the reason and a "Swi
 
 The data lives in `src/fees/easyequities-tariff.json`, separate from code, and `validateEasyEquitiesTariff` checks it before use. Any invalid field rejects the whole snapshot and blocks EasyEquities pricing. The app does not scrape or infer tariffs.
 
-Fields: `schemaVersion`, `version`, `provider`, `source` (title and https URL), `documentDate`, optional `effectiveDate`, `reviewedOn`, `wallets`, `rates` (percent and ZAR values as decimal strings), `roundingAssumption`, `exclusions`. The results show the version, source, dates, rounding assumption and exclusions.
+Fields: `schemaVersion`, `version`, `provider`, `source` (title and https URL), `documentDate`, optional `effectiveDate`, `reviewedOn`, `wallets`, `rates` (percent and ZAR values as decimal strings), `roundingAssumption`, `exclusions`. The panel shows the version, date and source link, with rounding and exclusions in a tooltip.
 
 Arithmetic is exact (`bigint`, rates scaled by 1e8). Brokerage is rounded to the cent and floored at the per-order minimum. Settlement and investor protection keep full precision, VAT applies to all three, and the aggregate is rounded half-up. The broker publishes only the brokerage rounding, so the aggregate step is an assumption. See `docs/2026-12-07-easyequities-fees-research.md`.
 
