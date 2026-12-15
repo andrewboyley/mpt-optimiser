@@ -9,49 +9,31 @@
     TableHeader,
     TableRow,
   } from "carbon-components-svelte";
-  import type { LookbackYears } from "../alignment";
-  import type { TradePlan } from "../trade-plan";
-  import type { AllocationReview } from "../allocation-review";
-  import type { TariffResult } from "../fees/easyequities-tariff";
-  import { profileLabel, type FeeProfileId } from "../fees/fee-profile";
-  import { buildTradeReview } from "../trade-review.ts";
+  import type { Analysis } from "../analysis";
   import AllocationTable from "./AllocationTable.svelte";
   import TradeReview from "./TradeReview.svelte";
 
-  export let weights: Record<string, number>;
-  export let plan: TradePlan | undefined = undefined;
-  export let review: AllocationReview | undefined = undefined;
-  export let planUnavailable:
-    | { reason: string; nextStep: string; offerStandardSwitch?: boolean }
-    | undefined = undefined;
+  export let result: Analysis;
   export let onSwitchToStandard: () => void;
-  export let profile: FeeProfileId;
-  export let tariff: TariffResult;
-  export let startDate: string;
-  export let endDate: string;
-  export let stale: boolean;
-  export let storageAvailable: boolean;
-  export let lookbackYears: LookbackYears;
-
-  $: tradeReview = plan ? buildTradeReview(plan) : undefined;
 </script>
 
 <Stack gap={5}>
   <div role="status" aria-live="polite" class="bx--type-body-01">
     <p>
-      Aligned return window: {startDate} to {endDate} ({lookbackYears}-year window).
+      Aligned return window: {result.startDate} to {result.endDate} ({result.lookbackYears}-year
+      window).
     </p>
   </div>
-  {#if stale}
+  {#if result.stale}
     <InlineNotification
       lowContrast
       hideCloseButton
       kind="warning"
       title="Stale history:"
-      subtitle="Using stale history by your explicit choice; the effective end date is {endDate}."
+      subtitle="Using stale history by your explicit choice; the effective end date is {result.endDate}."
     />
   {/if}
-  {#if !storageAvailable}
+  {#if !result.storageAvailable}
     <InlineNotification
       lowContrast
       hideCloseButton
@@ -60,10 +42,10 @@
       subtitle="Browser storage is unavailable; fetched history is only available in memory for this session."
     />
   {/if}
-  <TradeReview review={tradeReview} unavailable={planUnavailable} {onSwitchToStandard} />
+  <TradeReview review={result.tradeReview} {onSwitchToStandard} />
   <section>
     <h3 class="bx--type-heading-02">HRP target weights</h3>
-    {#if !tradeReview}
+    {#if result.tradeReview.kind === "unavailable"}
       <p class="bx--type-helper-text-01 secondary">
         Allocation only: these weights are the intended asset mix, not a trade recommendation.
       </p>
@@ -76,7 +58,7 @@
         </TableRow>
       </TableHead>
       <TableBody>
-        {#each Object.entries(weights) as [symbol, weight]}
+        {#each Object.entries(result.weights) as [symbol, weight]}
           <TableRow>
             <TableCell>{symbol}</TableCell>
             <TableCell class="numeric">{(weight * 100).toFixed(2)}%</TableCell>
@@ -85,17 +67,17 @@
       </TableBody>
     </Table>
   </section>
-  {#if review}
+  {#if result.review}
     <section>
       <h3 class="bx--type-heading-02">Allocation: current, target and projected</h3>
       <p class="bx--type-helper-text-01 secondary">
         Explains the effect of the proposed trades above. Target is the intended asset mix.
       </p>
-      <AllocationTable {review} />
+      <AllocationTable review={result.review} />
     </section>
   {/if}
   <p class="bx--type-body-01">
-    Fee profile: {profileLabel(profile, tariff)}.
+    Fee profile: {result.feeProfileLabel}.
   </p>
   <p class="bx--type-helper-text-01 secondary">
     Estimate for manual review only; no broker connection or orders.

@@ -4,6 +4,7 @@ import { bundledEasyEquitiesTariff } from "./fees/bundled-easyequities-tariff.ts
 import {
   checkPricing,
   offersStandardSwitch,
+  profileLabel,
   selectedProfile,
   type FeeProfileId,
   type FeeProfileSettings,
@@ -11,7 +12,8 @@ import {
 import type { HistoryResult } from "./history.ts";
 import { optimiseHrp } from "./hrp.ts";
 import { StaleHistoryError } from "./stale-history-error.ts";
-import { planTrades, type TradePlan, type TradePlanInput } from "./trade-plan.ts";
+import { planTrades, type TradePlanInput } from "./trade-plan.ts";
+import { buildTradeReview, unavailableTradeReview, type TradeReview } from "./trade-review.ts";
 
 export type Holding = { ticker: string; value: number };
 export type Portfolio = FeeProfileSettings & { holdings: Holding[]; cashToInvest: number };
@@ -21,16 +23,19 @@ export type AnalysisOptions = {
   refresh: boolean;
   allowStale: boolean;
 };
-/** Everything a run reads, copied before the first await. */
+/** Everything a run reads; the lifecycle copies the portfolio before the first await. */
 export type AnalysisInput = { portfolio: Portfolio } & AnalysisOptions;
 
 export type Analysis = {
   weights: Record<string, number>;
+  /** Trade rows or the finished "unavailable" message; never both. */
+  tradeReview: TradeReview;
   /** Absent when the weights were calculated but trades could not be planned. */
-  plan?: TradePlan;
   review?: AllocationReview;
-  planUnavailable?: { reason: string; nextStep: string; offerStandardSwitch?: boolean };
   profile: FeeProfileId;
+  /** Finished fee-profile sentence for the results footer. */
+  feeProfileLabel: string;
+  lookbackYears: LookbackYears;
   startDate: string;
   endDate: string;
   stale: boolean;
@@ -46,11 +51,6 @@ export type HistoryLoader = (
   options: { refresh: boolean; allowStale: boolean; signal: AbortSignal },
 ) => Promise<HistoryResult>;
 
-export const snapshotAnalysisInput = (
-  portfolio: Portfolio,
-  options: AnalysisOptions,
-): AnalysisInput => ({ portfolio: structuredClone(portfolio), ...options });
-
 const failure = (
   message: string,
   flags: { offerStandardSwitch?: boolean; offerStaleRetry?: boolean } = {},
@@ -63,17 +63,20 @@ const failure = (
 
 function tryPlanTrades(input: TradePlanInput, portfolio: Portfolio) {
   try {
-    return { plan: planTrades(input), unavailable: undefined };
+    const plan = planTrades(input);
+    return { review: buildTradeReview(plan), plan };
   } catch (error) {
     const offerStandardSwitch = offersStandardSwitch(portfolio, error);
-    const unavailable = {
-      reason: error instanceof Error ? error.message : "Trades could not be planned.",
-      nextStep: offerStandardSwitch
-        ? "Switch to Standard fees and enter your own rates. The target weights are not a trade recommendation."
-        : "Review the fee assumptions and cash to invest, then analyse again. The target weights are not a trade recommendation.",
-      offerStandardSwitch,
+    return {
+      review: unavailableTradeReview(
+        error instanceof Error ? error.message : "Trades could not be planned.",
+        offerStandardSwitch
+          ? "Switch to Standard fees and enter your own rates. The target weights are not a trade recommendation."
+          : "Review the fee assumptions and cash to invest, then analyse again. The target weights are not a trade recommendation.",
+        offerStandardSwitch,
+      ),
+      plan: undefined,
     };
-    return { plan: undefined, unavailable };
   }
 }
 
@@ -120,10 +123,11 @@ export async function runAnalysis(
       kind: "success",
       analysis: {
         weights,
-        ...(planned.plan
-          ? { plan: planned.plan, review: reviewAllocation(holdings, weights, planned.plan) }
-          : { planUnavailable: planned.unavailable }),
+        tradeReview: planned.review,
+        ...(planned.plan ? { review: reviewAllocation(holdings, weights, planned.plan) } : {}),
         profile: selectedProfile(portfolio),
+        feeProfileLabel: profileLabel(selectedProfile(portfolio), bundledEasyEquitiesTariff),
+        lookbackYears,
         startDate: aligned.startDate,
         endDate: aligned.endDate,
         stale: aligned.stale || fetched.some(({ result }) => result.stale),

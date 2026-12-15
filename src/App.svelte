@@ -20,13 +20,8 @@
   import { onMount, tick } from "svelte";
   import type { LookbackYears } from "./alignment";
   import { getHistory, isJseTicker } from "./history";
-  import {
-    runAnalysis,
-    snapshotAnalysisInput,
-    type Analysis,
-    type Holding,
-    type Portfolio,
-  } from "./analysis";
+  import type { Holding, Portfolio } from "./analysis";
+  import { createAnalysisLifecycle } from "./analysis-lifecycle";
   import { bundledEasyEquitiesTariff } from "./fees/bundled-easyequities-tariff";
   import {
     isValidFeeProfileSettings,
@@ -50,12 +45,7 @@
   let ticker = "";
   let value: number | null | undefined;
   let unsaved = false;
-  let activeRun: AbortController | undefined;
-  let analysis: Analysis | undefined;
-  let analysisError = "";
-  let offerStandardSwitch = false;
-  let useStaleAvailable = false;
-  let analysisInProgress = false;
+  const lifecycle = createAnalysisLifecycle(getHistory);
   let lookbackYears: LookbackYears = 3;
   let importFiles: File[] = [];
 
@@ -87,19 +77,9 @@
         parsed.holdings.length
     );
   }
-  function invalidateAnalysis() {
-    activeRun?.abort();
-    activeRun = new AbortController();
-    analysis = undefined;
-    analysisError = "";
-    offerStandardSwitch = false;
-    useStaleAvailable = false;
-    analysisInProgress = false;
-    return activeRun.signal;
-  }
   function save() {
     if (storageError) return;
-    invalidateAnalysis();
+    lifecycle.reset();
     publish();
     try {
       localStorage.setItem(storageKey, JSON.stringify(portfolio));
@@ -247,28 +227,16 @@
   async function analyse(refresh = false, allowStale = false) {
     const invalid = firstInvalidVisibleInput();
     if (invalid) {
-      invalidateAnalysis();
+      lifecycle.reset();
       await tick();
       document.getElementById(invalid)?.focus();
       return;
     }
-    const signal = invalidateAnalysis();
-    const input = snapshotAnalysisInput(portfolio, { lookbackYears, refresh, allowStale });
-    analysisInProgress = true;
-    const outcome = await runAnalysis(input, getHistory, signal);
-    if (signal.aborted) return;
-    analysisInProgress = false;
-    if (outcome.kind === "success") {
-      analysis = outcome.analysis;
-      return;
-    }
-    analysisError = outcome.message;
-    offerStandardSwitch = outcome.offerStandardSwitch;
-    useStaleAvailable = outcome.offerStaleRetry;
+    lifecycle.analyse(portfolio, { lookbackYears, refresh, allowStale });
   }
   function updateLookback(event: CustomEvent<number | string | null>) {
     lookbackYears = Number(event.detail) as LookbackYears;
-    invalidateAnalysis();
+    lifecycle.reset();
   }
   function parseCsv(text: string): Holding[] {
     const rows: string[][] = [];
@@ -389,7 +357,10 @@
           subtitle={message}
         />
       {/if}
-      <fieldset disabled={!!storageError || analysisInProgress} class="workspace-fieldset">
+      <fieldset
+        disabled={!!storageError || $lifecycle.status === "running"}
+        class="workspace-fieldset"
+      >
         <div class="workspace-grid">
           <Tile>
             <Stack gap={6}>
@@ -514,28 +485,28 @@
                     on:click={() => analyse(true)}>Refresh history and analyse</Button
                   >
                 </div>
-                {#if analysisInProgress}
+                {#if $lifecycle.status === "running"}
                   <InlineLoading
                     description="Fetching market history and calculating local estimates…"
                   />
                 {/if}
-                {#if analysisError}
+                {#if $lifecycle.status === "failure"}
                   <InlineNotification
                     role="alert"
                     hideCloseButton
                     lowContrast
                     kind="error"
                     title="Analysis stopped:"
-                    subtitle={analysisError}
+                    subtitle={$lifecycle.message}
                   />
-                  {#if offerStandardSwitch}
+                  {#if $lifecycle.status === "failure" && $lifecycle.offerStandardSwitch}
                     <div>
                       <Button kind="secondary" on:click={() => setFeeProfile("standard")}
                         >Switch to Standard fees</Button
                       >
                     </div>
                   {/if}
-                  {#if useStaleAvailable}
+                  {#if $lifecycle.status === "failure" && $lifecycle.offerStaleRetry}
                     <div>
                       <Button kind="secondary" on:click={() => analyse(false, true)}
                         >Allow stale history for this analysis</Button
@@ -543,11 +514,9 @@
                     </div>
                   {/if}
                 {/if}
-                {#if analysis}
+                {#if $lifecycle.status === "success"}
                   <AnalysisResults
-                    {...analysis}
-                    {lookbackYears}
-                    tariff={bundledEasyEquitiesTariff}
+                    result={$lifecycle.analysis}
                     onSwitchToStandard={() => setFeeProfile("standard")}
                   />
                 {/if}

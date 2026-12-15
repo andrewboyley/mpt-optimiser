@@ -1,5 +1,4 @@
 import type { TradePlan } from "./trade-plan.ts";
-import { fromCents, toCents as cents } from "./fees/money.ts";
 
 export type TradeReviewRow = {
   id: string;
@@ -13,7 +12,7 @@ export type TradeReviewRow = {
   fundedBySalesZar: number;
 };
 
-export type TradeReview = {
+export type PlannedTradeReview = {
   kind: "ready" | "none";
   rows: TradeReviewRow[];
   totalFeesZar: number;
@@ -21,52 +20,62 @@ export type TradeReview = {
   cashToInvestZar: number;
   netSaleProceedsZar: number;
   dependsOnSales: boolean;
+  /** Present only when kind is "none". */
+  noTradeMessage?: string;
   /** Present only when a buy relies on planned sales. */
   settlementNote?: string;
 };
 
+export type UnavailableTradeReview = {
+  kind: "unavailable";
+  /** Finished reason and next step, ready to show. */
+  message: string;
+  offerStandardSwitch: boolean;
+};
+
+export type TradeReview = PlannedTradeReview | UnavailableTradeReview;
+
 export const formatZar = (amount: number) => amount.toFixed(2);
 
-/**
- * Mirrors the planner's funding: sales are netted first, then buys draw on the
- * cash to invest before any sale proceeds.
- */
-export function buildTradeReview(plan: TradePlan): TradeReview {
-  let ownCash = cents(plan.cashToInvestZar);
-  let netSales = 0;
-  let fundedTotal = 0;
-  const rows = plan.trades.map((trade): TradeReviewRow => {
-    let funded = 0;
-    if (trade.side === "sell") netSales += cents(trade.cashImpactZar);
-    else {
-      const cost = -cents(trade.cashImpactZar);
-      const own = Math.min(cost, Math.max(ownCash, 0));
-      ownCash -= own;
-      funded = cost - own;
-      fundedTotal += funded;
-    }
-    return {
-      id: `${trade.side}-${trade.ticker}`,
-      ticker: trade.ticker,
-      side: trade.side,
-      sideLabel: trade.side === "buy" ? "Buy" : "Sell",
-      grossZar: trade.grossZar,
-      estimatedFeeZar: trade.estimatedFeeZar,
-      cashImpactZar: trade.cashImpactZar,
-      fundedBySalesZar: fromCents(funded),
-    };
-  });
-  const dependsOnSales = fundedTotal > 0;
+const noTradeMessage =
+  "No trades needed. A trade is planned only when a holding's value differs from its target value (target weight × holdings plus cash to invest, to the cent). No holding is above its target, and cash to invest cannot buy any shortfall once the estimated fee is included.";
+
+/** Presents a plan; the funding attribution is the plan's, not re-derived here. */
+export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
+  const rows = plan.trades.map((trade): TradeReviewRow => ({
+    id: `${trade.side}-${trade.ticker}`,
+    ticker: trade.ticker,
+    side: trade.side,
+    sideLabel: trade.side === "buy" ? "Buy" : "Sell",
+    grossZar: trade.grossZar,
+    estimatedFeeZar: trade.estimatedFeeZar,
+    cashImpactZar: trade.cashImpactZar,
+    fundedBySalesZar: trade.fundedBySalesZar,
+  }));
+  const dependsOnSales = plan.fundedBySalesZar > 0;
   return {
     kind: rows.length ? "ready" : "none",
     rows,
     totalFeesZar: plan.totalFeesZar,
     residualCashZar: plan.residualCashZar,
     cashToInvestZar: plan.cashToInvestZar,
-    netSaleProceedsZar: fromCents(netSales),
+    netSaleProceedsZar: plan.netSaleProceedsZar,
     dependsOnSales,
+    noTradeMessage: rows.length ? undefined : noTradeMessage,
     settlementNote: dependsOnSales
-      ? `Buys marked as relying on planned sales use ${formatZar(fromCents(fundedTotal))} ZAR of estimated net sale proceeds. Those proceeds may not be available until the sales settle, so confirm with your broker before placing those buys.`
+      ? `Buys marked as relying on planned sales use ${formatZar(plan.fundedBySalesZar)} ZAR of estimated net sale proceeds. Those proceeds may not be available until the sales settle, so confirm with your broker before placing those buys.`
       : undefined,
+  };
+}
+
+export function unavailableTradeReview(
+  reason: string,
+  nextStep: string,
+  offerStandardSwitch: boolean,
+): UnavailableTradeReview {
+  return {
+    kind: "unavailable",
+    message: `${reason.replace(/\.?$/, ".")} Next step: ${nextStep}`,
+    offerStandardSwitch,
   };
 }

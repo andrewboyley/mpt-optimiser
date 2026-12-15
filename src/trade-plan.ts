@@ -17,6 +17,10 @@ export type Trade = {
   estimatedFeeZar: number;
   /** Buys are negative cash impact; sells are net proceeds. */
   cashImpactZar: number;
+  /** Part of a buy's cost (gross plus fee) paid from cash to invest; zero for sells. */
+  fundedByCashZar: number;
+  /** Part of a buy's cost paid from net proceeds of planned sales; zero for sells. */
+  fundedBySalesZar: number;
 };
 
 export type TradePlan = {
@@ -24,6 +28,10 @@ export type TradePlan = {
   totalFeesZar: number;
   cashToInvestZar: number;
   residualCashZar: number;
+  /** Sum of sell gross values less their fees. */
+  netSaleProceedsZar: number;
+  /** Total of the buys' `fundedBySalesZar`. */
+  fundedBySalesZar: number;
   targetValuesZar: Record<string, number>;
   /** Gross amounts, not guaranteed fills; review broker preview before ordering. */
   estimateOnly: true;
@@ -74,7 +82,10 @@ export function planTrades(input: TradePlanInput): TradePlan {
   }
 
   const trades: Trade[] = [];
-  let cashCents = cents(input.cashToInvest);
+  const ownCashCents = cents(input.cashToInvest);
+  let cashCents = ownCashCents;
+  let netSalesCents = 0;
+  let feesCents = 0;
   const sells: { ticker: string; gross: number; fee: number }[] = [];
   const needs: { ticker: string; amount: number }[] = [];
 
@@ -87,18 +98,26 @@ export function planTrades(input: TradePlanInput): TradePlan {
       if (fee > gross) throw new Error(`Estimated sell fee exceeds the ${ticker} trade value`);
       sells.push({ ticker, gross, fee });
       cashCents += gross - fee;
+      netSalesCents += gross - fee;
     } else if (difference > 0) needs.push({ ticker, amount: difference });
   }
 
   for (const sell of sells) {
+    feesCents += sell.fee;
     trades.push({
       ticker: sell.ticker,
       side: "sell",
       grossZar: zar(sell.gross),
       estimatedFeeZar: zar(sell.fee),
       cashImpactZar: zar(sell.gross - sell.fee),
+      fundedByCashZar: 0,
+      fundedBySalesZar: 0,
     });
   }
+
+  // Funding order: buys draw on cash to invest before any sale proceeds.
+  let ownCashLeft = ownCashCents;
+  let fundedBySalesCents = 0;
 
   for (const need of needs) {
     // Binary search prevents a fee-inclusive purchase from exceeding cash.
@@ -115,22 +134,31 @@ export function planTrades(input: TradePlanInput): TradePlan {
     }
     const fee = feeCents(input.feeSchedule, { side: "buy", ticker: need.ticker, grossCents: low });
     if (low > 0) {
-      cashCents -= low + fee;
+      const cost = low + fee;
+      const fromCash = Math.min(cost, ownCashLeft);
+      ownCashLeft -= fromCash;
+      fundedBySalesCents += cost - fromCash;
+      cashCents -= cost;
+      feesCents += fee;
       trades.push({
         ticker: need.ticker,
         side: "buy",
         grossZar: zar(low),
         estimatedFeeZar: zar(fee),
-        cashImpactZar: -zar(low + fee),
+        cashImpactZar: -zar(cost),
+        fundedByCashZar: zar(fromCash),
+        fundedBySalesZar: zar(cost - fromCash),
       });
     }
   }
 
   return {
     trades,
-    totalFeesZar: zar(trades.reduce((sum, trade) => sum + cents(trade.estimatedFeeZar), 0)),
-    cashToInvestZar: zar(cents(input.cashToInvest)),
+    totalFeesZar: zar(feesCents),
+    cashToInvestZar: zar(ownCashCents),
     residualCashZar: zar(cashCents),
+    netSaleProceedsZar: zar(netSalesCents),
+    fundedBySalesZar: zar(fundedBySalesCents),
     targetValuesZar: Object.fromEntries(
       tickers.map((ticker) => [ticker, zar(targetValuesCents[ticker])]),
     ),

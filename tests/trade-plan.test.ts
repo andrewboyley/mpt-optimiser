@@ -137,3 +137,21 @@ test("local HRP weights feed a manual cash-to-invest trade plan with explicit fe
   assert.equal(plan.estimateOnly, true);
   assert.ok(plan.trades.every(({ estimatedFeeZar }) => estimatedFeeZar > 0));
 });
+
+test("funding attribution splits each buy between own cash and sale proceeds in cents", () => {
+  const plan = planTrades({
+    holdings: { A: 1000, B: 0, C: 0 },
+    targetWeights: { A: 0.4, B: 0.3, C: 0.3 },
+    cashToInvest: 100,
+    feeSchedule: new StandardFeeSchedule(
+      { ratePercent: 0, minimumZar: 0 },
+      { ratePercent: 0, minimumZar: 0 },
+    ),
+  });
+  const [sell, b, c] = plan.trades;
+  assert.equal(plan.netSaleProceedsZar, sell.cashImpactZar);
+  assert.deepEqual([b.fundedByCashZar, b.fundedBySalesZar], [100, b.grossZar - 100]);
+  assert.deepEqual([c.fundedByCashZar, c.fundedBySalesZar], [0, c.grossZar]);
+  assert.equal(plan.fundedBySalesZar, b.fundedBySalesZar + c.fundedBySalesZar);
+  assert.equal(sell.fundedBySalesZar + sell.fundedByCashZar, 0);
+});
