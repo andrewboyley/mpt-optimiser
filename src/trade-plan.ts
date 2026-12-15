@@ -1,18 +1,12 @@
-/** Editable estimates for one-off trades; they are not broker quotes. */
-export type FeeAssumption = {
-  /** Percentage of gross trade value (for example, 0.25 means 0.25%). */
-  ratePercent: number;
-  /** Minimum fee per trade in ZAR. */
-  minimumZar: number;
-};
+import { FeeUnavailableError, type FeeOrder, type FeeSchedule } from "./fees/fee-schedule.ts";
+import { fromCents as zar, toCents as cents } from "./fees/money.ts";
 
 export type TradePlanInput = {
   holdings: Record<string, number>;
   targetWeights: Record<string, number>;
   /** Planned investment budget before net proceeds from recommended sales. */
   cashToInvest: number;
-  buyFee: FeeAssumption;
-  sellFee: FeeAssumption;
+  feeSchedule: FeeSchedule;
 };
 
 export type Trade = {
@@ -35,39 +29,15 @@ export type TradePlan = {
   estimateOnly: true;
 };
 
-const cents = (amount: number) => {
-  const value = Math.round((amount + Number.EPSILON) * 100);
-  if (!Number.isSafeInteger(value)) throw new Error("Amount exceeds the supported cent precision");
-  return value;
-};
-const zar = (amountCents: number) => amountCents / 100;
-
 function validateMoney(value: number, label: string) {
   if (!Number.isFinite(value) || value < 0)
     throw new Error(`${label} must be a finite non-negative amount`);
 }
 
-function validateFee(fee: FeeAssumption, label: string) {
-  if (
-    !fee ||
-    !Number.isFinite(fee.ratePercent) ||
-    fee.ratePercent < 0 ||
-    !Number.isFinite(fee.minimumZar) ||
-    fee.minimumZar < 0
-  ) {
-    throw new Error(`${label} fee assumptions must be finite and non-negative`);
-  }
-}
-
-function feeCents(grossCents: number, assumption: FeeAssumption) {
-  if (grossCents === 0) return 0;
-  const fee = Math.max(
-    cents(assumption.minimumZar),
-    Math.round((grossCents * assumption.ratePercent) / 100),
-  );
-  if (!Number.isSafeInteger(fee))
-    throw new Error("Estimated fee exceeds the supported cent precision");
-  return fee;
+function feeCents(schedule: FeeSchedule, order: Omit<FeeOrder, "currency">) {
+  const quote = schedule.quote({ ...order, currency: "ZAR" });
+  if (quote.status === "unavailable") throw new FeeUnavailableError([quote.reason]);
+  return quote.feeCents;
 }
 
 /**
@@ -76,8 +46,6 @@ function feeCents(grossCents: number, assumption: FeeAssumption) {
  */
 export function planTrades(input: TradePlanInput): TradePlan {
   validateMoney(input.cashToInvest, "Cash to invest");
-  validateFee(input.buyFee, "Buy");
-  validateFee(input.sellFee, "Sell");
 
   const tickers = [
     ...new Set([...Object.keys(input.holdings), ...Object.keys(input.targetWeights)]),
@@ -115,7 +83,7 @@ export function planTrades(input: TradePlanInput): TradePlan {
     const difference = targetValuesCents[ticker] - current;
     if (difference < 0) {
       const gross = Math.min(-difference, current);
-      const fee = feeCents(gross, input.sellFee);
+      const fee = feeCents(input.feeSchedule, { side: "sell", ticker, grossCents: gross });
       if (fee > gross) throw new Error(`Estimated sell fee exceeds the ${ticker} trade value`);
       sells.push({ ticker, gross, fee });
       cashCents += gross - fee;
@@ -138,10 +106,14 @@ export function planTrades(input: TradePlanInput): TradePlan {
       high = Math.min(need.amount, cashCents);
     while (low < high) {
       const mid = Math.ceil((low + high) / 2);
-      if (mid + feeCents(mid, input.buyFee) <= cashCents) low = mid;
+      if (
+        mid + feeCents(input.feeSchedule, { side: "buy", ticker: need.ticker, grossCents: mid }) <=
+        cashCents
+      )
+        low = mid;
       else high = mid - 1;
     }
-    const fee = feeCents(low, input.buyFee);
+    const fee = feeCents(input.feeSchedule, { side: "buy", ticker: need.ticker, grossCents: low });
     if (low > 0) {
       cashCents -= low + fee;
       trades.push({

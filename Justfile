@@ -19,6 +19,9 @@ unit:
 test-portfolio:
     npm run test:portfolio
 
+test-fee-profiles:
+    npm run test:fee-profiles
+
 test-history:
     npm run test:history
 

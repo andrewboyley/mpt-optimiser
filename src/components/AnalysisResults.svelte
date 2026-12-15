@@ -11,9 +11,16 @@
   } from "carbon-components-svelte";
   import type { LookbackYears } from "../alignment";
   import type { TradePlan } from "../trade-plan";
+  import type { AllocationReview } from "../allocation-review";
+  import type { TariffResult } from "../fees/easyequities-tariff";
+  import type { FeeProfileId } from "../fees/fee-profile";
+  import AllocationTable from "./AllocationTable.svelte";
 
   export let weights: Record<string, number>;
   export let plan: TradePlan;
+  export let review: AllocationReview;
+  export let profile: FeeProfileId;
+  export let tariff: TariffResult;
   export let startDate: string;
   export let endDate: string;
   export let stale: boolean;
@@ -65,6 +72,10 @@
     </Table>
   </section>
   <section>
+    <h3 class="bx--type-heading-02">Allocation: current, target and projected</h3>
+    <AllocationTable {review} />
+  </section>
+  <section>
     <h3 class="bx--type-heading-02">Manual trade estimates (ZAR)</h3>
     {#if plan.trades.length}
       <Table size="short" useStaticWidth>
@@ -97,6 +108,11 @@
     Estimated fees: {plan.totalFeesZar.toFixed(2)}. Residual cash: {plan.residualCashZar.toFixed(
       2,
     )}.
+  </p>
+  <p class="bx--type-body-01">
+    Fee profile: {profile === "easyequities"
+      ? `EasyEquities estimate, tariff ${tariff.ok ? tariff.tariff.version : "unavailable"}`
+      : "Standard (your own rates)"}.
   </p>
   <p class="bx--type-helper-text-01 secondary">
     Estimate for manual review only; no broker connection or orders.

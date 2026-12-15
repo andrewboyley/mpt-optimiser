@@ -189,9 +189,10 @@ Carbon components from `carbon-components-svelte`, composed in small presentatio
 
 - **Buttons:** one primary button per tile (Add holding, Analyse portfolio). Secondary actions use tertiary buttons; destructive actions use danger-tertiary and still confirm before acting.
 - **Text and number fields:** Carbon `TextInput` with a visible label, inline invalid text in an alert region, and no placeholder as label.
-- **Select:** Carbon `Select` for the analysis window.
+- **Select:** Carbon `Select` for the analysis window and for the fee profile and EasyEquities wallet.
+- **Fee profile panel:** a `FormGroup` holding the profile `Select`. Choosing EasyEquities adds the wallet `Select`, one `Checkbox` per holding to confirm it is a qualifying ETF, and helper text naming the tariff version, source, rounding and exclusions. The Standard fee fields stay mounted but hidden so saved rates survive a switch. A profile that cannot price stops with an error notification and one explicit "Switch to Standard fees" button; it never falls back silently.
 - **File upload:** `FileUploaderButton`, which keeps a real labelled file input.
-- **Lists and tables:** `ContainedList` for holdings; `Table` in short size for HRP weights and trade estimates, with numeric columns right-aligned.
+- **Lists and tables:** `ContainedList` for holdings; `Table` in short size for HRP weights, the allocation table (current, target, projected and gap, with a caption saying which weights include cash) and trade estimates, with numeric columns right-aligned. Wide tables scroll inside their own container so the page never scrolls sideways.
 - **Notifications:** `InlineNotification` for errors, stale-history and storage warnings. Errors use `role="alert"`. `InlineLoading` shows progress.
 
 ## Do's and Don'ts
