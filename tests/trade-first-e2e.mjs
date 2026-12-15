@@ -16,7 +16,7 @@ const browser = await chromium.launch({
 });
 
 const phases = { AAA: 0, BBB: 1.7, CCC: 3.1 };
-async function openApp(viewport, holdings, cashToInvest) {
+async function openApp(viewport, holdings, cashToInvest, fees = {}) {
   const context = await browser.newContext({ viewport });
   const external = [];
   await context.route("**/*", async (route) => {
@@ -56,6 +56,7 @@ async function openApp(viewport, holdings, cashToInvest) {
       buyMinimum: 1,
       sellFee: 0.5,
       sellMinimum: 1,
+      ...fees,
     }),
   );
   await page.goto(baseURL);
@@ -164,6 +165,7 @@ try {
     await analyse(page);
     const main = page.locator("main");
     await main.getByText("No trades needed.").waitFor();
+    assert.match(await main.innerText(), /No holding is above its\s+target/);
     assert.equal(
       await page.getByRole("region", { name: "Proposed trades (ZAR)" }).getByRole("table").count(),
       0,
@@ -173,8 +175,36 @@ try {
     if (shots) await page.screenshot({ path: `${shots}/390-no-trades.png`, fullPage: true });
     await context.close();
   }
+  // Weights without trades: the sell fee exceeds the sale, so no plan can be made.
+  for (const width of [320, 390]) {
+    const { context, page } = await openApp(
+      { width, height: 800 },
+      [
+        { ticker: "AAA", value: 1000 },
+        { ticker: "BBB", value: 10 },
+      ],
+      0,
+      { sellMinimum: 5000 },
+    );
+    await analyse(page);
+    const main = page.locator("main");
+    await main.getByText("Trade plan unavailable:").waitFor();
+    assert.match(
+      await main.innerText(),
+      /Estimated sell fee exceeds the AAA trade value\. Next step/,
+    );
+    assert.match(await main.innerText(), /Next step: Review the fee assumptions/);
+    assert.match(await main.innerText(), /not a trade recommendation/);
+    assert.equal(await main.getByText("No trades needed.").count(), 0);
+    assert.equal(await main.getByText("Total estimated fees").count(), 0);
+    await main.getByRole("heading", { name: "HRP target weights" }).waitFor();
+    assert.ok((await overflow(page)) <= 0, `no horizontal overflow at ${width}px`);
+    if (shots)
+      await page.screenshot({ path: `${shots}/${width}-plan-unavailable.png`, fullPage: true });
+    await context.close();
+  }
   console.log(
-    "PASS trade-first review at 320/390/1440: order before allocation, side/ticker/gross in view, sale-funded buy and settlement note, keyboard, no-trade state, no overflow",
+    "PASS trade-first review at 320/390/1440: order before allocation, side/ticker/gross in view, sale-funded buy and settlement note, keyboard, no-trade state, plan-unavailable state, no overflow",
   );
 } finally {
   await browser.close();

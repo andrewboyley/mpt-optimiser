@@ -17,7 +17,7 @@
   } from "carbon-components-svelte";
   import Add from "carbon-components-svelte/src/icons/Add.svelte";
   import Download from "carbon-components-svelte/src/icons/Download.svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import type { LookbackYears } from "./alignment";
   import { getHistory, isJseTicker } from "./history";
   import {
@@ -229,7 +229,28 @@
       save();
     }
   }
+  const feeFieldIds = {
+    buyFee: "buy-fee-rate",
+    buyMinimum: "buy-fee-minimum",
+    sellFee: "sell-fee-rate",
+    sellMinimum: "sell-fee-minimum",
+  };
+  /** Visible inputs in page order; hidden Standard fee fields do not apply to other profiles. */
+  function firstInvalidVisibleInput() {
+    const visible = [
+      ["cashToInvest", "cash-to-invest"],
+      ...(selectedProfile(portfolio) === "standard" ? Object.entries(feeFieldIds) : []),
+    ];
+    return visible.find(([field]) => inputErrors[field])?.[1];
+  }
   async function analyse(refresh = false, allowStale = false) {
+    const invalid = firstInvalidVisibleInput();
+    if (invalid) {
+      invalidateAnalysis();
+      await tick();
+      document.getElementById(invalid)?.focus();
+      return;
+    }
     const signal = invalidateAnalysis();
     const input = snapshotAnalysisInput(portfolio, { lookbackYears, refresh, allowStale });
     analysisInProgress = true;
@@ -527,6 +548,7 @@
                     {...analysis}
                     {lookbackYears}
                     tariff={bundledEasyEquitiesTariff}
+                    onSwitchToStandard={() => setFeeProfile("standard")}
                   />
                 {/if}
               </Stack>

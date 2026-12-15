@@ -19,9 +19,12 @@
   import TradeReview from "./TradeReview.svelte";
 
   export let weights: Record<string, number>;
-  export let plan: TradePlan | undefined;
-  export let review: AllocationReview | undefined;
-  export let planUnavailable: { reason: string; nextStep: string } | undefined = undefined;
+  export let plan: TradePlan | undefined = undefined;
+  export let review: AllocationReview | undefined = undefined;
+  export let planUnavailable:
+    | { reason: string; nextStep: string; offerStandardSwitch?: boolean }
+    | undefined = undefined;
+  export let onSwitchToStandard: () => void;
   export let profile: FeeProfileId;
   export let tariff: TariffResult;
   export let startDate: string;
@@ -57,7 +60,7 @@
       subtitle="Browser storage is unavailable; fetched history is only available in memory for this session."
     />
   {/if}
-  <TradeReview review={tradeReview} unavailable={planUnavailable} />
+  <TradeReview review={tradeReview} unavailable={planUnavailable} {onSwitchToStandard} />
   <section>
     <h3 class="bx--type-heading-02">HRP target weights</h3>
     {#if !tradeReview}

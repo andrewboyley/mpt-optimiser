@@ -1,9 +1,12 @@
 <script lang="ts">
-  import { DataTable, InlineNotification } from "carbon-components-svelte";
+  import { Button, DataTable, InlineNotification } from "carbon-components-svelte";
   import { formatZar, type TradeReview } from "../trade-review.ts";
 
   export let review: TradeReview | undefined;
-  export let unavailable: { reason: string; nextStep: string } | undefined = undefined;
+  export let unavailable:
+    | { reason: string; nextStep: string; offerStandardSwitch?: boolean }
+    | undefined = undefined;
+  export let onSwitchToStandard: () => void;
 </script>
 
 <section aria-labelledby="proposed-trades">
@@ -14,16 +17,20 @@
       hideCloseButton
       kind="warning"
       title="Trade plan unavailable:"
-      subtitle={`${unavailable?.reason ?? "No trade plan was calculated."} Next step: ${unavailable?.nextStep ?? "analyse the portfolio again."}`}
+      subtitle={`${(unavailable?.reason ?? "No trade plan was calculated").replace(/\.?$/, ".")} Next step: ${unavailable?.nextStep ?? "analyse the portfolio again."}`}
     />
+    {#if unavailable?.offerStandardSwitch}
+      <Button kind="secondary" on:click={onSwitchToStandard}>Switch to Standard fees</Button>
+    {/if}
     <p class="bx--type-body-01">
       Any allocation shown below is a target only, not a trade recommendation.
     </p>
   {:else}
     {#if review.kind === "none"}
       <p class="bx--type-body-01 none">
-        No trades needed. Holdings are already close enough to the target for the current investment
-        amount.
+        No trades needed. A trade is planned only when a holding's value differs from its target
+        value (target weight × holdings plus cash to invest, to the cent). No holding is above its
+        target, and cash to invest cannot buy any shortfall once the estimated fee is included.
       </p>
     {:else}
       <p class="bx--type-helper-text-01 secondary">

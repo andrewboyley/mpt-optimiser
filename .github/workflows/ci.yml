@@ -79,6 +79,7 @@ jobs:
           npm run test:playwright
           npm run test:ui
           npm run test:trade-first
+          npm run test:input-validation
           npm run test:fee-profiles
           npm run test:analysis-snapshot
       - run: npm run test:history

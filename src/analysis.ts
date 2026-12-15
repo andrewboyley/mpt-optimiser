@@ -12,7 +12,7 @@ import {
 import type { HistoryResult } from "./history.ts";
 import { optimiseHrp } from "./hrp.ts";
 import { StaleHistoryError } from "./stale-history-error.ts";
-import { planTrades, type TradePlan } from "./trade-plan.ts";
+import { planTrades, type TradePlan, type TradePlanInput } from "./trade-plan.ts";
 
 export type Holding = { ticker: string; value: number };
 export type Portfolio = FeeProfileSettings & { holdings: Holding[]; cashToInvest: number };
@@ -27,8 +27,10 @@ export type AnalysisInput = { portfolio: Portfolio } & AnalysisOptions;
 
 export type Analysis = {
   weights: Record<string, number>;
-  plan: TradePlan;
-  review: AllocationReview;
+  /** Absent when the weights were calculated but trades could not be planned. */
+  plan?: TradePlan;
+  review?: AllocationReview;
+  planUnavailable?: { reason: string; nextStep: string; offerStandardSwitch?: boolean };
   profile: FeeProfileId;
   startDate: string;
   endDate: string;
@@ -59,6 +61,22 @@ const failure = (
   offerStandardSwitch: flags.offerStandardSwitch ?? false,
   offerStaleRetry: flags.offerStaleRetry ?? false,
 });
+
+function tryPlanTrades(input: TradePlanInput, easyEquities: boolean) {
+  try {
+    return { plan: planTrades(input), unavailable: undefined };
+  } catch (error) {
+    const offerStandardSwitch = error instanceof FeeUnavailableError && easyEquities;
+    const unavailable = {
+      reason: error instanceof Error ? error.message : "Trades could not be planned.",
+      nextStep: offerStandardSwitch
+        ? "Switch to Standard fees and enter your own rates. The target weights are not a trade recommendation."
+        : "Review the fee assumptions and cash to invest, then analyse again. The target weights are not a trade recommendation.",
+      offerStandardSwitch,
+    };
+    return { plan: undefined, unavailable };
+  }
+}
 
 export async function runAnalysis(
   { portfolio, lookbackYears, refresh, allowStale }: AnalysisInput,
@@ -97,18 +115,22 @@ export async function runAnalysis(
       { allowStale },
     );
     const weights = optimiseHrp(aligned.returns);
-    const plan = planTrades({
-      holdings,
-      targetWeights: weights,
-      cashToInvest: portfolio.cashToInvest,
-      feeSchedule: choice.schedule,
-    });
+    const planned = tryPlanTrades(
+      {
+        holdings,
+        targetWeights: weights,
+        cashToInvest: portfolio.cashToInvest,
+        feeSchedule: choice.schedule,
+      },
+      easyEquities,
+    );
     return {
       kind: "success",
       analysis: {
         weights,
-        plan,
-        review: reviewAllocation(holdings, weights, plan),
+        ...(planned.plan
+          ? { plan: planned.plan, review: reviewAllocation(holdings, weights, planned.plan) }
+          : { planUnavailable: planned.unavailable }),
         profile: selectedProfile(portfolio),
         startDate: aligned.startDate,
         endDate: aligned.endDate,
