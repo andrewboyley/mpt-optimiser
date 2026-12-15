@@ -1,0 +1,5 @@
+# Offline check of local links and heading anchors in maintained Markdown.
+# External URLs are skipped; verify them by hand when a source is cited.
+offline = true
+include_fragments = "anchor-only"
+no_progress = true
