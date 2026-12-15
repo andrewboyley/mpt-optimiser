@@ -169,3 +169,19 @@ test("a second market uses its own url, cache key and rule", async () => {
     /Invalid FIXTURE ticker/,
   );
 });
+
+test("a future-dated cache record is a miss and a good refresh overwrites it", async () => {
+  const database = new IDBFactory();
+  const key = "yahoo:AAA:v1";
+  const planted = series("AAA", "2999-01-01T00:00:00.000Z");
+  await writeRecord(database, { key, formatVersion: 1, series: planted }, () => false);
+  await assert.rejects(
+    getHistory("AAA", { fetcher: offline, database, allowStale: true }),
+    /offline/,
+  );
+  const good = series("AAA", new Date().toISOString());
+  const fetcher = counting(good);
+  await getHistory("AAA", { fetcher, database });
+  assert.equal(fetcher.calls, 1);
+  assert.equal((await readRecord(database, key))?.series.retrievedAt, good.retrievedAt);
+});
