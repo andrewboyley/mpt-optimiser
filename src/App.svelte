@@ -18,41 +18,26 @@
   import Add from "carbon-components-svelte/src/icons/Add.svelte";
   import Download from "carbon-components-svelte/src/icons/Download.svelte";
   import { onMount } from "svelte";
-  import { alignHistory, type LookbackYears } from "./alignment";
+  import type { LookbackYears } from "./alignment";
   import { getHistory, isJseTicker } from "./history";
-  import { optimiseHrp } from "./hrp";
-  import { planTrades, type TradePlan } from "./trade-plan";
-  import { reviewAllocation, type AllocationReview } from "./allocation-review";
+  import {
+    runAnalysis,
+    snapshotAnalysisInput,
+    type Analysis,
+    type Holding,
+    type Portfolio,
+  } from "./analysis";
   import { bundledEasyEquitiesTariff } from "./fees/bundled-easyequities-tariff";
   import type { EasyEquitiesEligibility } from "./fees/easyequities-fee-schedule";
-  import { FeeUnavailableError } from "./fees/fee-schedule";
   import {
-    chooseFeeSchedule,
     isValidFeeProfileSettings,
-    pricingBlockers,
     selectedProfile,
     type FeeProfileId,
-    type FeeProfileSettings,
   } from "./fees/fee-profile";
   import AnalysisResults from "./components/AnalysisResults.svelte";
   import FeeAssumptions from "./components/FeeAssumptions.svelte";
   import FeeProfilePanel from "./components/FeeProfilePanel.svelte";
   import NumberField from "./components/NumberField.svelte";
-  type Holding = { ticker: string; value: number };
-  type Portfolio = FeeProfileSettings & {
-    holdings: Holding[];
-    cashToInvest: number;
-  };
-  type Analysis = {
-    weights: Record<string, number>;
-    plan: TradePlan;
-    review: AllocationReview;
-    profile: FeeProfileId;
-    startDate: string;
-    endDate: string;
-    stale: boolean;
-    storageAvailable: boolean;
-  };
   const storageKey = "portfolio";
   const legacyKeys = ["portfolio-ZAR", "portfolio-TFSA"];
   const supported = isJseTicker;
@@ -64,6 +49,7 @@
   let ticker = "";
   let value: number | null | undefined;
   let unsaved = false;
+  let activeRun: AbortController | undefined;
   let analysis: Analysis | undefined;
   let analysisError = "";
   let offerStandardSwitch = false;
@@ -100,12 +86,19 @@
         parsed.holdings.length
     );
   }
-  function save() {
-    if (storageError) return;
+  function invalidateAnalysis() {
+    activeRun?.abort();
+    activeRun = new AbortController();
     analysis = undefined;
     analysisError = "";
     offerStandardSwitch = false;
     useStaleAvailable = false;
+    analysisInProgress = false;
+    return activeRun.signal;
+  }
+  function save() {
+    if (storageError) return;
+    invalidateAnalysis();
     publish();
     try {
       localStorage.setItem(storageKey, JSON.stringify(portfolio));
@@ -237,78 +230,23 @@
     }
   }
   async function analyse(refresh = false, allowStale = false) {
-    analysis = undefined;
-    analysisError = "";
-    offerStandardSwitch = false;
-    useStaleAvailable = false;
-    if (!portfolio.holdings.length) {
-      analysisError = "Add at least one supported holding before analysing.";
-      return;
-    }
-    const choice = chooseFeeSchedule(portfolio, bundledEasyEquitiesTariff);
-    const blockers = choice.ok
-      ? pricingBlockers(
-          choice.schedule,
-          portfolio.holdings.map((holding) => holding.ticker),
-        )
-      : [choice.reason];
-    if (blockers.length) {
-      offerStandardSwitch = selectedProfile(portfolio) === "easyequities";
-      analysisError = offerStandardSwitch
-        ? `Trades cannot be priced with the EasyEquities estimate: ${blockers.join(" ")}`
-        : blockers.join(" ");
-      return;
-    }
-    const feeSchedule = choice.ok ? choice.schedule : undefined!;
+    const signal = invalidateAnalysis();
+    const input = snapshotAnalysisInput(portfolio, { lookbackYears, refresh, allowStale });
     analysisInProgress = true;
-    const holdings = Object.fromEntries(
-      portfolio.holdings.map((holding) => [holding.ticker, holding.value]),
-    );
-    try {
-      const fetched = await Promise.all(
-        portfolio.holdings.map(async ({ ticker }) => ({
-          ticker,
-          result: await getHistory(ticker, { refresh, allowStale }),
-        })),
-      );
-      const aligned = alignHistory(
-        Object.fromEntries(fetched.map(({ ticker, result }) => [ticker, result.series])),
-        lookbackYears,
-        { allowStale },
-      );
-      const weights = optimiseHrp(aligned.returns);
-      const plan = planTrades({
-        holdings,
-        targetWeights: weights,
-        cashToInvest: portfolio.cashToInvest,
-        feeSchedule,
-      });
-      analysis = {
-        weights,
-        plan,
-        review: reviewAllocation(holdings, weights, plan),
-        profile: selectedProfile(portfolio),
-        startDate: aligned.startDate,
-        endDate: aligned.endDate,
-        stale: aligned.stale || fetched.some(({ result }) => result.stale),
-        storageAvailable: fetched.every(({ result }) => result.storageAvailable),
-      };
-    } catch (error) {
-      analysisError = error instanceof Error ? error.message : "Unable to analyse this portfolio.";
-      offerStandardSwitch =
-        error instanceof FeeUnavailableError && selectedProfile(portfolio) === "easyequities";
-      useStaleAvailable =
-        !allowStale &&
-        (analysisError.includes("cached history is preserved") ||
-          analysisError.includes("explicitly allow stale data"));
-    } finally {
-      analysisInProgress = false;
+    const outcome = await runAnalysis(input, getHistory, signal);
+    if (signal.aborted) return;
+    analysisInProgress = false;
+    if (outcome.kind === "success") {
+      analysis = outcome.analysis;
+      return;
     }
+    analysisError = outcome.message;
+    offerStandardSwitch = outcome.offerStandardSwitch;
+    useStaleAvailable = outcome.offerStaleRetry;
   }
   function updateLookback(event: CustomEvent<number | string | null>) {
     lookbackYears = Number(event.detail) as LookbackYears;
-    analysis = undefined;
-    analysisError = "";
+    invalidateAnalysis();
   }
   function parseCsv(text: string): Holding[] {
     const rows: string[][] = [];

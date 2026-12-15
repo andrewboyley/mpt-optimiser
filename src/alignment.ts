@@ -1,5 +1,6 @@
-import { JSE_CALENDAR_END, JSE_CALENDAR_START, JSE_SESSIONS } from "./jseCalendar";
-import type { HistorySeries } from "./marketData";
+import { JSE_CALENDAR_END, JSE_CALENDAR_START, JSE_SESSIONS } from "./jseCalendar.ts";
+import { StaleHistoryError } from "./stale-history-error.ts";
+import type { HistorySeries } from "./marketData.ts";
 
 export type LookbackYears = 1 | 3;
 export type AlignmentOptions = { todayInJohannesburg?: string; allowStale?: boolean };
@@ -88,7 +89,7 @@ export function alignHistory(
   if (!endDate) throw new Error("The assets have no common completed JSE sessions.");
   const stale = endDate !== latestExpectedSession;
   if (stale && !allowStale)
-    throw new Error(
+    throw new StaleHistoryError(
       `Missing latest completed JSE session ${latestExpectedSession}; refresh or explicitly allow stale data.`,
     );
 
