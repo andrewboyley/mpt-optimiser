@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+env:
+  IBM_TELEMETRY_DISABLED: "true"
+
 permissions:
   contents: read
 
@@ -58,5 +61,6 @@ jobs:
           '
           npm run test:portfolio
           npm run test:playwright
+          npm run test:ui
       - run: npm run test:history
       - run: npm run test:rebalance

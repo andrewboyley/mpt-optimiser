@@ -1,7 +1,7 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
+import { stripCarbonRemoteFonts } from './vite/strip-remote-fonts';
 
 export default defineConfig({
-  plugins: [tailwindcss(), svelte()]
+  plugins: [stripCarbonRemoteFonts(), svelte()]
 });

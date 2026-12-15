@@ -1,9 +1,30 @@
 <script lang="ts">
+  import {
+    Button,
+    Content,
+    ContainedList,
+    ContainedListItem,
+    FileUploaderButton,
+    Header,
+    InlineLoading,
+    InlineNotification,
+    Select,
+    SelectItem,
+    SkipToContent,
+    Stack,
+    Tile,
+    TextInput,
+  } from "carbon-components-svelte";
+  import Add from "carbon-components-svelte/src/icons/Add.svelte";
+  import Download from "carbon-components-svelte/src/icons/Download.svelte";
   import { onMount } from "svelte";
   import { alignHistory, type LookbackYears } from "./alignment";
   import { getHistory, isJseTicker } from "./history";
   import { optimiseHrp } from "./hrp";
   import { planTrades, type FeeAssumption, type TradePlan } from "./trade-plan";
+  import AnalysisResults from "./components/AnalysisResults.svelte";
+  import FeeAssumptions from "./components/FeeAssumptions.svelte";
+  import NumberField from "./components/NumberField.svelte";
   type Holding = { ticker: string; value: number };
   type Portfolio = {
     holdings: Holding[];
@@ -30,13 +51,14 @@
   let inputErrors: Record<string, string> = {};
   let portfolio = empty();
   let ticker = "";
-  let value: number | undefined;
+  let value: number | null | undefined;
   let unsaved = false;
   let analysis: Analysis | undefined;
   let analysisError = "";
   let useStaleAvailable = false;
   let analysisInProgress = false;
   let lookbackYears: LookbackYears = 3;
+  let importFiles: File[] = [];
 
   function publish() {
     window.dispatchEvent(
@@ -135,7 +157,7 @@
   function addHolding() {
     const symbol = ticker.trim().toUpperCase();
     const amount = value;
-    if (!supported(symbol) || amount === undefined || !Number.isFinite(amount) || amount < 0) {
+    if (!supported(symbol) || amount == null || !Number.isFinite(amount) || amount < 0) {
       message = "Enter a valid JSE ticker and a non-negative value in ZAR.";
       return;
     }
@@ -150,8 +172,7 @@
     value = undefined;
     save();
   }
-  function updateCashToInvest(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
+  function updateCashToInvest(input: HTMLInputElement) {
     const amount = Number(input.value);
     if (input.value !== "" && !input.validity.badInput && Number.isFinite(amount) && amount >= 0) {
       inputErrors = { ...inputErrors, cashToInvest: "" };
@@ -165,10 +186,9 @@
       };
   }
   function updateOptional(
-    event: Event,
+    input: HTMLInputElement,
     field: "buyFee" | "buyMinimum" | "sellFee" | "sellMinimum",
   ) {
-    const input = event.currentTarget as HTMLInputElement;
     const amount = Number(input.value);
     const label = {
       buyFee: "Buy fee rate",
@@ -205,7 +225,7 @@
     const { buyFee, buyMinimum, sellFee, sellMinimum } = portfolio;
     if (
       [buyFee, buyMinimum, sellFee, sellMinimum].some(
-        (amount) => amount === undefined || !Number.isFinite(amount) || amount < 0,
+        (amount) => amount == null || !Number.isFinite(amount) || amount < 0,
       )
     ) {
       analysisError =
@@ -256,8 +276,8 @@
       analysisInProgress = false;
     }
   }
-  function updateLookback(event: Event) {
-    lookbackYears = Number((event.currentTarget as HTMLSelectElement).value) as LookbackYears;
+  function updateLookback(event: CustomEvent<number | string | null>) {
+    lookbackYears = Number(event.detail) as LookbackYears;
     analysis = undefined;
     analysisError = "";
   }
@@ -328,10 +348,9 @@
       return { ticker: symbol, value: amount };
     });
   }
-  async function importCsv(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = "";
+  async function importCsv(event: CustomEvent<readonly File[]>) {
+    const file = event.detail[0];
+    importFiles = [];
     if (!file) return;
     message = "";
     try {
@@ -347,235 +366,186 @@
   $: csv =
     "ticker,value\n" +
     portfolio.holdings.map((holding) => `${holding.ticker},${holding.value}\n`).join("");
+  $: messageKind = (message === "Holdings imported." ? "success" : "error") as "success" | "error";
 </script>
 
-<main class="mx-auto w-full min-w-0 max-w-3xl space-y-6 px-6 py-12">
-  <h1 class="text-3xl font-bold">MPT Optimiser</h1>
-  <p>One portfolio, stored in this browser. Holding values and cash are in ZAR.</p>
-  <fieldset disabled={!!storageError || analysisInProgress} class="min-w-0 space-y-6">
-    <label class="block"
-      >Cash to invest (ZAR)
-      <input
-        type="number"
-        min="0"
-        step="0.01"
-        value={portfolio.cashToInvest}
-        oninput={updateCashToInvest}
-        aria-invalid={!!inputErrors.cashToInvest}
-        aria-describedby={inputErrors.cashToInvest ? "cash-error" : undefined}
-        class="block border p-2"
-      />
-    </label>
-    {#if inputErrors.cashToInvest}<p id="cash-error" role="alert">
-        {inputErrors.cashToInvest}
-      </p>{/if}
-    <fieldset class="min-w-0 space-y-2">
-      <legend class="font-semibold">Fee assumptions</legend>
-      <p>
-        Enter your own rates and per-trade minimums. No broker defaults are assumed; estimates use
-        these inputs and may not match published charges or transaction-level costs.
-      </p>
-      <label class="block"
-        >Buy fee (%)
-        <input
-          id="buy-fee-rate"
-          type="number"
-          min="0"
-          step="any"
-          value={portfolio.buyFee ?? ""}
-          oninput={(event) => updateOptional(event, "buyFee")}
-          aria-invalid={!!inputErrors.buyFee}
-          aria-describedby={inputErrors.buyFee ? "buy-error" : undefined}
-          class="block border p-2"
-        />
-      </label>
-      {#if inputErrors.buyFee}<p id="buy-error" role="alert">{inputErrors.buyFee}</p>{/if}
-      <label class="block"
-        >Buy minimum fee (ZAR)
-        <input
-          id="buy-fee-minimum"
-          type="number"
-          min="0"
-          step="0.01"
-          value={portfolio.buyMinimum ?? ""}
-          oninput={(event) => updateOptional(event, "buyMinimum")}
-          aria-invalid={!!inputErrors.buyMinimum}
-          aria-describedby={inputErrors.buyMinimum ? "buy-minimum-error" : undefined}
-          class="block border p-2"
-        />
-      </label>
-      {#if inputErrors.buyMinimum}<p id="buy-minimum-error" role="alert">
-          {inputErrors.buyMinimum}
-        </p>{/if}
-      <label class="block"
-        >Sell fee (%)
-        <input
-          id="sell-fee-rate"
-          type="number"
-          min="0"
-          step="any"
-          value={portfolio.sellFee ?? ""}
-          oninput={(event) => updateOptional(event, "sellFee")}
-          aria-invalid={!!inputErrors.sellFee}
-          aria-describedby={inputErrors.sellFee ? "sell-error" : undefined}
-          class="block border p-2"
-        />
-      </label>
-      {#if inputErrors.sellFee}<p id="sell-error" role="alert">{inputErrors.sellFee}</p>{/if}
-      <label class="block"
-        >Sell minimum fee (ZAR)
-        <input
-          id="sell-fee-minimum"
-          type="number"
-          min="0"
-          step="0.01"
-          value={portfolio.sellMinimum ?? ""}
-          oninput={(event) => updateOptional(event, "sellMinimum")}
-          aria-invalid={!!inputErrors.sellMinimum}
-          aria-describedby={inputErrors.sellMinimum ? "sell-minimum-error" : undefined}
-          class="block border p-2"
-        />
-      </label>
-      {#if inputErrors.sellMinimum}<p id="sell-minimum-error" role="alert">
-          {inputErrors.sellMinimum}
-        </p>{/if}
-    </fieldset>
-    <section class="space-y-3">
-      <h2 class="text-xl font-semibold">Holdings</h2>
-      <p>
-        Enter JSE-listed ticker identifiers. A valid ticker is not a statement of broker eligibility
-        or reliable market history.
-      </p>
-      <form
-        onsubmit={(event) => {
-          event.preventDefault();
-          addHolding();
-        }}
-        class="space-y-3"
-      >
-        <label class="block min-w-0"
-          >Ticker <input bind:value={ticker} class="block border p-2" /></label
-        >
-        <label class="block min-w-0"
-          >Value (ZAR) <input
-            type="number"
-            min="0"
-            step="0.01"
-            bind:value
-            class="block border p-2"
-          /></label
-        >
-        <button class="border px-3 py-2">Add holding</button>
-      </form>
-      <ul>
-        {#each portfolio.holdings as holding}<li>{holding.ticker}: {holding.value} ZAR</li>{/each}
-      </ul>
-      <button
-        class="border px-3 py-2"
-        disabled={!portfolio.holdings.length}
-        onclick={() => {
-          if (confirm("Clear all holdings in this portfolio?")) {
-            portfolio.holdings = [];
-            save();
-          }
-        }}>Clear holdings</button
-      >
-      <label class="block min-w-0"
-        >Import holdings CSV
-        <input type="file" accept=".csv,text/csv" onchange={importCsv} class="block max-w-full" />
-      </label>
-      {#if !storageError}<a
-          class="inline-block border px-3 py-2"
-          href={"data:text/csv;charset=utf-8," + encodeURIComponent(csv)}
-          download="holdings.csv">Export holdings CSV</a
-        >{/if}
-    </section>
-    <section class="space-y-3" aria-labelledby="analysis-heading">
-      <h2 id="analysis-heading" class="text-xl font-semibold">History and rebalance estimate</h2>
-      <p>
-        Prices are requested only for held ticker symbols and accepted only when Yahoo identifies a
-        JSE instrument with ZAR/ZAc prices and Johannesburg exchange time. Yahoo provider rights and
-        adjusted-price accuracy remain release concerns.
-      </p>
-      <p>
-        JSE session dates are checked against the bounded 2023–2027 calendar fixture. A missing
-        latest completed session requires explicit stale opt-in; interior gaps still block analysis.
-        Review the market-data policy before relying on an estimate.
-      </p>
-      <label class="block"
-        >Analysis window
-        <select value={lookbackYears} onchange={updateLookback} class="block border p-2">
-          <option value="3">3 years</option>
-          <option value="1">1 year (opt in)</option>
-        </select>
-      </label>
-      <div class="flex flex-wrap gap-3">
-        <button
-          type="button"
-          class="border px-3 py-2"
-          disabled={!portfolio.holdings.length}
-          onclick={() => analyse()}>Analyse portfolio</button
-        >
-        <button
-          type="button"
-          class="border px-3 py-2"
-          disabled={!portfolio.holdings.length}
-          onclick={() => analyse(true)}>Refresh history and analyse</button
-        >
-      </div>
-      {#if analysisError}
-        <p role="alert">{analysisError}</p>
-        {#if useStaleAvailable}
-          <button type="button" class="border px-3 py-2" onclick={() => analyse(false, true)}
-            >Allow stale history for this analysis</button
-          >
-        {/if}
-      {/if}
-      {#if analysis}
-        <div role="status" aria-live="polite">
-          <p>
-            Aligned return window: {analysis.startDate} to {analysis.endDate} ({lookbackYears}-year
-            window).
-          </p>
-          {#if analysis.stale}<p>
-              Using stale history by your explicit choice; the effective end date is {analysis.endDate}.
-            </p>{/if}
-          {#if !analysis.storageAvailable}<p>
-              Browser storage is unavailable; fetched history is only available in memory for this
-              session.
-            </p>{/if}
-        </div>
-        <h3 class="font-semibold">HRP target weights</h3>
-        <ul>
-          {#each Object.entries(analysis.weights) as [symbol, weight]}<li>
-              {symbol}: {(weight * 100).toFixed(2)}%
-            </li>{/each}
-        </ul>
-        <h3 class="font-semibold">Manual trade estimates (ZAR)</h3>
-        {#if analysis.plan.trades.length}
-          <ul>
-            {#each analysis.plan.trades as trade}<li>
-                {trade.side === "buy" ? "Buy" : "Sell"}
-                {trade.ticker}: {trade.grossZar.toFixed(2)} gross; {trade.estimatedFeeZar.toFixed(
-                  2,
-                )} estimated fee; {trade.cashImpactZar.toFixed(2)} cash impact
-              </li>{/each}
-          </ul>
-        {:else}
-          <p>No trades are estimated for the current holdings and investment amount.</p>
-        {/if}
-        <p>
-          Estimated fees: {analysis.plan.totalFeesZar.toFixed(2)}. Residual cash: {analysis.plan.residualCashZar.toFixed(
-            2,
-          )}.
+<Header platformName="MPT Optimiser" href="/" uiShellAriaLabel="MPT Optimiser">
+  <svelte:fragment slot="skipToContent"><SkipToContent /></svelte:fragment>
+</Header>
+<Content>
+  <div class="workspace">
+    <Stack gap={5}>
+      <div>
+        <h1 class="bx--type-heading-05">Rebalance a JSE portfolio</h1>
+        <p class="bx--type-body-02 secondary">
+          One portfolio, stored in this browser. Holding values and cash are in ZAR.
         </p>
-        <p>Estimate for manual review only; no broker connection or orders.</p>
+      </div>
+      {#if storageError}
+        <InlineNotification
+          role="alert"
+          hideCloseButton
+          lowContrast
+          kind="error"
+          title="Storage:"
+          subtitle={storageError}
+        />
       {/if}
-    </section>
-  </fieldset>
-  {#if analysisInProgress}<p role="status" aria-live="polite">
-      Fetching market history and calculating local estimates…
-    </p>{/if}
-  {#if message}<p role="status">{message}</p>{/if}
-  {#if storageError}<p role="alert">{storageError}</p>{/if}
-</main>
+      {#if message}
+        <InlineNotification
+          hideCloseButton
+          lowContrast
+          kind={messageKind}
+          title={messageKind === "success" ? "Done:" : "Check your input:"}
+          subtitle={message}
+        />
+      {/if}
+      <fieldset disabled={!!storageError || analysisInProgress} class="workspace-fieldset">
+        <div class="workspace-grid">
+          <Tile>
+            <Stack gap={6}>
+              <NumberField
+                id="cash-to-invest"
+                labelText="Cash to invest (ZAR)"
+                value={portfolio.cashToInvest}
+                invalidText={inputErrors.cashToInvest ?? ""}
+                onInput={updateCashToInvest}
+              />
+              <FeeAssumptions fees={portfolio} errors={inputErrors} onInput={updateOptional} />
+              <section aria-labelledby="holdings-heading">
+                <Stack gap={5}>
+                  <div>
+                    <h2 id="holdings-heading" class="bx--type-heading-03">Holdings</h2>
+                    <p class="bx--type-body-01 secondary">
+                      Enter JSE-listed ticker identifiers. A valid ticker is not a statement of
+                      broker eligibility or reliable market history.
+                    </p>
+                  </div>
+                  <form
+                    class="holding-form"
+                    onsubmit={(event) => {
+                      event.preventDefault();
+                      addHolding();
+                    }}
+                  >
+                    <TextInput id="holding-ticker" labelText="Ticker" bind:value={ticker} />
+                    <TextInput
+                      id="holding-value"
+                      labelText="Value (ZAR)"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      bind:value
+                    />
+                    <Button type="submit" icon={Add}>Add holding</Button>
+                  </form>
+                  {#if portfolio.holdings.length}
+                    <ContainedList labelText="Current holdings" size="sm">
+                      {#each portfolio.holdings as holding (holding.ticker)}
+                        <ContainedListItem>{holding.ticker}: {holding.value} ZAR</ContainedListItem>
+                      {/each}
+                    </ContainedList>
+                  {:else}
+                    <p class="bx--type-body-01 secondary">No holdings yet.</p>
+                  {/if}
+                  <div class="button-row">
+                    <FileUploaderButton
+                      id="holdings-csv"
+                      labelText="Import holdings CSV"
+                      accept={[".csv", "text/csv"]}
+                      kind="tertiary"
+                      disableLabelChanges
+                      bind:files={importFiles}
+                      on:change={importCsv}
+                    />
+                    {#if !storageError}
+                      <Button
+                        kind="tertiary"
+                        icon={Download}
+                        href={"data:text/csv;charset=utf-8," + encodeURIComponent(csv)}
+                        download="holdings.csv">Export holdings CSV</Button
+                      >
+                    {/if}
+                    <Button
+                      kind="danger-tertiary"
+                      disabled={!portfolio.holdings.length}
+                      on:click={() => {
+                        if (confirm("Clear all holdings in this portfolio?")) {
+                          portfolio.holdings = [];
+                          save();
+                        }
+                      }}>Clear holdings</Button
+                    >
+                  </div>
+                </Stack>
+              </section>
+            </Stack>
+          </Tile>
+          <Tile>
+            <section aria-labelledby="analysis-heading">
+              <Stack gap={5}>
+                <h2 id="analysis-heading" class="bx--type-heading-03">
+                  History and rebalance estimate
+                </h2>
+                <p class="bx--type-body-01 secondary">
+                  Prices are requested only for held ticker symbols and accepted only when Yahoo
+                  identifies a JSE instrument with ZAR/ZAc prices and Johannesburg exchange time.
+                  Yahoo provider rights and adjusted-price accuracy remain release concerns.
+                </p>
+                <p class="bx--type-body-01 secondary">
+                  JSE session dates are checked against the bounded 2023–2027 calendar fixture. A
+                  missing latest completed session requires explicit stale opt-in; interior gaps
+                  still block analysis. Review the market-data policy before relying on an estimate.
+                </p>
+                <Select
+                  id="analysis-window"
+                  labelText="Analysis window"
+                  selected={lookbackYears}
+                  on:update={updateLookback}
+                >
+                  <SelectItem value={3} text="3 years" />
+                  <SelectItem value={1} text="1 year (opt in)" />
+                </Select>
+                <div class="button-row">
+                  <Button disabled={!portfolio.holdings.length} on:click={() => analyse()}
+                    >Analyse portfolio</Button
+                  >
+                  <Button
+                    kind="tertiary"
+                    disabled={!portfolio.holdings.length}
+                    on:click={() => analyse(true)}>Refresh history and analyse</Button
+                  >
+                </div>
+                {#if analysisInProgress}
+                  <InlineLoading
+                    description="Fetching market history and calculating local estimates…"
+                  />
+                {/if}
+                {#if analysisError}
+                  <InlineNotification
+                    role="alert"
+                    hideCloseButton
+                    lowContrast
+                    kind="error"
+                    title="Analysis stopped:"
+                    subtitle={analysisError}
+                  />
+                  {#if useStaleAvailable}
+                    <div>
+                      <Button kind="secondary" on:click={() => analyse(false, true)}
+                        >Allow stale history for this analysis</Button
+                      >
+                    </div>
+                  {/if}
+                {/if}
+                {#if analysis}
+                  <AnalysisResults {...analysis} {lookbackYears} />
+                {/if}
+              </Stack>
+            </section>
+          </Tile>
+        </div>
+      </fieldset>
+    </Stack>
+  </div>
+</Content>
