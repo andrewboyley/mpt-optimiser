@@ -1,6 +1,7 @@
 ## 1. Establish the calendar source
 
-- [ ] 1.1 Verify a maintained source for XJSE and a second exchange, including usable coverage, hosting, rights, and delivery of routine updates and ad hoc corrections without application source edits. Document the selection or blocker before replacing the current calendar.
+- [ ] 1.1 Select the source (design decision 5: public holidays, cross-checked), and verify it for XJSE and a second exchange: coverage, licence, hosting, and delivery of routine updates and ad hoc corrections without application source edits. Document the selection before replacing the current calendar.
+- [ ] 1.2 Add a scheduled job that regenerates the calendar, cross-checks sources, fails on unexplained disagreement and opens a pull request when it changes.
 
 ## 2. Resolve sessions in the normal analysis flow
 
