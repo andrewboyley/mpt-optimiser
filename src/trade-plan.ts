@@ -24,8 +24,19 @@ export type Trade = {
   fundedBySalesAmount: number;
 };
 
+/** A rebalancing order left out of the plan, with the reason. */
+export type SkippedTrade = {
+  ticker: string;
+  side: "sell";
+  grossAmount: number;
+  estimatedFeeAmount: number;
+  /** A sell that nets nothing (fee at or above its value) is not worth ordering. */
+  reason: "fee-not-below-value";
+};
+
 export type TradePlan = {
   trades: Trade[];
+  skipped: SkippedTrade[];
   totalFeesAmount: number;
   cashToInvestAmount: number;
   residualCashAmount: number;
@@ -83,6 +94,7 @@ export function planTrades(input: TradePlanInput): TradePlan {
   }
 
   const trades: Trade[] = [];
+  const skipped: SkippedTrade[] = [];
   const ownCashCents = cents(input.cashToInvest);
   let cashCents = ownCashCents;
   let netSalesCents = 0;
@@ -96,7 +108,16 @@ export function planTrades(input: TradePlanInput): TradePlan {
     if (difference < 0) {
       const gross = Math.min(-difference, current);
       const fee = feeCents(input.feeSchedule, { side: "sell", ticker, grossCents: gross });
-      if (fee > gross) throw new Error(`Estimated sell fee exceeds the ${ticker} trade value`);
+      if (fee >= gross) {
+        skipped.push({
+          ticker,
+          side: "sell",
+          grossAmount: amount(gross),
+          estimatedFeeAmount: amount(fee),
+          reason: "fee-not-below-value",
+        });
+        continue;
+      }
       sells.push({ ticker, gross, fee });
       cashCents += gross - fee;
       netSalesCents += gross - fee;
@@ -155,6 +176,7 @@ export function planTrades(input: TradePlanInput): TradePlan {
 
   return {
     trades,
+    skipped,
     totalFeesAmount: amount(feesCents),
     cashToInvestAmount: amount(ownCashCents),
     residualCashAmount: amount(cashCents),

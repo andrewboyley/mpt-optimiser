@@ -87,6 +87,9 @@
         />
       {/if}
     {/if}
+    {#if review.skippedNote}
+      <p class="bx--type-helper-text-01 secondary">{review.skippedNote}</p>
+    {/if}
     <dl class="summary bx--type-body-01">
       <div>
         <dt>Total estimated fees</dt>
