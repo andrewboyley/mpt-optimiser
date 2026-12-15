@@ -8,6 +8,7 @@ export const yahooJse: MarketProfile = {
   tickerPattern: /^[A-Z0-9][A-Z0-9.-]{0,19}$/,
   symbolFor: (ticker) => `${ticker}.JO`,
   currency: "ZAR",
+  maxAmount: 1e10,
   sourceCurrencies: { ZAc: 100, ZAR: 1 },
   adjustment: "adjusted-close",
   cacheKeyPrefix: "yahoo",

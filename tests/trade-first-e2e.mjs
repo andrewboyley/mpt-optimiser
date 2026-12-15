@@ -175,7 +175,7 @@ try {
     if (shots) await page.screenshot({ path: `${shots}/390-no-trades.png`, fullPage: true });
     await context.close();
   }
-  // Weights without trades: the sell fee exceeds the sale, so no plan can be made.
+  // A sell whose fee exceeds its value is left out and named; the plan itself stays available.
   for (const width of [320, 390]) {
     const { context, page } = await openApp(
       { width, height: 800 },
@@ -188,23 +188,18 @@ try {
     );
     await analyse(page);
     const main = page.locator("main");
-    await main.getByText("Trade plan unavailable:").waitFor();
-    assert.match(
-      await main.innerText(),
-      /Estimated sell fee exceeds the AAA trade value\. Next step/,
-    );
-    assert.match(await main.innerText(), /Next step: Review the fee assumptions/);
-    assert.match(await main.innerText(), /not a trade recommendation/);
-    assert.equal(await main.getByText("No trades needed.").count(), 0);
-    assert.equal(await main.getByText("Total estimated fees").count(), 0);
+    await main
+      .getByText("Not planned because the estimated fee is not below the sale value: AAA.")
+      .waitFor();
+    assert.equal(await main.getByText("Trade plan unavailable:").count(), 0);
     await main.getByRole("heading", { name: "HRP target weights" }).waitFor();
     assert.ok((await overflow(page)) <= 0, `no horizontal overflow at ${width}px`);
     if (shots)
-      await page.screenshot({ path: `${shots}/${width}-plan-unavailable.png`, fullPage: true });
+      await page.screenshot({ path: `${shots}/${width}-skipped-sell.png`, fullPage: true });
     await context.close();
   }
   console.log(
-    "PASS trade-first review at 320/390/1440: order before allocation, side/ticker/gross in view, sale-funded buy and settlement note, keyboard, no-trade state, plan-unavailable state, no overflow",
+    "PASS trade-first review at 320/390/1440: order before allocation, side/ticker/gross in view, sale-funded buy and settlement note, keyboard, no-trade state, skipped-sell note, no overflow",
   );
 } finally {
   await browser.close();

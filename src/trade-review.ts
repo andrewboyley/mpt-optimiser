@@ -23,6 +23,8 @@ export type PlannedTradeReview = {
   dependsOnSales: boolean;
   /** Present only when kind is "none". */
   noTradeMessage?: string;
+  /** Present only when sells were left out because their fee is not below their value. */
+  skippedNote?: string;
   /** Present only when a buy relies on planned sales. */
   settlementNote?: string;
 };
@@ -54,6 +56,9 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     fundedBySalesAmount: trade.fundedBySalesAmount,
   }));
   const dependsOnSales = plan.fundedBySalesAmount > 0;
+  const skippedNote = plan.skipped.length
+    ? `Not planned because the estimated fee is not below the sale value: ${plan.skipped.map((s) => s.ticker).join(", ")}.`
+    : undefined;
   return {
     kind: rows.length ? "ready" : "none",
     rows,
@@ -62,6 +67,7 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     cashToInvestAmount: plan.cashToInvestAmount,
     netSaleProceedsAmount: plan.netSaleProceedsAmount,
     dependsOnSales,
+    skippedNote,
     noTradeMessage: rows.length ? undefined : noTradeMessage,
     settlementNote: dependsOnSales
       ? `Buys marked as relying on planned sales use ${formatAmount(plan.fundedBySalesAmount)} ${defaultMarket.currency} of estimated net sale proceeds. Those proceeds may not be available until the sales settle, so confirm with your broker before placing those buys.`

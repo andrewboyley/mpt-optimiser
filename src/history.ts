@@ -8,6 +8,8 @@ export type { HistoryObservation, HistorySeries } from "./market/series-rule.ts"
 
 export const HISTORY_FORMAT_VERSION = 1;
 export const HISTORY_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/** Clock drift tolerated before a record dated in the future is treated as corrupt. */
+const CACHE_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 type Options = {
   refresh?: boolean;
@@ -27,11 +29,12 @@ function usableRecord(
   market: MarketProfile,
   record: CacheRecord | undefined,
   symbol: string,
+  now: number,
 ): CacheRecord | undefined {
   try {
     if (record?.formatVersion === HISTORY_FORMAT_VERSION) {
-      parseHistorySeries(market, symbol, record.series);
-      return record;
+      const { retrievedAt } = parseHistorySeries(market, symbol, record.series);
+      return Date.parse(retrievedAt) > now + CACHE_CLOCK_SKEW_MS ? undefined : record;
     }
   } catch {}
   return undefined;
@@ -44,17 +47,16 @@ export async function getHistory(symbol: string, options: Options = {}): Promise
   if (!isTicker(market, symbol)) throw new Error(`Invalid ${market.name} ticker: ${symbol}`);
   const factory = options.database ?? globalThis.indexedDB;
   const key = cacheKey(market, symbol);
+  const now = options.now ?? Date.now();
   let cached: CacheRecord | undefined;
   let storageAvailable = true;
   try {
-    cached = usableRecord(market, await readRecord(factory, key), symbol);
+    cached = usableRecord(market, await readRecord(factory, key), symbol, now);
   } catch {
     storageAvailable = false;
   }
 
-  const cacheAge = cached
-    ? (options.now ?? Date.now()) - Date.parse(cached.series.retrievedAt)
-    : Number.POSITIVE_INFINITY;
+  const cacheAge = cached ? now - Date.parse(cached.series.retrievedAt) : Number.POSITIVE_INFINITY;
   const fresh = cached && cacheAge >= 0 && cacheAge < HISTORY_CACHE_MAX_AGE_MS;
   if (!options.refresh && fresh) return { series: cached!.series, stale: false, storageAvailable };
 
@@ -77,7 +79,7 @@ export async function getHistory(symbol: string, options: Options = {}): Promise
         await writeRecord(
           factory,
           { key, formatVersion: HISTORY_FORMAT_VERSION, series },
-          (existing) => usableRecord(market, existing, symbol) !== undefined,
+          (existing) => usableRecord(market, existing, symbol, now) !== undefined,
         );
       } catch {
         storageAvailable = false;

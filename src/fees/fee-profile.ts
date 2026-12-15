@@ -1,7 +1,7 @@
 import { EasyEquitiesFeeSchedule, type EasyEquitiesWallet } from "./easyequities-fee-schedule.ts";
 import type { TariffResult } from "./easyequities-tariff.ts";
 import { z } from "zod";
-import { isAmount } from "../portfolio/rules.ts";
+import { MAX_FEE_RATE_PERCENT, isAmount, isFeeRate } from "../portfolio/rules.ts";
 import { FeeUnavailableError, type FeeSchedule } from "./fee-schedule.ts";
 import { StandardFeeSchedule } from "./standard-fee-schedule.ts";
 
@@ -36,11 +36,12 @@ export function profileLabel(profile: FeeProfileId, tariff: TariffResult): strin
 
 /** The one decoder for saved fee settings; a legacy `confirmedEtfs` field is dropped. */
 const amount = z.custom<number>(isAmount);
+const rate = z.custom<number>(isFeeRate);
 export const feeProfileSettingsShape = {
   feeProfile: z.enum(["standard", "easyequities"]).optional(),
-  buyFee: amount.optional(),
+  buyFee: rate.optional(),
   buyMinimum: amount.optional(),
-  sellFee: amount.optional(),
+  sellFee: rate.optional(),
   sellMinimum: amount.optional(),
   easyEquities: z
     .object({
@@ -73,10 +74,14 @@ function buildSchedule(
     };
   }
   const { buyFee, buyMinimum, sellFee, sellMinimum } = settings;
-  if (![buyFee, buyMinimum, sellFee, sellMinimum].every(isAmount))
+  if (![buyFee, buyMinimum, sellFee, sellMinimum].every((value) => value !== undefined))
     return {
       reason:
         "Enter your buy and sell fee rates and minimums before analysing; no fee defaults are assumed.",
+    };
+  if (!isFeeRate(buyFee) || !isFeeRate(sellFee) || !isAmount(buyMinimum) || !isAmount(sellMinimum))
+    return {
+      reason: `Fee rates must be between 0 and ${MAX_FEE_RATE_PERCENT}%, and fee minimums must be a non-negative amount within the supported limit.`,
     };
   return {
     schedule: new StandardFeeSchedule(

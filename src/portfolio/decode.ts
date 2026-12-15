@@ -4,7 +4,7 @@ import type { Valid } from "./holdings.ts";
 import { feeProfileSettingsShape } from "../fees/fee-profile.ts";
 import { defaultMarket } from "../market/default.ts";
 import { isTicker } from "../market/profile.ts";
-import { isAmount } from "./rules.ts";
+import { MAX_HOLDINGS, isAmount } from "./rules.ts";
 
 const amount = z.custom<number>(isAmount);
 const holding = z.object({
@@ -16,6 +16,7 @@ const holding = z.object({
 const saved = z.looseObject({
   holdings: z
     .array(holding)
+    .max(MAX_HOLDINGS)
     .refine((list) => new Set(list.map((h) => h.ticker)).size === list.length),
   cashToInvest: amount.optional(),
   cash: amount.optional(),

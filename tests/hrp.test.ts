@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
-import { optimiseHrp } from "../src/hrp.ts";
+import { HrpDegenerateError, optimiseHrp } from "../src/hrp.ts";
 
 const reference = JSON.parse(
   readFileSync(new URL("./hrp_reference.json", import.meta.url), "utf8"),
@@ -72,4 +72,10 @@ test("five-asset tied clustering matches pinned Python HRP", () => {
   for (const name of Object.keys(weights)) {
     assert.ok(Math.abs(actual[name] - weights[name]) < 1e-10, name);
   }
+});
+
+test("a near-constant series is a typed degenerate error, not a TypeError", () => {
+  const a = Array.from({ length: 30 }, (_, i) => Math.sin(i) / 50);
+  const constant = a.map(() => 0.001);
+  assert.throws(() => optimiseHrp({ A: a, B: constant }), HrpDegenerateError);
 });

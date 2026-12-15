@@ -65,3 +65,23 @@ test("each history request carries the run's abort signal", async () => {
   );
   assert.deepEqual(seen, [controller.signal]);
 });
+
+test("out-of-range fee settings fail the analysis with a message instead of rejecting", async () => {
+  const never = async () => {
+    throw new Error("history must not be requested");
+  };
+  for (const fees of [
+    { buyMinimum: 1e17 },
+    { buyFee: 1e308 },
+    { sellFee: 100.5 },
+    { sellMinimum: Number.POSITIVE_INFINITY },
+  ]) {
+    const outcome = await runAnalysis(
+      { portfolio: { ...portfolio(), ...fees }, ...options },
+      never,
+      new AbortController().signal,
+    );
+    assert.equal(outcome.kind, "failure", JSON.stringify(fees));
+    assert.match(outcome.kind === "failure" ? outcome.message : "", /fee/i);
+  }
+});

@@ -39,9 +39,8 @@ test("one-cent trades use minimums and buys never exceed proceeds", () => {
     cashToInvest: 0,
     feeSchedule: new StandardFeeSchedule(noFee, { ratePercent: 0, minimumZar: 0.01 }),
   });
-  assert.equal(result.trades[0].estimatedFeeAmount, 0.01);
-  assert.equal(result.trades[0].cashImpactAmount, 0);
-  assert.equal(result.trades.filter(({ side }) => side === "buy").length, 0);
+  assert.deepEqual(result.trades, []);
+  assert.equal(result.skipped[0].estimatedFeeAmount, 0.01);
 });
 
 test("the initial investment amount and net sales cover purchases plus estimated fees", () => {
@@ -82,16 +81,57 @@ test("invalid weights, money, and editable fee assumptions fail closed", () => {
     () => new StandardFeeSchedule({ ratePercent: NaN, minimumZar: 0 }, noFee),
     /fee assumptions/,
   );
-  assert.throws(
-    () =>
-      planTrades({
-        ...base,
-        holdings: { A: 0.01 },
-        targetWeights: { A: 0, B: 1 },
-        feeSchedule: new StandardFeeSchedule(noFee, { ratePercent: 0, minimumZar: 1 }),
-      }),
-    /exceeds/,
+});
+
+const flat = (minimumZar: number) =>
+  new StandardFeeSchedule({ ratePercent: 0, minimumZar }, { ratePercent: 0, minimumZar });
+
+test("a sell whose fee exceeds its value is skipped with a reason and the rest of the plan stands", () => {
+  const plan = planTrades({
+    holdings: { A: 503, B: 497 },
+    targetWeights: { A: 0.5, B: 0.5 },
+    cashToInvest: 0,
+    feeSchedule: flat(5),
+  });
+  assert.deepEqual(plan.trades, []);
+  assert.deepEqual(plan.skipped, [
+    {
+      ticker: "A",
+      side: "sell",
+      grossAmount: 3,
+      estimatedFeeAmount: 5,
+      reason: "fee-not-below-value",
+    },
+  ]);
+  assert.equal(plan.residualCashAmount, 0);
+});
+
+test("a sell whose fee equals its value nets nothing and is skipped", () => {
+  const plan = planTrades({
+    holdings: { A: 0.02, B: 0 },
+    targetWeights: { A: 0, B: 1 },
+    cashToInvest: 0,
+    feeSchedule: flat(0.02),
+  });
+  assert.deepEqual(plan.trades, []);
+  assert.equal(plan.skipped[0]?.ticker, "A");
+  assert.equal(plan.netSaleProceedsAmount, 0);
+});
+
+test("a skipped sell adds no proceeds: other buys are funded by cash only and cash is conserved", () => {
+  const plan = planTrades({
+    holdings: { A: 10, B: 0, C: 90 },
+    targetWeights: { A: 0, B: 0.4, C: 0.6 },
+    cashToInvest: 50,
+    feeSchedule: flat(11),
+  });
+  const bought = plan.trades.reduce((sum, t) => sum + t.grossAmount + t.estimatedFeeAmount, 0);
+  assert.deepEqual(
+    plan.skipped.map((s) => s.ticker),
+    ["A"],
   );
+  assert.equal(plan.netSaleProceedsAmount, 0);
+  assert.equal(Math.round((50 - bought - plan.residualCashAmount) * 100), 0);
 });
 
 test("changing trade fee estimates cannot change HRP inputs or weights", () => {
