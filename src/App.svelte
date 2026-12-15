@@ -3,19 +3,31 @@
   import { alignHistory, type LookbackYears } from "./alignment";
   import { getHistory, isJseTicker } from "./history";
   import { optimiseHrp } from "./hrp";
-  import { planTrades, type FeeAssumption, type TradePlan } from "./trade-plan";
+  import { planTrades, type TradePlan } from "./trade-plan";
+  import { reviewAllocation, type AllocationReview } from "./allocation-review";
+  import { bundledEasyEquitiesTariff } from "./fees/bundled-easyequities-tariff";
+  import type { EasyEquitiesEligibility } from "./fees/easyequities-fee-schedule";
+  import { FeeUnavailableError } from "./fees/fee-schedule";
+  import {
+    chooseFeeSchedule,
+    isValidFeeProfileSettings,
+    pricingBlockers,
+    selectedProfile,
+    type FeeProfileId,
+    type FeeProfileSettings,
+  } from "./fees/fee-profile";
+  import FeeProfilePanel from "./FeeProfilePanel.svelte";
+  import AllocationTable from "./AllocationTable.svelte";
   type Holding = { ticker: string; value: number };
-  type Portfolio = {
+  type Portfolio = FeeProfileSettings & {
     holdings: Holding[];
     cashToInvest: number;
-    buyFee?: number;
-    buyMinimum?: number;
-    sellFee?: number;
-    sellMinimum?: number;
   };
   type Analysis = {
     weights: Record<string, number>;
     plan: TradePlan;
+    review: AllocationReview;
+    profile: FeeProfileId;
     startDate: string;
     endDate: string;
     stale: boolean;
@@ -34,6 +46,7 @@
   let unsaved = false;
   let analysis: Analysis | undefined;
   let analysisError = "";
+  let offerStandardSwitch = false;
   let useStaleAvailable = false;
   let analysisInProgress = false;
   let lookbackYears: LookbackYears = 3;
@@ -54,6 +67,7 @@
         (field) =>
           parsed[field] === undefined || (Number.isFinite(parsed[field]) && parsed[field] >= 0),
       ) &&
+      isValidFeeProfileSettings(parsed) &&
       parsed.holdings.every(
         (holding: Holding) =>
           holding &&
@@ -69,6 +83,7 @@
     if (storageError) return;
     analysis = undefined;
     analysisError = "";
+    offerStandardSwitch = false;
     useStaleAvailable = false;
     publish();
     try {
@@ -164,6 +179,14 @@
           "Cash to invest must be a non-negative number. The previous saved value is unchanged.",
       };
   }
+  function setFeeProfile(profile: FeeProfileId) {
+    portfolio.feeProfile = profile;
+    save();
+  }
+  function setEligibility(eligibility: EasyEquitiesEligibility) {
+    portfolio.easyEquities = eligibility;
+    save();
+  }
   function updateOptional(
     event: Event,
     field: "buyFee" | "buyMinimum" | "sellFee" | "sellMinimum",
@@ -197,27 +220,30 @@
   async function analyse(refresh = false, allowStale = false) {
     analysis = undefined;
     analysisError = "";
+    offerStandardSwitch = false;
     useStaleAvailable = false;
     if (!portfolio.holdings.length) {
       analysisError = "Add at least one supported holding before analysing.";
       return;
     }
-    const { buyFee, buyMinimum, sellFee, sellMinimum } = portfolio;
-    if (
-      [buyFee, buyMinimum, sellFee, sellMinimum].some(
-        (amount) => amount === undefined || !Number.isFinite(amount) || amount < 0,
-      )
-    ) {
-      analysisError =
-        "Enter your buy and sell fee rates and minimums before analysing; no fee defaults are assumed.";
+    const choice = chooseFeeSchedule(portfolio, bundledEasyEquitiesTariff);
+    const blockers = choice.ok
+      ? pricingBlockers(
+          choice.schedule,
+          portfolio.holdings.map((holding) => holding.ticker),
+        )
+      : [choice.reason];
+    if (blockers.length) {
+      analysisError = `Trades cannot be priced with the EasyEquities estimate: ${blockers.join(" ")}`;
+      offerStandardSwitch = selectedProfile(portfolio) === "easyequities";
+      if (!offerStandardSwitch) analysisError = blockers.join(" ");
       return;
     }
+    const feeSchedule = choice.ok ? choice.schedule : undefined!;
     analysisInProgress = true;
     const holdings = Object.fromEntries(
       portfolio.holdings.map((holding) => [holding.ticker, holding.value]),
     );
-    const buyAssumption: FeeAssumption = { ratePercent: buyFee!, minimumZar: buyMinimum! };
-    const sellAssumption: FeeAssumption = { ratePercent: sellFee!, minimumZar: sellMinimum! };
     try {
       const fetched = await Promise.all(
         portfolio.holdings.map(async ({ ticker }) => ({
@@ -235,12 +261,13 @@
         holdings,
         targetWeights: weights,
         cashToInvest: portfolio.cashToInvest,
-        buyFee: buyAssumption,
-        sellFee: sellAssumption,
+        feeSchedule,
       });
       analysis = {
         weights,
         plan,
+        review: reviewAllocation(holdings, weights, plan),
+        profile: selectedProfile(portfolio),
         startDate: aligned.startDate,
         endDate: aligned.endDate,
         stale: aligned.stale || fetched.some(({ result }) => result.stale),
@@ -248,6 +275,8 @@
       };
     } catch (error) {
       analysisError = error instanceof Error ? error.message : "Unable to analyse this portfolio.";
+      offerStandardSwitch =
+        error instanceof FeeUnavailableError && selectedProfile(portfolio) === "easyequities";
       useStaleAvailable =
         !allowStale &&
         (analysisError.includes("cached history is preserved") ||
@@ -369,7 +398,15 @@
     {#if inputErrors.cashToInvest}<p id="cash-error" role="alert">
         {inputErrors.cashToInvest}
       </p>{/if}
-    <fieldset class="min-w-0 space-y-2">
+    <FeeProfilePanel
+      profile={selectedProfile(portfolio)}
+      eligibility={portfolio.easyEquities}
+      tickers={portfolio.holdings.map((holding) => holding.ticker)}
+      tariff={bundledEasyEquitiesTariff}
+      onProfile={setFeeProfile}
+      onEligibility={setEligibility}
+    />
+    <fieldset class="min-w-0 space-y-2" hidden={selectedProfile(portfolio) !== "standard"}>
       <legend class="font-semibold">Fee assumptions</legend>
       <p>
         Enter your own rates and per-trade minimums. No broker defaults are assumed; estimates use
@@ -525,6 +562,11 @@
       </div>
       {#if analysisError}
         <p role="alert">{analysisError}</p>
+        {#if offerStandardSwitch}
+          <button type="button" class="border px-3 py-2" onclick={() => setFeeProfile("standard")}
+            >Switch to Standard fees</button
+          >
+        {/if}
         {#if useStaleAvailable}
           <button type="button" class="border px-3 py-2" onclick={() => analyse(false, true)}
             >Allow stale history for this analysis</button
@@ -551,6 +593,8 @@
               {symbol}: {(weight * 100).toFixed(2)}%
             </li>{/each}
         </ul>
+        <h3 class="font-semibold">Allocation: current, target and projected</h3>
+        <AllocationTable review={analysis.review} />
         <h3 class="font-semibold">Manual trade estimates (ZAR)</h3>
         {#if analysis.plan.trades.length}
           <ul>
@@ -568,6 +612,11 @@
           Estimated fees: {analysis.plan.totalFeesZar.toFixed(2)}. Residual cash: {analysis.plan.residualCashZar.toFixed(
             2,
           )}.
+        </p>
+        <p>
+          Fee profile: {analysis.profile === "easyequities"
+            ? `EasyEquities estimate, tariff ${bundledEasyEquitiesTariff.ok ? bundledEasyEquitiesTariff.tariff.version : "unavailable"}`
+            : "Standard (your own rates)"}.
         </p>
         <p>Estimate for manual review only; no broker connection or orders.</p>
       {/if}

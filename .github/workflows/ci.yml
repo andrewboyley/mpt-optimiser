@@ -58,5 +58,6 @@ jobs:
           '
           npm run test:portfolio
           npm run test:playwright
+          npm run test:fee-profiles
       - run: npm run test:history
       - run: npm run test:rebalance
