@@ -22,6 +22,9 @@ test-portfolio:
 test-fee-profiles:
     npm run test:fee-profiles
 
+test-analysis-snapshot:
+    npm run test:analysis-snapshot
+
 test-history:
     npm run test:history
 

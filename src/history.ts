@@ -1,4 +1,5 @@
 import type { HistorySeries } from "./marketData";
+import { StaleHistoryError } from "./stale-history-error.ts";
 
 export type { HistoryObservation, HistorySeries } from "./marketData";
 
@@ -13,6 +14,7 @@ type Options = {
   fetcher?: typeof fetch;
   database?: IDBFactory;
   now?: number;
+  signal?: AbortSignal;
 };
 export type HistoryResult = { series: HistorySeries; stale: boolean; storageAvailable: boolean };
 
@@ -133,7 +135,7 @@ export async function getHistory(symbol: string, options: Options = {}): Promise
   try {
     const response = await (options.fetcher ?? fetch)(
       `/api/history?symbol=${encodeURIComponent(symbol)}`,
-      { cache: "no-store" },
+      { cache: "no-store", signal: options.signal },
     );
     if (!response.ok)
       throw new Error(
@@ -158,7 +160,7 @@ export async function getHistory(symbol: string, options: Options = {}): Promise
     if (cached && options.allowStale)
       return { series: cached.series, stale: true, storageAvailable };
     if (cached)
-      throw new Error(
+      throw new StaleHistoryError(
         `Refresh failed; cached history is preserved. ${error instanceof Error ? error.message : ""}`.trim(),
       );
     throw error;

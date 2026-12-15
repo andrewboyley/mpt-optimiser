@@ -79,5 +79,6 @@ jobs:
           npm run test:playwright
           npm run test:ui
           npm run test:fee-profiles
+          npm run test:analysis-snapshot
       - run: npm run test:history
       - run: npm run test:rebalance
