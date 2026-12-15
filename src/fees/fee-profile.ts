@@ -39,9 +39,7 @@ export function isValidFeeProfileSettings(saved: any): boolean {
   );
 }
 
-export type FeeScheduleChoice =
-  | { ok: true; schedule: FeeSchedule }
-  | { ok: false; reason: string; canSwitchToStandard: boolean };
+export type FeeScheduleChoice = { ok: true; schedule: FeeSchedule } | { ok: false; reason: string };
 
 /** Never falls back: a profile that cannot price returns a reason and the user decides. */
 export function chooseFeeSchedule(
@@ -53,7 +51,6 @@ export function chooseFeeSchedule(
     if (!tariff.ok)
       return {
         ok: false,
-        canSwitchToStandard: true,
         reason: `The EasyEquities tariff snapshot is invalid and cannot price trades: ${tariff.errors.join(" ")}`,
       };
     return { ok: true, schedule: new EasyEquitiesFeeSchedule(tariff, { wallet, confirmedEtfs }) };
@@ -62,7 +59,6 @@ export function chooseFeeSchedule(
   if (![buyFee, buyMinimum, sellFee, sellMinimum].every(isAmount))
     return {
       ok: false,
-      canSwitchToStandard: false,
       reason:
         "Enter your buy and sell fee rates and minimums before analysing; no fee defaults are assumed.",
     };

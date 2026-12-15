@@ -135,7 +135,6 @@ test("an invalid tariff blocks pricing and never falls back to Standard", () => 
   const invalid = validateEasyEquitiesTariff({});
   const choice = chooseFeeSchedule({ feeProfile: "easyequities", buyFee: 0 }, invalid);
   assert.equal(choice.ok, false);
-  assert.equal(!choice.ok && choice.canSwitchToStandard, true);
   const direct = new EasyEquitiesFeeSchedule(invalid, eligible);
   assert.equal(quoteOf(direct, 100).status, "unavailable");
 });

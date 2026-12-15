@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { planTrades } from "../src/trade-plan.ts";
-import { buildTradeReview } from "../src/trade-review.ts";
+import { buildTradeReview, unavailableTradeReview } from "../src/trade-review.ts";
 import { StandardFeeSchedule, type FeeAssumption } from "../src/fees/standard-fee-schedule.ts";
 
 const fee = (ratePercent: number, minimumZar = 0): FeeAssumption => ({ ratePercent, minimumZar });
@@ -84,4 +84,26 @@ test("no trades gives an empty review that still reports cash", () => {
   assert.deepEqual(review.rows, []);
   assert.equal(review.totalFeesZar, 0);
   assert.equal(review.residualCashZar, 0);
+});
+
+test("unavailable plans carry one finished message and the switch offer", () => {
+  const review = unavailableTradeReview("Fee missing", "Switch to Standard.", true);
+  assert.deepEqual(review, {
+    kind: "unavailable",
+    message: "Fee missing. Next step: Switch to Standard.",
+    offerStandardSwitch: true,
+  });
+  assert.equal(unavailableTradeReview("Done.", "x", false).message, "Done. Next step: x");
+});
+
+test("the no-trade rule arrives as finished copy", () => {
+  const review = buildTradeReview(
+    planTrades({
+      holdings: { A: 100 },
+      targetWeights: { A: 1 },
+      cashToInvest: 0,
+      feeSchedule: schedule,
+    }),
+  );
+  assert.match(review.noTradeMessage ?? "", /^No trades needed\./);
 });
