@@ -1,11 +1,11 @@
 import type { Holding, Portfolio } from "../analysis.ts";
 import { defaultMarket } from "../market/default.ts";
 import { isTicker, normaliseTicker } from "../market/profile.ts";
-import { isAmount } from "./rules.ts";
+import { MAX_HOLDINGS, isAmount } from "./rules.ts";
 
 export type Valid<T> = { ok: true; value: T } | { ok: false; message: string };
 
-export const INVALID_HOLDING_MESSAGE = `Enter a valid ${defaultMarket.name} ticker and a non-negative value in ${defaultMarket.currency}.`;
+export const INVALID_HOLDING_MESSAGE = `Enter a valid ${defaultMarket.name} ticker and a non-negative value of at most ${defaultMarket.maxAmount.toLocaleString("en-US")} ${defaultMarket.currency}.`;
 
 export const emptyPortfolio = (): Portfolio => ({ holdings: [], cashToInvest: 0 });
 
@@ -26,6 +26,8 @@ export function addHolding(
   const ticker = normaliseTicker(tickerInput);
   if (!isTicker(defaultMarket, ticker) || !isAmount(amount))
     return { ok: false, message: INVALID_HOLDING_MESSAGE };
+  if (!hasHolding(portfolio, ticker) && portfolio.holdings.length >= MAX_HOLDINGS)
+    return { ok: false, message: `A portfolio holds at most ${MAX_HOLDINGS} holdings.` };
   const holding = { ticker, value: amount };
   return {
     ok: true,

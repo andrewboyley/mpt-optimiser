@@ -222,3 +222,45 @@ test("unreadable storage (getItem throws) is read-only", () => {
   assert.ok(store.readOnlyReason);
   assert.equal(store.save(emptyPortfolio()), "read-only");
 });
+
+test("csv rejects hex, binary, exponent, signed and over-cap amounts", () => {
+  for (const amount of ["0x10", "0b11", "1e3", "1e308", "+5", "1.234", "1e10", "99999999999"])
+    assert.equal(parseHoldingsCsv(`ticker,value\nAAA,${amount}\n`).ok, false, amount);
+  assert.deepEqual(parseHoldingsCsv("ticker,value\nAAA,10000000000\n").ok, true);
+});
+
+test("csv import caps rows and bytes with a clear error", () => {
+  const rows = Array.from({ length: 200_000 }, (_, i) => `A${i},1`).join("\n");
+  const result = parseHoldingsCsv(`ticker,value\n${rows}`);
+  assert.match(String((result as any).message), /too large|too many/);
+  const few = Array.from({ length: 501 }, (_, i) => `A${i},1`).join("\n");
+  assert.match(String((parseHoldingsCsv(`ticker,value\n${few}`) as any).message), /too many rows/);
+});
+
+test("amounts above the market cap are rejected everywhere", () => {
+  const cap = 1e10;
+  assert.equal(setCashToInvest(emptyPortfolio(), cap + 1).ok, false);
+  assert.equal(addHolding(emptyPortfolio(), "AAA", 1e300).ok, false);
+  assert.equal(decodePortfolio({ holdings: [{ ticker: "AAA", value: 1e300 }] }).ok, false);
+  assert.equal(decodePortfolio({ holdings: [], buyFee: 100.5 }).ok, false);
+});
+
+test("a portfolio cannot exceed its holdings cap", () => {
+  const holdings = Array.from({ length: 501 }, (_, i) => ({ ticker: `A${i}`, value: 1 }));
+  assert.equal(decodePortfolio({ holdings }).ok, false);
+  let portfolio = emptyPortfolio();
+  for (let i = 0; i < 500; i++) {
+    const added = addHolding(portfolio, `A${i}`, 1);
+    assert.ok(added.ok);
+    portfolio = added.value;
+  }
+  assert.equal(addHolding(portfolio, "ZZZ", 1).ok, false);
+  assert.equal(addHolding(portfolio, "A1", 2).ok, true);
+});
+
+test("csv export neutralises formula-prefixed cells", () => {
+  for (const lead of ["=", "+", "-", "@", "\t", "\r", "\n"]) {
+    const line = holdingsCsv([{ ticker: `${lead}CMD`, value: 1 }]).split("\n")[1];
+    assert.match(line, /^"?'/, JSON.stringify(lead));
+  }
+});
