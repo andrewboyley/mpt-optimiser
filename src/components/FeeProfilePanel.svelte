@@ -8,7 +8,10 @@
     TooltipDefinition,
   } from "carbon-components-svelte";
   import type { TariffResult } from "../fees/easyequities-tariff.ts";
-  import type { EasyEquitiesWallet } from "../fees/easyequities-fee-schedule.ts";
+  import {
+    EASYEQUITIES_WALLETS,
+    type EasyEquitiesWallet,
+  } from "../fees/easyequities-fee-schedule.ts";
   import type { FeeProfileId } from "../fees/fee-profile.ts";
 
   export let profile: FeeProfileId;
@@ -18,7 +21,7 @@
   export let onWallet: (wallet: EasyEquitiesWallet | undefined) => void;
 
   const asWallet = (value: number | string | null) =>
-    value === "ZAR" || value === "TFSA" ? value : undefined;
+    EASYEQUITIES_WALLETS.find((wallet) => wallet === value);
 </script>
 
 <FormGroup legendText="Fee profile">
@@ -41,8 +44,9 @@
         on:update={(event) => onWallet(asWallet(event.detail))}
       >
         <SelectItem value="" text="Choose a wallet" />
-        <SelectItem value="ZAR" text="ZAR" />
-        <SelectItem value="TFSA" text="TFSA" />
+        {#each EASYEQUITIES_WALLETS as option (option)}
+          <SelectItem value={option} text={option} />
+        {/each}
       </Select>
       {#if tariff.ok}
         <p class="bx--type-helper-text-01 secondary">

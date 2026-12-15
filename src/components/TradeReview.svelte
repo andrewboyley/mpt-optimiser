@@ -1,13 +1,16 @@
 <script lang="ts">
   import { Button, DataTable, InlineNotification } from "carbon-components-svelte";
-  import { formatZar, type TradeReview } from "../trade-review.ts";
+  import { defaultMarket } from "../market/default.ts";
+  import { formatAmount, type TradeReview } from "../trade-review.ts";
 
   export let review: TradeReview;
   export let onSwitchToStandard: () => void;
 </script>
 
 <section aria-labelledby="proposed-trades">
-  <h3 id="proposed-trades" class="bx--type-heading-02">Proposed trades (ZAR)</h3>
+  <h3 id="proposed-trades" class="bx--type-heading-02">
+    Proposed trades ({defaultMarket.currency})
+  </h3>
   {#if review.kind === "unavailable"}
     <InlineNotification
       lowContrast
@@ -43,7 +46,7 @@
         rows={review.rows.map((row) => ({
           ...row,
           trade: `${row.sideLabel} ${row.ticker}`,
-          gross: formatZar(row.grossZar),
+          gross: formatAmount(row.grossAmount),
         }))}
       >
         <svelte:fragment slot="cell" let:row let:cell>
@@ -58,17 +61,17 @@
             <dl class="detail">
               <div>
                 <dt>Estimated fee</dt>
-                <dd>{formatZar(row.estimatedFeeZar)}</dd>
+                <dd>{formatAmount(row.estimatedFeeAmount)}</dd>
               </div>
               <div>
                 <dt>Cash impact</dt>
-                <dd>{formatZar(row.cashImpactZar)}</dd>
+                <dd>{formatAmount(row.cashImpactAmount)}</dd>
               </div>
             </dl>
-            {#if row.fundedBySalesZar > 0}
+            {#if row.fundedBySalesAmount > 0}
               <p class="bx--type-helper-text-01">
-                Relies on planned sales: {formatZar(row.fundedBySalesZar)} of this buy comes from estimated
-                net sale proceeds.
+                Relies on planned sales: {formatAmount(row.fundedBySalesAmount)} of this buy comes from
+                estimated net sale proceeds.
               </p>
             {/if}
           </div>
@@ -87,11 +90,11 @@
     <dl class="summary bx--type-body-01">
       <div>
         <dt>Total estimated fees</dt>
-        <dd class="num strong">{formatZar(review.totalFeesZar)}</dd>
+        <dd class="num strong">{formatAmount(review.totalFeesAmount)}</dd>
       </div>
       <div>
         <dt>Residual cash</dt>
-        <dd class="num strong">{formatZar(review.residualCashZar)}</dd>
+        <dd class="num strong">{formatAmount(review.residualCashAmount)}</dd>
       </div>
     </dl>
   {/if}

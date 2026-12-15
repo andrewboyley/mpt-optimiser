@@ -17,18 +17,18 @@ test("trade fee estimates round to cents and honor editable per-trade minimums",
     ),
   });
   assert.deepEqual(
-    result.trades.map(({ ticker, side, grossZar, estimatedFeeZar }) => ({
+    result.trades.map(({ ticker, side, grossAmount, estimatedFeeAmount }) => ({
       ticker,
       side,
-      grossZar,
-      estimatedFeeZar,
+      grossAmount,
+      estimatedFeeAmount,
     })),
     [
-      { ticker: "A", side: "sell", grossZar: 100, estimatedFeeZar: 0.25 },
-      { ticker: "B", side: "buy", grossZar: 99.5, estimatedFeeZar: 0.25 },
+      { ticker: "A", side: "sell", grossAmount: 100, estimatedFeeAmount: 0.25 },
+      { ticker: "B", side: "buy", grossAmount: 99.5, estimatedFeeAmount: 0.25 },
     ],
   );
-  assert.equal(result.residualCashZar, 0);
+  assert.equal(result.residualCashAmount, 0);
   assert.equal(result.estimateOnly, true);
 });
 
@@ -39,8 +39,8 @@ test("one-cent trades use minimums and buys never exceed proceeds", () => {
     cashToInvest: 0,
     feeSchedule: new StandardFeeSchedule(noFee, { ratePercent: 0, minimumZar: 0.01 }),
   });
-  assert.equal(result.trades[0].estimatedFeeZar, 0.01);
-  assert.equal(result.trades[0].cashImpactZar, 0);
+  assert.equal(result.trades[0].estimatedFeeAmount, 0.01);
+  assert.equal(result.trades[0].cashImpactAmount, 0);
   assert.equal(result.trades.filter(({ side }) => side === "buy").length, 0);
 });
 
@@ -57,14 +57,14 @@ test("the initial investment amount and net sales cover purchases plus estimated
   const sells = result.trades.filter(({ side }) => side === "sell");
   const buys = result.trades.filter(({ side }) => side === "buy");
   assert.ok(
-    sells.every(({ ticker, grossZar }) => grossZar <= { A: 80, B: 20 }[ticker as "A" | "B"]),
+    sells.every(({ ticker, grossAmount }) => grossAmount <= { A: 80, B: 20 }[ticker as "A" | "B"]),
   );
   assert.ok(
-    buys.reduce((sum, trade) => sum + trade.grossZar + trade.estimatedFeeZar, 0) <=
-      result.cashToInvestZar +
-        sells.reduce((sum, trade) => sum + trade.grossZar - trade.estimatedFeeZar, 0),
+    buys.reduce((sum, trade) => sum + trade.grossAmount + trade.estimatedFeeAmount, 0) <=
+      result.cashToInvestAmount +
+        sells.reduce((sum, trade) => sum + trade.grossAmount - trade.estimatedFeeAmount, 0),
   );
-  assert.equal(result.residualCashZar, 0);
+  assert.equal(result.residualCashAmount, 0);
 });
 
 test("invalid weights, money, and editable fee assumptions fail closed", () => {
@@ -133,9 +133,9 @@ test("local HRP weights feed a manual cash-to-invest trade plan with explicit fe
     ),
   });
   assert.ok(Math.abs(Object.values(weights).reduce((sum, weight) => sum + weight, 0) - 1) < 1e-12);
-  assert.equal(plan.cashToInvestZar, 25);
+  assert.equal(plan.cashToInvestAmount, 25);
   assert.equal(plan.estimateOnly, true);
-  assert.ok(plan.trades.every(({ estimatedFeeZar }) => estimatedFeeZar > 0));
+  assert.ok(plan.trades.every(({ estimatedFeeAmount }) => estimatedFeeAmount > 0));
 });
 
 test("funding attribution splits each buy between own cash and sale proceeds in cents", () => {
@@ -149,9 +149,9 @@ test("funding attribution splits each buy between own cash and sale proceeds in 
     ),
   });
   const [sell, b, c] = plan.trades;
-  assert.equal(plan.netSaleProceedsZar, sell.cashImpactZar);
-  assert.deepEqual([b.fundedByCashZar, b.fundedBySalesZar], [100, b.grossZar - 100]);
-  assert.deepEqual([c.fundedByCashZar, c.fundedBySalesZar], [0, c.grossZar]);
-  assert.equal(plan.fundedBySalesZar, b.fundedBySalesZar + c.fundedBySalesZar);
-  assert.equal(sell.fundedBySalesZar + sell.fundedByCashZar, 0);
+  assert.equal(plan.netSaleProceedsAmount, sell.cashImpactAmount);
+  assert.deepEqual([b.fundedByCashAmount, b.fundedBySalesAmount], [100, b.grossAmount - 100]);
+  assert.deepEqual([c.fundedByCashAmount, c.fundedBySalesAmount], [0, c.grossAmount]);
+  assert.equal(plan.fundedBySalesAmount, b.fundedBySalesAmount + c.fundedBySalesAmount);
+  assert.equal(sell.fundedBySalesAmount + sell.fundedByCashAmount, 0);
 });

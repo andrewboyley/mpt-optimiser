@@ -24,13 +24,13 @@ test("a buy funded by planned sales is flagged with the amount drawn from sale p
     ],
   );
   const [sell, buy] = review.rows;
-  assert.equal(sell.fundedBySalesZar, 0);
-  assert.equal(buy.fundedBySalesZar, -buy.cashImpactZar);
-  assert.equal(review.netSaleProceedsZar, sell.cashImpactZar);
+  assert.equal(sell.fundedBySalesAmount, 0);
+  assert.equal(buy.fundedBySalesAmount, -buy.cashImpactAmount);
+  assert.equal(review.netSaleProceedsAmount, sell.cashImpactAmount);
   assert.equal(review.dependsOnSales, true);
   assert.match(review.settlementNote ?? "", /may not be available until the sales settle/);
-  assert.equal(review.totalFeesZar, plan.totalFeesZar);
-  assert.equal(review.residualCashZar, plan.residualCashZar);
+  assert.equal(review.totalFeesAmount, plan.totalFeesAmount);
+  assert.equal(review.residualCashAmount, plan.residualCashAmount);
 });
 
 test("a buy covered by cash to invest has no dependency or settlement note", () => {
@@ -52,7 +52,7 @@ test("a buy covered by cash to invest has no dependency or settlement note", () 
   assert.equal(review.kind, "ready");
   assert.equal(review.dependsOnSales, false);
   assert.equal(review.settlementNote, undefined);
-  assert.equal(review.rows[0].fundedBySalesZar, 0);
+  assert.equal(review.rows[0].fundedBySalesAmount, 0);
 });
 
 test("cash to invest is used before sale proceeds when both fund buys", () => {
@@ -63,12 +63,12 @@ test("cash to invest is used before sale proceeds when both fund buys", () => {
     feeSchedule: new StandardFeeSchedule(fee(0), fee(0)),
   });
   const review = buildTradeReview(plan);
-  const funded = review.rows.reduce((sum, row) => sum + row.fundedBySalesZar, 0);
+  const funded = review.rows.reduce((sum, row) => sum + row.fundedBySalesAmount, 0);
   const buys = review.rows.filter((row) => row.side === "buy");
-  const buyCost = buys.reduce((sum, row) => sum - row.cashImpactZar, 0);
+  const buyCost = buys.reduce((sum, row) => sum - row.cashImpactAmount, 0);
   assert.ok(Math.abs(funded - (buyCost - 100)) < 1e-9);
-  assert.equal(buys[0].fundedBySalesZar, buys[0].grossZar - 100);
-  assert.equal(buys[1].fundedBySalesZar, buys[1].grossZar);
+  assert.equal(buys[0].fundedBySalesAmount, buys[0].grossAmount - 100);
+  assert.equal(buys[1].fundedBySalesAmount, buys[1].grossAmount);
 });
 
 test("no trades gives an empty review that still reports cash", () => {
@@ -82,8 +82,8 @@ test("no trades gives an empty review that still reports cash", () => {
   );
   assert.equal(review.kind, "none");
   assert.deepEqual(review.rows, []);
-  assert.equal(review.totalFeesZar, 0);
-  assert.equal(review.residualCashZar, 0);
+  assert.equal(review.totalFeesAmount, 0);
+  assert.equal(review.residualCashAmount, 0);
 });
 
 test("unavailable plans carry one finished message and the switch offer", () => {

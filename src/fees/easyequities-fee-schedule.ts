@@ -2,7 +2,8 @@ import type { FeeOrder, FeeQuote, FeeSchedule } from "./fee-schedule.ts";
 import { easyEquitiesFee } from "./easyequities-fee-math.ts";
 import type { TariffResult } from "./easyequities-tariff.ts";
 
-export type EasyEquitiesWallet = "ZAR" | "TFSA";
+export const EASYEQUITIES_WALLETS = ["ZAR", "TFSA"] as const;
+export type EasyEquitiesWallet = (typeof EASYEQUITIES_WALLETS)[number];
 
 /** Estimate for standard market orders in one ZAR or TFSA wallet; every holding is assumed to qualify. */
 export class EasyEquitiesFeeSchedule implements FeeSchedule {

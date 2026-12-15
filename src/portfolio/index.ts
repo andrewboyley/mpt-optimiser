@@ -10,6 +10,7 @@ export {
   updateHolding,
   type Valid,
 } from "./holdings.ts";
-export { isAmount, isJseTicker } from "./rules.ts";
+export { isAmount } from "./rules.ts";
 export { browserStorage, memoryStorage, type KeyValueStore } from "./storage.ts";
-export { LEGACY_RESET_PROMPT, PortfolioStorage, STORAGE_KEY, type SaveOutcome } from "./store.ts";
+export { LEGACY_RESET_PROMPT } from "./legacy-migration.ts";
+export { PortfolioStorage, STORAGE_KEY, type SaveOutcome } from "./store.ts";

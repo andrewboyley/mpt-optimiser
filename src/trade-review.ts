@@ -1,3 +1,4 @@
+import { defaultMarket } from "./market/default.ts";
 import type { TradePlan } from "./trade-plan.ts";
 
 export type TradeReviewRow = {
@@ -5,20 +6,20 @@ export type TradeReviewRow = {
   ticker: string;
   side: "buy" | "sell";
   sideLabel: "Buy" | "Sell";
-  grossZar: number;
-  estimatedFeeZar: number;
-  cashImpactZar: number;
+  grossAmount: number;
+  estimatedFeeAmount: number;
+  cashImpactAmount: number;
   /** Part of a buy's cost (gross plus fee) paid from net proceeds of planned sales. */
-  fundedBySalesZar: number;
+  fundedBySalesAmount: number;
 };
 
 export type PlannedTradeReview = {
   kind: "ready" | "none";
   rows: TradeReviewRow[];
-  totalFeesZar: number;
-  residualCashZar: number;
-  cashToInvestZar: number;
-  netSaleProceedsZar: number;
+  totalFeesAmount: number;
+  residualCashAmount: number;
+  cashToInvestAmount: number;
+  netSaleProceedsAmount: number;
   dependsOnSales: boolean;
   /** Present only when kind is "none". */
   noTradeMessage?: string;
@@ -35,7 +36,7 @@ export type UnavailableTradeReview = {
 
 export type TradeReview = PlannedTradeReview | UnavailableTradeReview;
 
-export const formatZar = (amount: number) => amount.toFixed(2);
+export const formatAmount = (amount: number) => amount.toFixed(2);
 
 const noTradeMessage =
   "No trades needed. A trade is planned only when a holding's value differs from its target value (target weight × holdings plus cash to invest, to the cent). No holding is above its target, and cash to invest cannot buy any shortfall once the estimated fee is included.";
@@ -47,23 +48,23 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     ticker: trade.ticker,
     side: trade.side,
     sideLabel: trade.side === "buy" ? "Buy" : "Sell",
-    grossZar: trade.grossZar,
-    estimatedFeeZar: trade.estimatedFeeZar,
-    cashImpactZar: trade.cashImpactZar,
-    fundedBySalesZar: trade.fundedBySalesZar,
+    grossAmount: trade.grossAmount,
+    estimatedFeeAmount: trade.estimatedFeeAmount,
+    cashImpactAmount: trade.cashImpactAmount,
+    fundedBySalesAmount: trade.fundedBySalesAmount,
   }));
-  const dependsOnSales = plan.fundedBySalesZar > 0;
+  const dependsOnSales = plan.fundedBySalesAmount > 0;
   return {
     kind: rows.length ? "ready" : "none",
     rows,
-    totalFeesZar: plan.totalFeesZar,
-    residualCashZar: plan.residualCashZar,
-    cashToInvestZar: plan.cashToInvestZar,
-    netSaleProceedsZar: plan.netSaleProceedsZar,
+    totalFeesAmount: plan.totalFeesAmount,
+    residualCashAmount: plan.residualCashAmount,
+    cashToInvestAmount: plan.cashToInvestAmount,
+    netSaleProceedsAmount: plan.netSaleProceedsAmount,
     dependsOnSales,
     noTradeMessage: rows.length ? undefined : noTradeMessage,
     settlementNote: dependsOnSales
-      ? `Buys marked as relying on planned sales use ${formatZar(plan.fundedBySalesZar)} ZAR of estimated net sale proceeds. Those proceeds may not be available until the sales settle, so confirm with your broker before placing those buys.`
+      ? `Buys marked as relying on planned sales use ${formatAmount(plan.fundedBySalesAmount)} ${defaultMarket.currency} of estimated net sale proceeds. Those proceeds may not be available until the sales settle, so confirm with your broker before placing those buys.`
       : undefined,
   };
 }

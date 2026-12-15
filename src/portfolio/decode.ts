@@ -2,10 +2,15 @@ import { z } from "zod";
 import type { Portfolio } from "../analysis.ts";
 import type { Valid } from "./holdings.ts";
 import { feeProfileSettingsShape } from "../fees/fee-profile.ts";
-import { isAmount, isJseTicker } from "./rules.ts";
+import { defaultMarket } from "../market/default.ts";
+import { isTicker } from "../market/profile.ts";
+import { isAmount } from "./rules.ts";
 
 const amount = z.custom<number>(isAmount);
-const holding = z.object({ ticker: z.string().refine(isJseTicker), value: amount });
+const holding = z.object({
+  ticker: z.string().refine((value) => isTicker(defaultMarket, value)),
+  value: amount,
+});
 
 /** Stored shape, including the v1 cash fields; nothing is coerced. */
 const saved = z.looseObject({

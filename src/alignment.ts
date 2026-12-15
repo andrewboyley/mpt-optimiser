@@ -1,9 +1,15 @@
-import { JSE_CALENDAR_END, JSE_CALENDAR_START, JSE_SESSIONS } from "./jseCalendar.ts";
+import { isIsoDate, localDate } from "./market/dates.ts";
+import type { MarketProfile } from "./market/profile.ts";
+import { parseHistorySeries, type HistorySeries } from "./market/series-rule.ts";
 import { StaleHistoryError } from "./stale-history-error.ts";
-import type { HistorySeries } from "./marketData.ts";
 
 export type LookbackYears = 1 | 3;
-export type AlignmentOptions = { todayInJohannesburg?: string; allowStale?: boolean };
+export type AlignmentOptions = {
+  market: MarketProfile;
+  /** Exchange-local date of the analysis; defaults to today in the market's time zone. */
+  today?: string;
+  allowStale?: boolean;
+};
 export type AlignedHistory = {
   dates: string[];
   prices: Record<string, number[]>;
@@ -22,86 +28,56 @@ const addYears = (date: string, years: number) => {
   return `${targetYear}-${String(month).padStart(2, "0")}-${String(targetDay).padStart(2, "0")}`;
 };
 
-const johannesburgToday = () => {
-  const parts = new Intl.DateTimeFormat("en", {
-    timeZone: "Africa/Johannesburg",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  return `${parts.find((part) => part.type === "year")!.value}-${parts.find((part) => part.type === "month")!.value}-${parts.find((part) => part.type === "day")!.value}`;
-};
-
 export function alignHistory(
   seriesByAsset: Record<string, HistorySeries>,
   years: LookbackYears,
-  { todayInJohannesburg = johannesburgToday(), allowStale = false }: AlignmentOptions = {},
+  { market, today = localDate(market.calendar.timezone), allowStale = false }: AlignmentOptions,
 ): AlignedHistory {
+  const { name, timezone, coverage, sessions } = market.calendar;
   const assets = Object.keys(seriesByAsset);
   if (!assets.length || ![1, 3].includes(years))
     throw new Error("Choose a supported one- or three-year history window.");
-  if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(todayInJohannesburg) ||
-    new Date(`${todayInJohannesburg}T00:00:00Z`).toISOString().slice(0, 10) !== todayInJohannesburg
-  )
-    throw new Error("Invalid Johannesburg analysis date.");
-  if (todayInJohannesburg > JSE_CALENDAR_END)
-    throw new Error(`No confirmed JSE calendar is available after ${JSE_CALENDAR_END}.`);
+  if (!isIsoDate(today)) throw new Error(`Invalid ${timezone} analysis date.`);
+  if (today > coverage.end)
+    throw new Error(`No confirmed ${name} calendar is available after ${coverage.end}.`);
 
-  const expectedSessions = JSE_SESSIONS.filter((date) => date < todayInJohannesburg);
+  const expectedSessions = sessions.filter((date) => date < today);
   const latestExpectedSession = expectedSessions.at(-1);
   if (!latestExpectedSession)
-    throw new Error(`No confirmed JSE session calendar before ${todayInJohannesburg}.`);
+    throw new Error(`No confirmed ${name} session calendar before ${today}.`);
 
   const observations = assets.map((asset) => {
-    const series = seriesByAsset[asset];
-    if (
-      !series ||
-      series.provider !== "yahoo" ||
-      series.currency !== "ZAR" ||
-      !["ZAc", "ZAR"].includes(series.sourceCurrency) ||
-      series.timezone !== "Africa/Johannesburg" ||
-      series.adjustment !== "adjusted-close"
-    )
-      throw new Error(`${asset} does not have supported adjusted ZAR history.`);
-    const prices = new Map<string, number>();
-    let previous = "";
-    for (const row of series.observations) {
-      if (
-        !row ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(row.date) ||
-        new Date(`${row.date}T00:00:00Z`).toISOString().slice(0, 10) !== row.date ||
-        row.date <= previous ||
-        !Number.isFinite(row.close) ||
-        row.close <= 0
-      )
-        throw new Error(`${asset} contains an invalid observation.`);
-      previous = row.date;
-      if (row.date < todayInJohannesburg) prices.set(row.date, row.close);
+    let series: HistorySeries;
+    try {
+      series = parseHistorySeries(market, asset, seriesByAsset[asset]);
+    } catch (error) {
+      throw new Error(`${asset} has unsupported history: ${(error as Error).message}`);
     }
-    return prices;
+    return new Map(
+      series.observations.filter((row) => row.date < today).map((row) => [row.date, row.close]),
+    );
   });
 
   const commonSessions = expectedSessions.filter((date) =>
     observations.every((prices) => prices.has(date)),
   );
   const endDate = commonSessions.at(-1);
-  if (!endDate) throw new Error("The assets have no common completed JSE sessions.");
+  if (!endDate) throw new Error(`The assets have no common completed ${name} sessions.`);
   const stale = endDate !== latestExpectedSession;
   if (stale && !allowStale)
     throw new StaleHistoryError(
-      `Missing latest completed JSE session ${latestExpectedSession}; refresh or explicitly allow stale data.`,
+      `Missing latest completed ${name} session ${latestExpectedSession}; refresh or explicitly allow stale data.`,
     );
 
   const startDate = addYears(endDate, years);
-  if (startDate < JSE_CALENDAR_START || endDate > JSE_CALENDAR_END)
+  if (startDate < coverage.start || endDate > coverage.end)
     throw new Error(
-      `The selected ${years}-year window is outside confirmed JSE calendar coverage (${JSE_CALENDAR_START} to ${JSE_CALENDAR_END}).`,
+      `The selected ${years}-year window is outside confirmed ${name} calendar coverage (${coverage.start} to ${coverage.end}).`,
     );
   const boundaryDate = expectedSessions.filter((date) => date <= startDate).at(-1);
   if (!boundaryDate)
     throw new Error(
-      `No confirmed prior JSE session is available for the ${startDate} window boundary.`,
+      `No confirmed prior ${name} session is available for the ${startDate} window boundary.`,
     );
   const returnDates = expectedSessions.filter((date) => date > startDate && date <= endDate);
   const dates = [boundaryDate, ...returnDates];
@@ -120,7 +96,7 @@ export function alignHistory(
     const missing = dates.find((date) => !prices.has(date));
     if (missing)
       throw new Error(
-        `${asset} is missing expected JSE session ${missing} inside the selected window.`,
+        `${asset} is missing expected ${name} session ${missing} inside the selected window.`,
       );
   }
 

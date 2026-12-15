@@ -3,22 +3,42 @@
   "flags": "i",
   "scan": ["src", "netlify", "vite"],
   "allowlist": [
-    "src/jseCalendar.ts",
-    "src/marketData.ts",
-    "src/fees/",
-    "netlify/functions/",
-    "vite/",
-    "tests/"
+    {
+      "path": "src/jseCalendar.ts",
+      "reason": "JSE session fixture: market data by definition"
+    },
+    {
+      "path": "src/fees/",
+      "reason": "EasyEquities and Standard fee schedules are ZAR-denominated broker rules"
+    },
+    {
+      "path": "netlify/functions/",
+      "reason": "history proxy adapter: provider host, symbol suffix and exchange checks"
+    },
+    {
+      "path": "vite/",
+      "reason": "dev-server provider adapter"
+    },
+    {
+      "path": "tests/",
+      "reason": "fixtures assert the default JSE/ZAR configuration"
+    },
+    {
+      "path": "src/market/calendars/",
+      "reason": "exchange calendars: one file per market"
+    },
+    {
+      "path": "src/market/profiles/",
+      "reason": "market profiles: the single place provider, suffix and currency literals live"
+    },
+    {
+      "path": "src/market/default.ts",
+      "reason": "names the default market profile"
+    },
+    {
+      "path": "src/portfolio/legacy-migration.ts",
+      "reason": "legacy per-wallet storage keys and prompt are migration data, not portfolio logic"
+    }
   ],
-  "pending": [
-    "src/App.svelte",
-    "src/alignment.ts",
-    "src/allocation-review.ts",
-    "src/components/FeeAssumptions.svelte",
-    "src/components/FeeProfilePanel.svelte",
-    "src/components/TradeReview.svelte",
-    "src/history.ts",
-    "src/trade-plan.ts",
-    "src/trade-review.ts"
-  ]
+  "pending": []
 }

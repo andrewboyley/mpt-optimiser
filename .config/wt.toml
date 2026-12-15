@@ -1,0 +1,7 @@
+# Project hooks for worktrunk. See docs/agent-rules.md.
+[pre-start]
+# npm ci rather than copy-ignored: a copied node_modules can be stale against this branch's lockfile.
+deps = "IBM_TELEMETRY_DISABLED=true npm ci --ignore-scripts"
+
+[pre-merge]
+verify = "npm run verify"

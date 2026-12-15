@@ -1,13 +1,11 @@
 import type { Portfolio } from "../analysis.ts";
 import { decodePortfolio } from "./decode.ts";
 import { emptyPortfolio } from "./holdings.ts";
+import { LEGACY_KEYS } from "./legacy-migration.ts";
 import type { KeyValueStore } from "./storage.ts";
 
 export const STORAGE_KEY = "portfolio";
-const LEGACY_KEYS = ["portfolio-ZAR", "portfolio-TFSA"];
 
-export const LEGACY_RESET_PROMPT =
-  "Earlier ZAR and TFSA browser records will be permanently deleted. Continue with one empty portfolio?";
 const UNREMOVABLE_LEGACY =
   "Earlier records could not be safely removed. They have been left in place; editing is disabled.";
 const UNREADABLE =

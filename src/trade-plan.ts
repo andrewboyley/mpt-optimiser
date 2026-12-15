@@ -1,5 +1,6 @@
+import { defaultMarket } from "./market/default.ts";
 import { FeeUnavailableError, type FeeOrder, type FeeSchedule } from "./fees/fee-schedule.ts";
-import { fromCents as zar, toCents as cents } from "./fees/money.ts";
+import { fromCents as amount, toCents as cents } from "./fees/money.ts";
 
 export type TradePlanInput = {
   holdings: Record<string, number>;
@@ -12,27 +13,27 @@ export type TradePlanInput = {
 export type Trade = {
   ticker: string;
   side: "buy" | "sell";
-  /** Gross value of the recommended trade, in ZAR. */
-  grossZar: number;
-  estimatedFeeZar: number;
+  /** Gross value of the recommended trade, in the market currency. */
+  grossAmount: number;
+  estimatedFeeAmount: number;
   /** Buys are negative cash impact; sells are net proceeds. */
-  cashImpactZar: number;
+  cashImpactAmount: number;
   /** Part of a buy's cost (gross plus fee) paid from cash to invest; zero for sells. */
-  fundedByCashZar: number;
+  fundedByCashAmount: number;
   /** Part of a buy's cost paid from net proceeds of planned sales; zero for sells. */
-  fundedBySalesZar: number;
+  fundedBySalesAmount: number;
 };
 
 export type TradePlan = {
   trades: Trade[];
-  totalFeesZar: number;
-  cashToInvestZar: number;
-  residualCashZar: number;
+  totalFeesAmount: number;
+  cashToInvestAmount: number;
+  residualCashAmount: number;
   /** Sum of sell gross values less their fees. */
-  netSaleProceedsZar: number;
-  /** Total of the buys' `fundedBySalesZar`. */
-  fundedBySalesZar: number;
-  targetValuesZar: Record<string, number>;
+  netSaleProceedsAmount: number;
+  /** Total of the buys' `fundedBySalesAmount`. */
+  fundedBySalesAmount: number;
+  targetValuesAmount: Record<string, number>;
   /** Gross amounts, not guaranteed fills; review broker preview before ordering. */
   estimateOnly: true;
 };
@@ -43,7 +44,7 @@ function validateMoney(value: number, label: string) {
 }
 
 function feeCents(schedule: FeeSchedule, order: Omit<FeeOrder, "currency">) {
-  const quote = schedule.quote({ ...order, currency: "ZAR" });
+  const quote = schedule.quote({ ...order, currency: defaultMarket.currency });
   if (quote.status === "unavailable") throw new FeeUnavailableError([quote.reason]);
   return quote.feeCents;
 }
@@ -107,11 +108,11 @@ export function planTrades(input: TradePlanInput): TradePlan {
     trades.push({
       ticker: sell.ticker,
       side: "sell",
-      grossZar: zar(sell.gross),
-      estimatedFeeZar: zar(sell.fee),
-      cashImpactZar: zar(sell.gross - sell.fee),
-      fundedByCashZar: 0,
-      fundedBySalesZar: 0,
+      grossAmount: amount(sell.gross),
+      estimatedFeeAmount: amount(sell.fee),
+      cashImpactAmount: amount(sell.gross - sell.fee),
+      fundedByCashAmount: 0,
+      fundedBySalesAmount: 0,
     });
   }
 
@@ -143,24 +144,24 @@ export function planTrades(input: TradePlanInput): TradePlan {
       trades.push({
         ticker: need.ticker,
         side: "buy",
-        grossZar: zar(low),
-        estimatedFeeZar: zar(fee),
-        cashImpactZar: -zar(cost),
-        fundedByCashZar: zar(fromCash),
-        fundedBySalesZar: zar(cost - fromCash),
+        grossAmount: amount(low),
+        estimatedFeeAmount: amount(fee),
+        cashImpactAmount: -amount(cost),
+        fundedByCashAmount: amount(fromCash),
+        fundedBySalesAmount: amount(cost - fromCash),
       });
     }
   }
 
   return {
     trades,
-    totalFeesZar: zar(feesCents),
-    cashToInvestZar: zar(ownCashCents),
-    residualCashZar: zar(cashCents),
-    netSaleProceedsZar: zar(netSalesCents),
-    fundedBySalesZar: zar(fundedBySalesCents),
-    targetValuesZar: Object.fromEntries(
-      tickers.map((ticker) => [ticker, zar(targetValuesCents[ticker])]),
+    totalFeesAmount: amount(feesCents),
+    cashToInvestAmount: amount(ownCashCents),
+    residualCashAmount: amount(cashCents),
+    netSaleProceedsAmount: amount(netSalesCents),
+    fundedBySalesAmount: amount(fundedBySalesCents),
+    targetValuesAmount: Object.fromEntries(
+      tickers.map((ticker) => [ticker, amount(targetValuesCents[ticker])]),
     ),
     estimateOnly: true,
   };

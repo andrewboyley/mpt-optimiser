@@ -27,11 +27,11 @@ export function reviewAllocation(
   const projected: Record<string, number> = {};
   for (const ticker of tickers) projected[ticker] = holdings[ticker] ?? 0;
   for (const trade of plan.trades)
-    projected[trade.ticker] += trade.side === "buy" ? trade.grossZar : -trade.grossZar;
+    projected[trade.ticker] += trade.side === "buy" ? trade.grossAmount : -trade.grossAmount;
   const share = (amount: number, total: number) => (total > 0 ? amount / total : 0);
   const currentTotal = tickers.reduce((sum, ticker) => sum + (holdings[ticker] ?? 0), 0);
   const projectedTotal =
-    tickers.reduce((sum, ticker) => sum + projected[ticker], 0) + plan.residualCashZar;
+    tickers.reduce((sum, ticker) => sum + projected[ticker], 0) + plan.residualCashAmount;
   return {
     rows: tickers.map((ticker) => {
       const targetWeight = targetWeights[ticker] ?? 0;
@@ -44,6 +44,6 @@ export function reviewAllocation(
         gap: targetWeight - projectedWeight,
       };
     }),
-    projectedCashWeight: share(plan.residualCashZar, projectedTotal),
+    projectedCashWeight: share(plan.residualCashAmount, projectedTotal),
   };
 }

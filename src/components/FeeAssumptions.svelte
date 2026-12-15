@@ -1,5 +1,6 @@
 <script lang="ts">
   import { FormGroup } from "carbon-components-svelte";
+  import { defaultMarket } from "../market/default.ts";
   import NumberField from "./NumberField.svelte";
 
   type FeeField = "buyFee" | "buyMinimum" | "sellFee" | "sellMinimum";
@@ -10,9 +11,19 @@
 
   const fields: { field: FeeField; id: string; label: string; step: string }[] = [
     { field: "buyFee", id: "buy-fee-rate", label: "Buy fee (%)", step: "any" },
-    { field: "buyMinimum", id: "buy-fee-minimum", label: "Buy minimum fee (ZAR)", step: "0.01" },
+    {
+      field: "buyMinimum",
+      id: "buy-fee-minimum",
+      label: `Buy minimum fee (${defaultMarket.currency})`,
+      step: "0.01",
+    },
     { field: "sellFee", id: "sell-fee-rate", label: "Sell fee (%)", step: "any" },
-    { field: "sellMinimum", id: "sell-fee-minimum", label: "Sell minimum fee (ZAR)", step: "0.01" },
+    {
+      field: "sellMinimum",
+      id: "sell-fee-minimum",
+      label: `Sell minimum fee (${defaultMarket.currency})`,
+      step: "0.01",
+    },
   ];
 </script>
 

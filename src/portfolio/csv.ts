@@ -1,7 +1,9 @@
 import Papa from "papaparse";
 import type { Holding } from "../analysis.ts";
 import type { Valid } from "./holdings.ts";
-import { isAmount, isJseTicker, normaliseTicker } from "./rules.ts";
+import { defaultMarket } from "../market/default.ts";
+import { isTicker, normaliseTicker } from "../market/profile.ts";
+import { isAmount } from "./rules.ts";
 
 const isExpectedHeader = ([first, second]: string[]) =>
   (first === "ticker" && (second === "value" || second === "amount")) ||
@@ -24,7 +26,13 @@ export function parseHoldingsCsv(text: string): Valid<Holding[]> {
     const ticker = normaliseTicker(cells[0] ?? "");
     const raw = cells[1]?.trim();
     const value = Number(raw);
-    if (cells.length !== 2 || !isJseTicker(ticker) || !raw || !isAmount(value) || seen.has(ticker))
+    if (
+      cells.length !== 2 ||
+      !isTicker(defaultMarket, ticker) ||
+      !raw ||
+      !isAmount(value) ||
+      seen.has(ticker)
+    )
       return { ok: false, message: `Invalid or duplicate holding on row ${index + 2}.` };
     seen.add(ticker);
     holdings.push({ ticker, value });

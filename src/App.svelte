@@ -20,6 +20,7 @@
   import { onMount, tick } from "svelte";
   import type { LookbackYears } from "./alignment";
   import { getHistory } from "./history";
+  import { defaultMarket as market } from "./market/default";
   import type { Portfolio } from "./analysis";
   import { createAnalysisLifecycle } from "./analysis-lifecycle";
   import {
@@ -45,6 +46,7 @@
   import FeeAssumptions from "./components/FeeAssumptions.svelte";
   import FeeProfilePanel from "./components/FeeProfilePanel.svelte";
   import NumberField from "./components/NumberField.svelte";
+  const providerName = market.provider[0].toUpperCase() + market.provider.slice(1);
   const store = new PortfolioStorage(browserStorage());
   let storageError = "";
   let message = "";
@@ -208,9 +210,9 @@
   <div class="workspace">
     <Stack gap={5}>
       <div>
-        <h1 class="bx--type-heading-05">Rebalance a JSE portfolio</h1>
+        <h1 class="bx--type-heading-05">Rebalance a {market.name} portfolio</h1>
         <p class="bx--type-body-02 secondary">
-          One portfolio, stored in this browser. Holding values and cash are in ZAR.
+          One portfolio, stored in this browser. Holding values and cash are in {market.currency}.
         </p>
       </div>
       {#if storageError}
@@ -241,7 +243,7 @@
             <Stack gap={6}>
               <NumberField
                 id="cash-to-invest"
-                labelText="Cash to invest (ZAR)"
+                labelText="Cash to invest ({market.currency})"
                 value={portfolio.cashToInvest}
                 invalidText={inputErrors.cashToInvest ?? ""}
                 onInput={updateCashToInvest}
@@ -261,8 +263,8 @@
                   <div>
                     <h2 id="holdings-heading" class="bx--type-heading-03">Holdings</h2>
                     <p class="bx--type-body-01 secondary">
-                      Enter JSE-listed ticker identifiers. A valid ticker is not a statement of
-                      broker eligibility or reliable market history.
+                      Enter {market.name}-listed ticker identifiers. A valid ticker is not a
+                      statement of broker eligibility or reliable market history.
                     </p>
                   </div>
                   <form
@@ -275,7 +277,7 @@
                     <TextInput id="holding-ticker" labelText="Ticker" bind:value={ticker} />
                     <TextInput
                       id="holding-value"
-                      labelText="Value (ZAR)"
+                      labelText="Value ({market.currency})"
                       type="number"
                       min="0"
                       step="0.01"
@@ -286,7 +288,9 @@
                   {#if portfolio.holdings.length}
                     <ContainedList labelText="Current holdings" size="sm">
                       {#each portfolio.holdings as holding (holding.ticker)}
-                        <ContainedListItem>{holding.ticker}: {holding.value} ZAR</ContainedListItem>
+                        <ContainedListItem
+                          >{holding.ticker}: {holding.value} {market.currency}</ContainedListItem
+                        >
                       {/each}
                     </ContainedList>
                   {:else}
@@ -332,14 +336,16 @@
                   History and rebalance estimate
                 </h2>
                 <p class="bx--type-body-01 secondary">
-                  Prices are requested only for held ticker symbols and accepted only when Yahoo
-                  identifies a JSE instrument with ZAR/ZAc prices and Johannesburg exchange time.
-                  Yahoo provider rights and adjusted-price accuracy remain release concerns.
+                  Prices are requested only for held ticker symbols and accepted only when {providerName}
+                  identifies a {market.name} instrument with {Object.keys(
+                    market.sourceCurrencies,
+                  ).join("/")} prices and {market.calendar.timezone} exchange time.
+                  {providerName} provider rights and adjusted-price accuracy remain release concerns.
                 </p>
                 <p class="bx--type-body-01 secondary">
-                  JSE session dates are checked against the bounded 2023–2027 calendar fixture. A
-                  missing latest completed session requires explicit stale opt-in; interior gaps
-                  still block analysis. Review the market-data policy before relying on an estimate.
+                  {market.name} session dates are checked against the bounded 2023–2027 calendar fixture.
+                  A missing latest completed session requires explicit stale opt-in; interior gaps still
+                  block analysis. Review the market-data policy before relying on an estimate.
                 </p>
                 <Select
                   id="analysis-window"

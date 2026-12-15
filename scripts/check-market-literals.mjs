@@ -6,7 +6,11 @@ const config = JSON.parse(readFileSync(new URL("./market-literals.json", import.
 const pattern = new RegExp(config.literals.join("|"), config.flags);
 const files = execFileSync("git", ["ls-files", ...config.scan], { encoding: "utf8" })
   .split("\n")
-  .filter((f) => f && ![...config.allowlist, ...config.pending].some((a) => f.startsWith(a)));
+  .filter(
+    (f) =>
+      f &&
+      ![...config.allowlist.map((a) => a.path), ...config.pending].some((a) => f.startsWith(a)),
+  );
 const hits = [];
 for (const file of files) {
   readFileSync(file, "utf8")

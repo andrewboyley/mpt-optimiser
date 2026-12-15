@@ -3,7 +3,7 @@ export type OrderSide = "buy" | "sell";
 export type FeeOrder = {
   side: OrderSide;
   ticker: string;
-  currency: "ZAR";
+  currency: string;
   /** Gross consideration in cents, before fees. */
   grossCents: number;
 };

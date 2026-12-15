@@ -1,9 +1,11 @@
 import type { Holding, Portfolio } from "../analysis.ts";
-import { isAmount, isJseTicker, normaliseTicker } from "./rules.ts";
+import { defaultMarket } from "../market/default.ts";
+import { isTicker, normaliseTicker } from "../market/profile.ts";
+import { isAmount } from "./rules.ts";
 
 export type Valid<T> = { ok: true; value: T } | { ok: false; message: string };
 
-export const INVALID_HOLDING_MESSAGE = "Enter a valid JSE ticker and a non-negative value in ZAR.";
+export const INVALID_HOLDING_MESSAGE = `Enter a valid ${defaultMarket.name} ticker and a non-negative value in ${defaultMarket.currency}.`;
 
 export const emptyPortfolio = (): Portfolio => ({ holdings: [], cashToInvest: 0 });
 
@@ -22,7 +24,7 @@ export function addHolding(
   amount: number | null | undefined,
 ): Valid<Portfolio> {
   const ticker = normaliseTicker(tickerInput);
-  if (!isJseTicker(ticker) || !isAmount(amount))
+  if (!isTicker(defaultMarket, ticker) || !isAmount(amount))
     return { ok: false, message: INVALID_HOLDING_MESSAGE };
   const holding = { ticker, value: amount };
   return {

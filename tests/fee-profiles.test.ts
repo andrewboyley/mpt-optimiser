@@ -50,7 +50,7 @@ test("the brokerage minimum applies per order, not per portfolio", () => {
     feeSchedule: easy,
   });
   assert.equal(plan.trades.length, 2);
-  assert.ok(plan.trades.every((trade) => trade.estimatedFeeZar >= 0.01));
+  assert.ok(plan.trades.every((trade) => trade.estimatedFeeAmount >= 0.01));
 });
 
 test("buy cost never decreases as the order grows, across rounding and tariff boundaries", () => {
@@ -210,12 +210,12 @@ test("target weights are unchanged by profile; fees and funding follow the sched
     ),
   });
   const estimate = planTrades({ ...input, feeSchedule: easy });
-  assert.deepEqual(standard.targetValuesZar, estimate.targetValuesZar);
-  assert.notEqual(standard.totalFeesZar, estimate.totalFeesZar);
+  assert.deepEqual(standard.targetValuesAmount, estimate.targetValuesAmount);
+  assert.notEqual(standard.totalFeesAmount, estimate.totalFeesAmount);
   for (const plan of [standard, estimate]) {
-    const net = plan.trades.reduce((sum, trade) => sum + trade.cashImpactZar, 0);
-    assert.ok(Math.abs(plan.cashToInvestZar + net - plan.residualCashZar) < 1e-9);
-    assert.ok(plan.residualCashZar >= 0);
+    const net = plan.trades.reduce((sum, trade) => sum + trade.cashImpactAmount, 0);
+    assert.ok(Math.abs(plan.cashToInvestAmount + net - plan.residualCashAmount) < 1e-9);
+    assert.ok(plan.residualCashAmount >= 0);
   }
 });
 
