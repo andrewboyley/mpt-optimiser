@@ -8,4 +8,4 @@ Follow the repository guidance in [AGENTS.md](../AGENTS.md) and use OpenSpec for
 
 Use `npm run dev` for UI development and `just dev` for local Netlify function integration. Run `npm run lint`, `npm run format:check`, `npm run check`, `npm run test:unit`, and `npm run build` for web changes. See [browser testing](../docs/browser-testing.md) for offline browser checks; live-provider smoke tests require explicit opt-in.
 
-For the former Python entry points, see the [legacy archive](../README.md#legacy-python-archive).
+For the former Python entry points, see the [`archive/legacy-python` branch](https://github.com/andrewboyley/mpt-optimiser/tree/archive/legacy-python).

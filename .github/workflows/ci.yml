@@ -23,6 +23,22 @@ jobs:
       - run: npm run test:unit
       - run: npm run build
 
+  docs:
+    runs-on: ubuntu-latest
+    env:
+      OPENSPEC_TELEMETRY: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.23.0
+          cache: npm
+      - run: npm ci
+      - name: Install pinned lychee
+        run: scripts/install-lychee.sh
+      - run: npm run docs:links
+      - run: npm run docs:openspec
+
   browser:
     runs-on: ubuntu-latest
     steps:
