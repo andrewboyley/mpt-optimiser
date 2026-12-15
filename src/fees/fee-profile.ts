@@ -1,5 +1,7 @@
 import { EasyEquitiesFeeSchedule, type EasyEquitiesWallet } from "./easyequities-fee-schedule.ts";
 import type { TariffResult } from "./easyequities-tariff.ts";
+import { z } from "zod";
+import { isAmount } from "../portfolio/rules.ts";
 import { FeeUnavailableError, type FeeSchedule } from "./fee-schedule.ts";
 import { StandardFeeSchedule } from "./standard-fee-schedule.ts";
 
@@ -18,9 +20,6 @@ export type FeeProfileSettings = {
   easyEquities?: { wallet?: EasyEquitiesWallet };
 };
 
-const isAmount = (value: unknown) =>
-  typeof value === "number" && Number.isFinite(value) && value >= 0;
-
 /** Legacy records have no profile and load as Standard. */
 export const selectedProfile = (settings: FeeProfileSettings): FeeProfileId =>
   settings.feeProfile ?? "standard";
@@ -35,17 +34,22 @@ export function profileLabel(profile: FeeProfileId, tariff: TariffResult): strin
     : "Standard (your own rates)";
 }
 
-export function isValidFeeProfileSettings(saved: any): boolean {
-  if (saved.feeProfile !== undefined && !["standard", "easyequities"].includes(saved.feeProfile))
-    return false;
-  const ee = saved.easyEquities;
-  if (ee === undefined) return true;
-  return (
-    !!ee &&
-    typeof ee === "object" &&
-    (ee.wallet === undefined || ee.wallet === "ZAR" || ee.wallet === "TFSA")
-  );
-}
+/** The one decoder for saved fee settings; a legacy `confirmedEtfs` field is dropped. */
+const amount = z.custom<number>(isAmount);
+export const feeProfileSettingsShape = {
+  feeProfile: z.enum(["standard", "easyequities"]).optional(),
+  buyFee: amount.optional(),
+  buyMinimum: amount.optional(),
+  sellFee: amount.optional(),
+  sellMinimum: amount.optional(),
+  easyEquities: z
+    .object({
+      wallet: z.enum(["ZAR", "TFSA"]).optional(),
+      confirmedEtfs: z.array(z.string()).optional(),
+    })
+    .transform(({ wallet }) => ({ wallet }))
+    .optional(),
+};
 
 /** A profile that cannot price offers an explicit switch; nothing falls back silently. */
 export const offersStandardSwitch = (settings: FeeProfileSettings, error: unknown): boolean =>

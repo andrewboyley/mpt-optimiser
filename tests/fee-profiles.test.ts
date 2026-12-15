@@ -6,7 +6,6 @@ import { EasyEquitiesFeeSchedule } from "../src/fees/easyequities-fee-schedule.t
 import { validateEasyEquitiesTariff } from "../src/fees/easyequities-tariff.ts";
 import {
   checkPricing,
-  isValidFeeProfileSettings,
   offersStandardSwitch,
   profileLabel,
   selectedProfile,
@@ -14,6 +13,7 @@ import {
 } from "../src/fees/fee-profile.ts";
 import { FeeUnavailableError, type FeeSchedule } from "../src/fees/fee-schedule.ts";
 import { StandardFeeSchedule } from "../src/fees/standard-fee-schedule.ts";
+import { decodePortfolio } from "../src/portfolio/index.ts";
 import { planTrades } from "../src/trade-plan.ts";
 
 const snapshot = JSON.parse(
@@ -155,10 +155,11 @@ test("legacy records with per-holding eligibility still load and the field is ig
     buyFee: 0.25,
     easyEquities: { wallet: "TFSA", confirmedEtfs: ["ETF1"] },
   };
-  assert.equal(isValidFeeProfileSettings(saved), true);
-  assert.equal(isValidFeeProfileSettings({ easyEquities: { confirmedEtfs: [3] } }), true);
-  assert.equal(isValidFeeProfileSettings({ easyEquities: { wallet: "USD" } }), false);
-  assert.equal(isValidFeeProfileSettings({ feeProfile: "other" }), false);
+  const decoded = decodePortfolio({ ...saved, holdings: [] });
+  assert.ok(decoded.ok);
+  assert.deepEqual(decoded.ok && decoded.value.easyEquities, { wallet: "TFSA" });
+  assert.equal(decodePortfolio({ holdings: [], easyEquities: { wallet: "USD" } }).ok, false);
+  assert.equal(decodePortfolio({ holdings: [], feeProfile: "other" }).ok, false);
   const check = checkPricing(saved, tariff, ["ETF1", "ANY"]);
   assert.ok(check.ok, "every holding is assumed to qualify");
 });

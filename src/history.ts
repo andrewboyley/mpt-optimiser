@@ -1,11 +1,11 @@
 import type { HistorySeries } from "./marketData";
+import { isJseTicker } from "./portfolio/rules.ts";
 import { StaleHistoryError } from "./stale-history-error.ts";
 
 export type { HistoryObservation, HistorySeries } from "./marketData";
 
 export const HISTORY_FORMAT_VERSION = 1;
 export const HISTORY_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-export const isJseTicker = (symbol: string) => /^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(symbol);
 
 type CacheRecord = { key: string; formatVersion: number; series: HistorySeries };
 type Options = {
