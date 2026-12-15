@@ -1,3 +1,10 @@
+export class HrpDegenerateError extends Error {
+  constructor() {
+    super("Return history is degenerate: a series is too close to constant to correlate");
+    this.name = "HrpDegenerateError";
+  }
+}
+
 /** Allocates validated, aligned return observations without transaction fees. */
 export function optimiseHrp(returns: Record<string, readonly number[]>): Record<string, number> {
   const names = Object.keys(returns);
@@ -64,6 +71,7 @@ export function optimiseHrp(returns: Record<string, readonly number[]>): Record<
         product += (x - meanX) * dy;
       }
       const correlation = product / Math.sqrt(sumX * sumY);
+      if (!Number.isFinite(correlation)) throw new HrpDegenerateError();
       return Math.sqrt(Math.max(0, Math.min(1, (1 - correlation) / 2)));
     }),
   );
