@@ -23,6 +23,7 @@ export const fixtureMarket: MarketProfile = {
   tickerPattern: /^[a-z]{2,6}$/,
   symbolFor: (ticker) => `fx:${ticker}`,
   currency: "XTS",
+  maxAmount: 1e10,
   sourceCurrencies: { XTS: 1 },
   adjustment: "adjusted-close",
   cacheKeyPrefix: "fixture",

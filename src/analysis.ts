@@ -88,17 +88,17 @@ export async function runAnalysis(
 ): Promise<AnalysisOutcome> {
   if (!portfolio.holdings.length)
     return failure("Add at least one supported holding before analysing.");
-  const pricing = checkPricing(
-    portfolio,
-    bundledEasyEquitiesTariff,
-    portfolio.holdings.map((holding) => holding.ticker),
-  );
-  if (!pricing.ok)
-    return failure(pricing.message, { offerStandardSwitch: pricing.offerStandardSwitch });
-  const holdings = Object.fromEntries(
-    portfolio.holdings.map(({ ticker, value }) => [ticker, value]),
-  );
   try {
+    const pricing = checkPricing(
+      portfolio,
+      bundledEasyEquitiesTariff,
+      portfolio.holdings.map((holding) => holding.ticker),
+    );
+    if (!pricing.ok)
+      return failure(pricing.message, { offerStandardSwitch: pricing.offerStandardSwitch });
+    const holdings = Object.fromEntries(
+      portfolio.holdings.map(({ ticker, value }) => [ticker, value]),
+    );
     const fetched = await Promise.all(
       portfolio.holdings.map(async ({ ticker }) => ({
         ticker,

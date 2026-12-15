@@ -9,6 +9,8 @@ export type MarketProfile = {
   tickerPattern: RegExp;
   symbolFor: (ticker: string) => string;
   currency: string;
+  /** Largest single amount, in `currency`, the app accepts; keeps every sum inside integer cents. */
+  maxAmount: number;
   /** Quote currencies the provider may report, each with its divisor into `currency`. */
   sourceCurrencies: Readonly<Record<string, number>>;
   adjustment: string;
