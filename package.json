@@ -12,9 +12,11 @@
     "test:rebalance": "node tests/rebalance-browser.mjs",
     "test:portfolio": "node tests/portfolio-browser.mjs",
     "test:playwright": "node tests/playwright-e2e.mjs",
-    "lint": "oxlint src tests netlify",
-    "format:check": "oxfmt --check src tests netlify docs .github README.md CONTRIBUTING.md SECURITY.md AGENTS.md",
-    "docs:links": "lychee --config lychee.toml README.md CONTRIBUTING.md SECURITY.md AGENTS.md .github docs tests/README-hrp.md openspec",
+    "test:ui": "node tests/ui-browser.mjs",
+    "lint": "oxlint src tests netlify vite",
+    "format:check": "oxfmt --check src tests netlify vite docs .github README.md CONTRIBUTING.md SECURITY.md AGENTS.md DESIGN.md",
+    "lint:design": "design.md lint DESIGN.md",
+    "docs:links": "lychee --config lychee.toml README.md CONTRIBUTING.md SECURITY.md AGENTS.md DESIGN.md .github docs tests/README-hrp.md openspec",
     "docs:openspec": "openspec validate --all --strict --no-interactive"
   },
   "dependencies": {
@@ -23,14 +25,15 @@
   },
   "devDependencies": {
     "@fission-ai/openspec": "1.6.0",
+    "@fontsource/ibm-plex-sans": "5.3.1",
+    "@google/design.md": "0.5.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
-    "@tailwindcss/vite": "^4.3.5",
+    "carbon-components-svelte": "0.114.11",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "playwright": "1.65.2",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
-    "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
     "vite": "^8.4.1"
   },

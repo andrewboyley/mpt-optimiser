@@ -41,7 +41,8 @@
         await wait();
       };
       const upload = async (text, accepted) => {
-        const input = field("Import holdings CSV");
+        const input = doc().querySelector('input[type="file"][aria-label="Import holdings CSV"]');
+        if (!input) throw Error("Missing field: Import holdings CSV");
         const original = frame.contentWindow.confirm;
         frame.contentWindow.confirm = () => accepted;
         const transfer = new DataTransfer();

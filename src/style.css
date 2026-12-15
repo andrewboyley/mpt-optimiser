@@ -1,1 +1,60 @@
-@import "tailwindcss";
+.workspace {
+  max-inline-size: 82rem;
+  margin-inline: auto;
+}
+.workspace-fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.workspace-grid {
+  display: grid;
+  gap: var(--cds-spacing-05);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 66rem) {
+  .workspace-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.holding-form {
+  display: grid;
+  gap: var(--cds-spacing-05);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end;
+}
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cds-spacing-04);
+}
+.secondary {
+  color: var(--cds-text-secondary);
+}
+.button-row .bx--btn {
+  max-inline-size: 100%;
+  flex-shrink: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+.bx--data-table-content {
+  overflow-x: auto;
+}
+.bx--data-table th,
+.bx--data-table td {
+  white-space: nowrap;
+}
+@media (max-width: 41.99rem) {
+  .bx--content {
+    padding: var(--cds-spacing-05) var(--cds-spacing-03);
+  }
+}

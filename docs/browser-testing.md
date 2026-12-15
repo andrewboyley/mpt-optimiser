@@ -20,6 +20,11 @@ CI installs Playwright Chromium, starts this Vite server, and runs the suite in
 the same step as `test:portfolio`. Locally, the test uses Playwright's browser
 when installed and falls back to system `chromium`.
 
+`npm run test:ui` runs against the same Vite server and checks the Carbon
+workspace at 320, 390 and 1440px: validation, loading, stale and result states,
+keyboard order, focus ring, reduced motion, bundled fonts and zero external
+requests. Set `SHOTS_DIR` to save screenshots.
+
 ## Exploratory browser discovery
 
 Use `agent-browser` to inspect the local UI and discover accessible controls;

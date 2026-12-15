@@ -35,7 +35,7 @@ const captureNetlifyLogs = (chunk) => {
 const netlifyDiagnostics = () =>
   `HMR updates: ${hmrUpdates}; Netlify errors: ${netlifyLogLines.join(" | ")}`;
 try {
-  const sandboxEntries = ["src", "tests", "netlify"];
+  const sandboxEntries = ["src", "tests", "netlify", "vite"];
   await Promise.all(
     sandboxEntries.map((entry) => cp(join(root, entry), join(sandbox, entry), { recursive: true })),
   );
