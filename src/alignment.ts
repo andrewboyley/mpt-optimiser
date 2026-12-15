@@ -19,6 +19,8 @@ export type AlignedHistory = {
   endDate: string;
   boundaryDate: string;
   stale: boolean;
+  /** Provider dates inside the window that are not calendar sessions; left out of the returns. */
+  ignoredDates: Record<string, string[]>;
 };
 
 const addYears = (date: string, years: number) => {
@@ -82,17 +84,16 @@ export function alignHistory(
   const returnDates = expectedSessions.filter((date) => date > startDate && date <= endDate);
   const dates = [boundaryDate, ...returnDates];
   const expected = new Set<string>(dates);
+  const ignoredDates: Record<string, string[]> = {};
 
   for (let index = 0; index < assets.length; index++) {
     const asset = assets[index];
     const prices = observations[index];
-    const unexpected = [...prices.keys()].find(
+    // The calendar decides which days are sessions, so a stray provider row cannot shift a return.
+    const unexpected = [...prices.keys()].filter(
       (date) => date >= boundaryDate && date <= endDate && !expected.has(date),
     );
-    if (unexpected)
-      throw new Error(
-        `${asset} has a price on non-session date ${unexpected} inside the selected window.`,
-      );
+    if (unexpected.length) ignoredDates[asset] = unexpected;
     const missing = dates.find((date) => !prices.has(date));
     if (missing)
       throw new Error(
@@ -118,5 +119,6 @@ export function alignHistory(
     endDate,
     boundaryDate,
     stale,
+    ignoredDates,
   };
 }

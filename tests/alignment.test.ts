@@ -83,17 +83,17 @@ test("a gap inside the window is rejected even when stale data is allowed", () =
   );
 });
 
-test("a price on a non-session date inside the window is rejected", () => {
+test("a price on a non-session date inside the window is ignored and reported, not fatal", () => {
   const series = jse("ETF5IT");
   const holiday = "2025-12-25";
   assert.ok(!sessions.includes(holiday));
   const observations = [...series.observations, { date: holiday, close: 100 }].sort((a, b) =>
     a.date.localeCompare(b.date),
   );
-  assert.throws(
-    () => alignHistory({ ETF5IT: { ...series, observations } }, 3, options),
-    /non-session date 2025-12-25/,
-  );
+  const aligned = alignHistory({ ETF5IT: { ...series, observations } }, 3, options);
+  assert.deepEqual(aligned.ignoredDates, { ETF5IT: [holiday] });
+  assert.ok(!aligned.dates.includes(holiday));
+  assert.deepEqual(aligned.returns, alignHistory({ ETF5IT: series }, 3, options).returns);
 });
 
 test("the day before a closure is fresh, not stale", () => {

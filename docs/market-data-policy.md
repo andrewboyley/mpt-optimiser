@@ -20,8 +20,9 @@
 - The boundary price is the last expected XJSE session on or before the
   requested start date. Every expected session from that boundary through the
   effective end must have a positive adjusted price for every asset. A missing
-  interior date or price on a non-session date rejects the analysis; stale
-  selection does not waive an interior gap.
+  interior date rejects the analysis; stale selection does not waive an
+  interior gap. A price on a non-session date is ignored (the calendar, not the
+  provider, decides which days are sessions) and reported in `ignoredDates`.
 - The calendar fixture ends on 2027-12-31. Analysis whose required start or
   current date falls outside the fixture range fails closed. Extend the
   fixture only after updating it from a maintained XJSE calendar source and
