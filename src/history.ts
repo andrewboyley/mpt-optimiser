@@ -50,6 +50,16 @@ function validate(value: unknown, requested: string): HistorySeries {
   return series;
 }
 
+function usableRecord(record: CacheRecord | undefined, symbol: string): CacheRecord | undefined {
+  try {
+    if (record?.formatVersion === HISTORY_FORMAT_VERSION) {
+      validate(record.series, symbol);
+      return record;
+    }
+  } catch {}
+  return undefined;
+}
+
 function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = factory.open(databaseName, 1);
@@ -74,14 +84,14 @@ async function readCache(factory: IDBFactory, key: string): Promise<CacheRecord 
   });
 }
 
-async function writeCache(factory: IDBFactory, record: CacheRecord): Promise<void> {
+async function writeCache(factory: IDBFactory, symbol: string, record: CacheRecord): Promise<void> {
   const db = await openDatabase(factory);
   return new Promise((resolve, reject) => {
     const transaction = db.transaction("series", "readwrite");
     const store = transaction.objectStore("series");
     const request = store.get(record.key);
     request.onsuccess = () => {
-      const current = request.result as CacheRecord | undefined;
+      const current = usableRecord(request.result, symbol);
       if (
         !current ||
         Date.parse(current.series.retrievedAt) <= Date.parse(record.series.retrievedAt)
@@ -107,13 +117,7 @@ export async function getHistory(symbol: string, options: Options = {}): Promise
   let cached: CacheRecord | undefined;
   let storageAvailable = true;
   try {
-    cached = await readCache(factory, cacheKey(symbol));
-    if (
-      cached &&
-      (cached.formatVersion !== HISTORY_FORMAT_VERSION ||
-        validate(cached.series, symbol).symbol !== `${symbol}.JO`)
-    )
-      cached = undefined;
+    cached = usableRecord(await readCache(factory, cacheKey(symbol)), symbol);
   } catch {
     storageAvailable = false;
   }
@@ -140,7 +144,7 @@ export async function getHistory(symbol: string, options: Options = {}): Promise
     const series = validate(await response.json(), symbol);
     if (storageAvailable && refreshGeneration.get(symbol) === generation) {
       try {
-        await writeCache(factory, {
+        await writeCache(factory, symbol, {
           key: cacheKey(symbol),
           formatVersion: HISTORY_FORMAT_VERSION,
           series,
