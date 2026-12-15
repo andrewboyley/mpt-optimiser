@@ -1,5 +1,7 @@
 # Agent guidance
 
+Read [docs/agent-rules.md](docs/agent-rules.md) before any task. Commands: `just install`, `just dev`, `just verify`, `just browser`, `just openspec`.
+
 A portfolio optimiser that accepts stock listings and configurable investment options
 
 ## Workflow

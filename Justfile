@@ -1,35 +1,14 @@
+install:
+    IBM_TELEMETRY_DISABLED=true npm ci --ignore-scripts
+
 dev:
-	npx netlify dev
+    netlify dev --no-open --command "npm run dev" --target-port 5173
 
-frontend-dev:
-    npm run dev
+openspec:
+    OPENSPEC_TELEMETRY=0 npm run docs:openspec
 
-lint:
-    npm run lint
+verify:
+    npm run verify
 
-format-check:
-    npm run format:check
-
-check:
-    npm run check
-
-unit:
-    npm run test:unit
-
-test-portfolio:
-    npm run test:portfolio
-
-test-fee-profiles:
-    npm run test:fee-profiles
-
-test-analysis-snapshot:
-    npm run test:analysis-snapshot
-
-test-history:
-    npm run test:history
-
-test-rebalance:
-    npm run test:rebalance
-
-build:
-    npm run build
+browser:
+    npm run test:browser

@@ -9,10 +9,9 @@ requests. For security issues, follow [SECURITY.md](SECURITY.md).
 2. For behavior changes, start with an [OpenSpec change](openspec/changes/)
    describing the intended behavior. Keep portfolio calculations independent
    of the UI, storage, and market-data provider.
-3. Run `npm run lint`, `npm run format:check`, `npm run check`,
-   `npm run test:unit`, and `npm run build`. For documentation changes, also
-   run the [documentation checks](#reproduce-the-documentation-checks). For
-   changes to browser behavior, run the relevant [browser tests](README.md#tests) with offline fixtures.
+3. Run `npm run verify` (lint, format, check, unit tests, build, duplicate and
+   market-literal guards, design and OpenSpec checks). For browser changes, also
+   run `npm run test:browser` with offline fixtures.
 4. Open a pull request describing the change and the checks you ran. Use
    [Conventional Commits](https://www.conventionalcommits.org/) for commit
    messages, for example `fix: preserve cached history after a failed refresh`.

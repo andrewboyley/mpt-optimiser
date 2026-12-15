@@ -1,0 +1,9 @@
+{
+  "path": ["src", "netlify", "vite"],
+  "format": ["typescript", "javascript", "markup"],
+  "minLines": 8,
+  "minTokens": 70,
+  "threshold": 5,
+  "reporters": ["console"],
+  "gitignore": true
+}

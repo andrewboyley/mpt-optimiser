@@ -1,0 +1,24 @@
+{
+  "literals": ["\\.JO\\b", "Africa/Johannesburg", "yahoo", "ZAR"],
+  "flags": "i",
+  "scan": ["src", "netlify", "vite"],
+  "allowlist": [
+    "src/jseCalendar.ts",
+    "src/marketData.ts",
+    "src/fees/",
+    "netlify/functions/",
+    "vite/",
+    "tests/"
+  ],
+  "pending": [
+    "src/App.svelte",
+    "src/alignment.ts",
+    "src/allocation-review.ts",
+    "src/components/FeeAssumptions.svelte",
+    "src/components/FeeProfilePanel.svelte",
+    "src/components/TradeReview.svelte",
+    "src/history.ts",
+    "src/trade-plan.ts",
+    "src/trade-review.ts"
+  ]
+}

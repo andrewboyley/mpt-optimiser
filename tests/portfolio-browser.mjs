@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// Start the dev server separately; this runner uses an isolated browser profile.
+// Needs a running Vite server (npm run test:browser starts one); this runner uses an isolated browser profile.
 const profile = await mkdtemp(join(tmpdir(), "portfolio-browser-"));
 const browser = spawn(
   "chromium",
@@ -13,7 +13,7 @@ const browser = spawn(
     "--disable-dev-shm-usage",
     "--remote-debugging-port=0",
     `--user-data-dir=${profile}`,
-    "http://127.0.0.1:4179/tests/portfolio-browser.html",
+    `${process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4179"}/tests/portfolio-browser.html`,
   ],
   { stdio: "ignore" },
 );

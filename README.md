@@ -92,14 +92,11 @@ The Svelte and TypeScript frontend builds to `dist/`. Portfolio calculations
 run in the browser; the Netlify function handles market-data requests.
 
 ```sh
-npm run lint
-npm run format:check
-npm run check
-npm run build
+npm run verify
 ```
 
-The [`Justfile`](Justfile) also provides `just dev`, `just lint`,
-`just format-check`, `just check`, and `just build`. To install the hooks that
+The [`Justfile`](Justfile) wraps the common commands: `just install`, `just dev`,
+`just verify`, `just browser` and `just openspec`. To install the hooks that
 lint and format-check staged JavaScript, TypeScript and Svelte files:
 
 ```sh
@@ -111,22 +108,12 @@ pre-commit install
 
 ```sh
 npm run test:unit
-npm run test:history
-npm run test:rebalance
+npm run test:browser
 ```
 
-For the portfolio and Playwright browser checks, start Vite in one terminal:
-
-```sh
-npm run dev -- --host 127.0.0.1 --port 4179 --strictPort
-```
-
-Then run these in another:
-
-```sh
-npm run test:portfolio
-npm run test:playwright
-```
+`test:browser` starts Vite on a free port, sets `PLAYWRIGHT_BASE_URL`, runs every
+browser suite and stops the server. Run a single suite with its `test:*` script
+against a running dev server.
 
 The portfolio, history and rebalance runners require `chromium` on `PATH`.
 Playwright uses its installed Chromium or falls back to system Chromium.
