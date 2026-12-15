@@ -168,6 +168,99 @@
           ttlCalls === 2,
           "24-hour revalidation must be independent of completed-session dates",
         );
+        await deleteDatabase();
+        const seedRecord = (record) =>
+          new Promise((resolve, reject) => {
+            const open = indexedDB.open("mpt-market-history", 1);
+            open.onupgradeneeded = () =>
+              open.result.createObjectStore("series", { keyPath: "key" });
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const tx = open.result.transaction("series", "readwrite");
+              tx.objectStore("series").put(record);
+              tx.oncomplete = () => {
+                open.result.close();
+                resolve();
+              };
+              tx.onerror = () => reject(tx.error);
+            };
+          });
+        const offline = async () => {
+          throw Error("offline");
+        };
+        const corruptedAt = Date.now() - 1000;
+        await seedRecord({
+          key: "yahoo:CORRUPT:v1",
+          formatVersion: 1,
+          series: makeSeries("CORRUPT", new Date(corruptedAt).toISOString(), [
+            { date: "2026-01-02", close: -1 },
+          ]),
+        });
+        let corruptCalls = 0;
+        let corruptMessage = "";
+        try {
+          await getHistory("CORRUPT", {
+            fetcher: async () => {
+              corruptCalls++;
+              return offline();
+            },
+          });
+        } catch (error) {
+          corruptMessage = error.message;
+        }
+        assert(
+          corruptCalls === 1 && corruptMessage === "offline",
+          "a malformed record with a recent timestamp must be a cache miss, not a fresh hit",
+        );
+        let corruptStale = null;
+        try {
+          corruptStale = await getHistory("CORRUPT", {
+            refresh: true,
+            allowStale: true,
+            fetcher: offline,
+          });
+        } catch (error) {
+          corruptMessage = error.message;
+        }
+        assert(
+          corruptStale === null && corruptMessage === "offline",
+          "offline stale opt-in must reject a malformed record",
+        );
+        const repaired = await getHistory("CORRUPT", {
+          fetcher: async () =>
+            new Response(
+              JSON.stringify(
+                makeSeries("CORRUPT", new Date(corruptedAt - 1000).toISOString(), rows),
+              ),
+            ),
+        });
+        assert(
+          repaired.storageAvailable && !repaired.stale,
+          "invalid records must not report storage unavailable",
+        );
+        const afterRepair = await getHistory("CORRUPT", { fetcher: offline });
+        assert(
+          !afterRepair.stale && afterRepair.series.observations.length === rows.length,
+          "a good refresh must replace an invalid incumbent despite its newer timestamp",
+        );
+        await getHistory("CORRUPT", {
+          refresh: true,
+          fetcher: async () =>
+            new Response(
+              JSON.stringify(
+                makeSeries(
+                  "CORRUPT",
+                  new Date(corruptedAt - 5000).toISOString(),
+                  rows.map((row) => ({ ...row, close: row.close + 1 })),
+                ),
+              ),
+            ),
+        });
+        const stillValid = await getHistory("CORRUPT", { fetcher: offline });
+        assert(
+          stillValid.series.observations[0].close === rows[0].close,
+          "an older response must not replace a newer valid record",
+        );
         let malformed = false;
         let malformedCalls = 0;
         try {
