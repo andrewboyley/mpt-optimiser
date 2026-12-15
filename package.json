@@ -7,7 +7,7 @@
     "dev": "vite",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "build": "vite build",
-    "test:unit": "node --experimental-strip-types --test tests/hrp.test.ts tests/trade-plan.test.ts tests/trade-review.test.ts tests/fee-profiles.test.ts tests/history.test.mjs tests/analysis.test.ts tests/analysis-lifecycle.test.ts tests/portfolio.test.ts",
+    "test:unit": "node --experimental-strip-types --test \"tests/**/*.test.*\"",
     "test:history": "node tests/history-browser.mjs",
     "test:rebalance": "node tests/rebalance-browser.mjs",
     "test:portfolio": "node tests/portfolio-browser.mjs",
@@ -17,11 +17,15 @@
     "test:trade-first": "node tests/trade-first-e2e.mjs",
     "test:fee-profiles": "node tests/fee-profiles-e2e.mjs",
     "test:analysis-snapshot": "node tests/analysis-snapshot-e2e.mjs",
+    "test:browser": "node scripts/test-browser.mjs",
     "lint": "oxlint src tests netlify vite",
     "format:check": "oxfmt --check src tests netlify vite docs .github README.md CONTRIBUTING.md SECURITY.md AGENTS.md DESIGN.md",
     "lint:design": "design.md lint DESIGN.md",
     "docs:links": "lychee --config lychee.toml README.md CONTRIBUTING.md SECURITY.md AGENTS.md DESIGN.md .github docs tests/README-hrp.md openspec",
-    "docs:openspec": "openspec validate --all --strict --no-interactive"
+    "docs:openspec": "openspec validate --all --strict --no-interactive",
+    "lint:duplicates": "jscpd",
+    "lint:market": "node scripts/check-market-literals.mjs",
+    "verify": "npm run lint && npm run format:check && npm run check && npm run test:unit && npm run build && npm run lint:duplicates && npm run lint:market && npm run lint:design && npm run docs:openspec"
   },
   "dependencies": {
     "@ui-sdk/core": "^0.1.0-beta.24",
@@ -37,6 +41,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/papaparse": "^5.5.3",
     "carbon-components-svelte": "0.114.11",
+    "jscpd": "5.4.3",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "playwright": "1.65.2",
