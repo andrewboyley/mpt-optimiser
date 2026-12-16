@@ -14,6 +14,7 @@
   } from "carbon-components-svelte";
   import type { Analysis } from "../analysis";
   import { defaultMarket as market } from "../market/default";
+  import ChartsPanel from "./ChartsPanel.svelte";
   import AllocationTable from "./AllocationTable.svelte";
   import RiskReview from "./RiskReview.svelte";
   import TradeReview from "./TradeReview.svelte";
@@ -69,6 +70,9 @@
           </TableBody>
         </Table>
       {/if}
+    </AccordionItem>
+    <AccordionItem title="Charts">
+      <ChartsPanel {result} />
     </AccordionItem>
     <AccordionItem title="Risk">
       <RiskReview risk={result.risk} startDate={result.startDate} endDate={result.endDate} />
