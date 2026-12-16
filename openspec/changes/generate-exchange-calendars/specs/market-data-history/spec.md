@@ -1,25 +1,26 @@
 ## ADDED Requirements
+### Requirement: Rule-based trading sessions
+The application SHALL derive each market's trading sessions at runtime for any requested window from the market profile's weekday mask and public holidays, with no coverage end. Shortened trading days SHALL be sessions. Resolving sessions SHALL NOT count as price verification.
 
-### Requirement: Exchange trading calendar resolution
+#### Scenario: Window beyond any shipped data
+- **WHEN** analysis requests a window in any future year
+- **THEN** the application SHALL resolve sessions from the rules and SHALL NOT block for missing calendar coverage
 
-The application SHALL resolve daily trading sessions from a maintained calendar source by supported exchange and exchange-local date range. It SHALL use the applicable calendar revision, including known official closure corrections, and establish coverage for the full alignment window and the preceding session needed to calculate its first return. It SHALL NOT infer sessions from weekdays or treat successful calendar resolution as price verification.
+#### Scenario: Different markets
+- **WHEN** analysis runs for two markets with different holidays
+- **THEN** the same alignment workflow SHALL use each market's own sessions
 
-#### Scenario: Resolve sessions for different exchanges
+### Requirement: Closures detected from price data
+The application SHALL treat a rule session on which no instrument has a price as an exchange closure, drop it and report it. It SHALL fail closed with a per-instrument error when a session is missing for only some instruments.
 
-- **WHEN** analysis requests dates for either of two supported exchanges with different holiday schedules
-- **THEN** the same alignment workflow SHALL use the session dates for the requested exchange, including shortened trading days as sessions
+#### Scenario: Unannounced closure
+- **WHEN** every instrument lacks a price on a rule session
+- **THEN** the application SHALL exclude that date, name it in the result and continue
 
-#### Scenario: The calendar source is unavailable
+#### Scenario: Partial gap
+- **WHEN** some but not all instruments lack a price on a rule session
+- **THEN** the application SHALL block analysis and name the instruments and date
 
-- **WHEN** the calendar source cannot respond and a still-valid generated calendar for the same exchange covers the full requested window and required preceding session
-- **THEN** the application MAY use that calendar under the same coverage and price-verification rules
-
-#### Scenario: A calendar revision changes a session
-
-- **WHEN** an available calendar revision incorporates a closure correction that conflicts with a cached session
-- **THEN** the application SHALL use the corrected calendar or block analysis if corrected coverage cannot be established
-
-#### Scenario: An exchange is unsupported or calendar coverage is incomplete
-
-- **WHEN** the source does not support the exchange or neither source nor valid cache covers the requested window and required preceding session
-- **THEN** the application SHALL block the affected analysis, identify the exchange and explain the missing support or dates, while keeping portfolio editing available
+#### Scenario: Single instrument
+- **WHEN** a single-instrument portfolio lacks a price on a rule session
+- **THEN** the application SHALL block analysis and name the date

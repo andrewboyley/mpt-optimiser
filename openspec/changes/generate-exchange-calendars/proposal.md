@@ -1,24 +1,18 @@
 ## Why
-
-The published app ships a JSE session table that ends on 31 December 2027. Beyond that date, analysis stops even when price history is available, and adding another exchange requires changing the calendar implementation.
+The shipped JSE session table ends on 31 December 2027. After that date analysis stops even when price history is available, and the table needs a person to extend it. The app must run indefinitely without supervision.
 
 ## What Changes
-
-- Generate session dates on demand for a supported exchange and requested date range using a maintained library or service.
-- Reuse validated generated sessions when the source is unavailable only if they still cover the requested range and its required preceding session.
-- Explain unsupported exchanges and missing coverage without disabling portfolio editing. Keep calendar coverage separate from price and return verification.
-- Preserve known JSE closure corrections and prove that the same calendar workflow serves a second exchange. Adding supported markets or updating routine schedule rules should not require edits to portfolio logic.
+- Compute trading sessions at runtime for any requested window from weekdays minus the market's public holidays, using a maintained library. No static session list and no coverage end.
+- Detect an unannounced closure from the data: a rule session where every instrument has no price is dropped and reported. A session missing for only some instruments stays a data error.
+- Keep the rules in the market profile so the same alignment workflow serves a second market.
+- **BREAKING (unreleased):** remove the generated `src/jseCalendar.ts` and its coverage-end check.
 
 ## Capabilities
-
 ### New Capabilities
-
 None.
 
 ### Modified Capabilities
-
-- `market-data-history`: Resolve and validate exchange sessions before aligning historical observations.
+- `market-data-history`: Resolve sessions from rules and correct them from price data before aligning observations.
 
 ## Impact
-
-Calendar retrieval, cache, alignment and analysis status will change. Source selection must account for hosting, coverage, update cadence, and usage rights. This change does not add a price provider, FX support, or broker fee rules.
+Trading-calendar seam, JSE adapter, alignment and the analysis result. No price provider, FX or fee change.
