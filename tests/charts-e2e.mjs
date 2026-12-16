@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
+import { realisticSeries } from "./fixtures/realistic-prices.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
 
 // Needs the Vite server from docs/browser-testing.md. SHOTS_DIR saves screenshots.
@@ -19,7 +20,8 @@ const browser = await chromium.launch({
 const phases = { AAA: 0, BBB: 1.7, CCC: 3.1, DDD: 0.1, EEE: 4.4, FFF: 5.2 };
 const drift = { AAA: 0.1, BBB: 0.02, CCC: 0.06, DDD: 0.1, EEE: -0.01, FFF: 0.04 };
 const swing = { AAA: 3, BBB: 9, CCC: 5, DDD: 3, EEE: 12, FFF: 2 };
-async function openApp(viewport, holdings) {
+const realistic = realisticSeries(syntheticSessionDates);
+async function openApp(viewport, holdings, kind = "sine") {
   const context = await browser.newContext({ viewport });
   const external = [];
   await context.route("**/*", async (route) => {
@@ -44,9 +46,11 @@ async function openApp(viewport, holdings) {
         observations: syntheticSessionDates.map((date, index) => ({
           date,
           close:
-            100 +
-            index * (drift[symbol] ?? 0.05) +
-            (swing[symbol] ?? 3) * Math.sin(index / 7 + (phases[symbol] ?? 0)),
+            kind === "walk"
+              ? realistic[symbol][index]
+              : 100 +
+                index * (drift[symbol] ?? 0.05) +
+                (swing[symbol] ?? 3) * Math.sin(index / 7 + (phases[symbol] ?? 0)),
         })),
       }),
     });
@@ -79,24 +83,35 @@ async function openApp(viewport, holdings) {
 
 const overflow = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const holdings = [
+const sineHoldings = [
   { ticker: "AAA", value: 1000 },
   { ticker: "BBB", value: 100 },
   { ticker: "CCC", value: 100 },
   { ticker: "DDD", value: 300 },
   { ticker: "EEE", value: 200 },
 ];
+const walkHoldings = ["AAA", "BBB", "CCC", "DDD", "EEE", "FFF"].map((ticker, i) => ({
+  ticker,
+  value: [900, 150, 300, 200, 250, 100][i],
+}));
+const holdings = sineHoldings;
 const tab = (page, name) => ({
   click: () => page.getByLabel("Chart", { exact: true }).selectOption({ label: name }),
 });
 
 try {
-  for (const [width, height] of [
-    [320, 700],
-    [390, 844],
-    [1440, 900],
+  for (const [kind, width, height] of [
+    ["sine", 320, 700],
+    ["sine", 390, 844],
+    ["sine", 1440, 900],
+    ["walk", 320, 700],
+    ["walk", 390, 844],
+    ["walk", 1440, 900],
   ]) {
-    const { context, page, external } = await openApp({ width, height }, holdings);
+    const holdings = kind === "walk" ? walkHoldings : sineHoldings;
+    const count = holdings.length;
+    const prefix = `${kind}-${width}`;
+    const { context, page, external } = await openApp({ width, height }, holdings, kind);
     const item = page.getByRole("button", { name: "Charts", exact: true });
     assert.equal(await item.getAttribute("aria-expanded"), "false", "Charts starts collapsed");
     await item.click();
@@ -108,7 +123,11 @@ try {
       name: /^Price history of each holding, rebased to 100/,
     });
     await prices.waitFor();
-    assert.equal(await prices.locator("path[stroke-width='2']").count(), 5, "a line per holding");
+    assert.equal(
+      await prices.locator("path[stroke-width='2']").count(),
+      count,
+      "a line per holding",
+    );
     const dashes = new Set(
       await prices
         .locator("path[stroke-width='2']")
@@ -116,7 +135,7 @@ try {
           n.map((e) => e.getAttribute("stroke") + e.getAttribute("stroke-dasharray")),
         ),
     );
-    assert.equal(dashes.size, 5, "colour and dash pairs are unique");
+    assert.equal(dashes.size, count, "colour and dash pairs are unique");
     assert.match(
       await panel.innerText(),
       /Each price starts at 100 on \d{4}-\d\d-\d\d\. Past data in the analysis window only\./,
@@ -142,7 +161,7 @@ try {
         .innerText()
         .then((t) => (t === "100.0" ? first : t)),
     );
-    if (shots) await page.screenshot({ path: `${shots}/${width}-prices.png`, fullPage: true });
+    if (shots) await page.screenshot({ path: `${shots}/${prefix}-prices.png`, fullPage: true });
 
     // Volatility: current and target lines.
     await tab(page, "Volatility").click();
@@ -151,7 +170,7 @@ try {
     assert.equal(await vol.locator("path[stroke-width='2']").count(), 2);
     assert.match(await panel.innerText(), /would have been this high in this\s+window/);
     assert.doesNotMatch(await panel.innerText(), /forecast|expected return/i);
-    if (shots) await page.screenshot({ path: `${shots}/${width}-volatility.png`, fullPage: true });
+    if (shots) await page.screenshot({ path: `${shots}/${prefix}-volatility.png`, fullPage: true });
 
     // Weights: three markers and a change arrow per ticker.
     await tab(page, "Weights").click();
@@ -160,25 +179,79 @@ try {
     const rows = weights.getByRole("img", {
       name: /^[A-Z]{3}: Now [\d.]+%, Target [\d.]+%, After trades [\d.]+%$/,
     });
-    assert.equal(await rows.count(), 5);
+    assert.equal(await rows.count(), count);
     assert.match(await weights.textContent(), /[\u2191\u2193=]/);
     assert.match(await panel.innerText(), /Share of holdings plus cash to invest/);
     await rows.nth(1).focus();
     await page.keyboard.press("ArrowDown");
     assert.match(await panel.locator(".readout").innerText(), /^[A-Z]{3}: Now/);
-    if (shots) await page.screenshot({ path: `${shots}/${width}-weights.png`, fullPage: true });
+    if (shots) await page.screenshot({ path: `${shots}/${prefix}-weights.png`, fullPage: true });
 
     // Correlation: values in cells, duplicate outlined, dendrogram.
     await tab(page, "Correlation").click();
     const corr = panel.getByRole("group", { name: /^Correlation of daily returns/ });
     await corr.waitFor();
-    assert.equal(await corr.locator("text.val").count(), 25, "a value in every cell");
-    assert.equal(await corr.locator("rect.dup").count(), 2, "near duplicate outlined both ways");
-    assert.equal(await corr.locator("path.link").count(), 4, "dendrogram joins");
+    assert.equal(await corr.locator("text.val").count(), count * count, "a value in every cell");
+    if (kind === "sine")
+      assert.equal(await corr.locator("rect.dup").count(), 2, "near duplicate outlined both ways");
+    const treeShown = width >= 520;
+    assert.equal(await corr.locator("path.link").count(), treeShown ? count - 1 : 0, "dendrogram");
+    if (treeShown) {
+      const lines = await corr
+        .locator("path.link")
+        .evaluateAll((n) => n.map((e) => parseFloat(getComputedStyle(e).strokeWidth)));
+      assert.ok(Math.min(...lines) >= 1.5, "dendrogram lines are at least 1.5px");
+      assert.ok(await corr.getByText("Distance").isVisible(), "dendrogram has a distance axis");
+      assert.ok(
+        (await corr
+          .locator("path.link")
+          .first()
+          .evaluate((e) => e.ownerSVGElement.getBoundingClientRect().width)) >= 96,
+      );
+    } else {
+      assert.match(await panel.innerText(), /grouping tree is hidden at this width/);
+      assert.ok(
+        (await panel
+          .getByRole("list", { name: "Highest correlations" })
+          .getByRole("listitem")
+          .count()) >= 3,
+      );
+    }
+    // Diverging scale: a negative cell differs from a zero-ish cell, and the legend is present.
+    const fills = await corr
+      .locator("rect.cell")
+      .evaluateAll((n) => n.map((e) => e.getAttribute("fill")));
+    const values = await corr
+      .locator("text.val")
+      .evaluateAll((n) => n.map((e) => e.textContent.trim()));
+    const parse = (t) => parseFloat(t.replace("\u2212", "-"));
+    const neg = values.findIndex((t) => parse(t) < -0.05 && parse(t) > -0.95);
+    assert.ok(neg >= 0, "the data has a negative correlation");
+    const nearZero = values.reduce(
+      (best, t, i) =>
+        Math.abs(parse(t)) < Math.abs(parse(values[best])) && i % (count + 1) ? i : best,
+      1,
+    );
+    assert.notEqual(
+      fills[neg],
+      fills[nearZero],
+      "negative cell fill differs from a near-zero cell",
+    );
+    assert.notEqual(fills[neg], "#ffffff", "negative cells are coloured");
+    assert.ok(
+      (await corr.locator("rect[fill^='url(#hatch']").count()) > 0,
+      "negative cells are hatched",
+    );
+    await corr.locator("xpath=..").locator(".legend").waitFor();
+    assert.match(
+      await corr.locator("xpath=..").locator(".legend").innerText(),
+      /\u22121\s+0\s+\+1/,
+    );
     await corr.focus();
     await page.keyboard.press("ArrowRight");
     assert.match(await panel.locator(".readout").innerText(), /correlation -?\d\.\d\d$/);
-    if (shots) await page.screenshot({ path: `${shots}/${width}-correlation.png`, fullPage: true });
+    if (shots)
+      await page.screenshot({ path: `${shots}/${prefix}-correlation.png`, fullPage: true });
 
     // Risk share against weight, with the existing Risk table still present as text.
     await tab(page, "Risk share").click();
@@ -186,8 +259,8 @@ try {
       name: /^Target weight and share of historical variance/,
     });
     await share.waitFor();
-    assert.equal(await share.getByRole("img").count(), 5);
-    if (shots) await page.screenshot({ path: `${shots}/${width}-risk-share.png`, fullPage: true });
+    assert.equal(await share.getByRole("img").count(), count);
+    if (shots) await page.screenshot({ path: `${shots}/${prefix}-risk-share.png`, fullPage: true });
     await main.getByRole("button", { name: "Risk", exact: true }).click();
     await main.getByRole("table", { name: /^Target weight and share of historical/ }).waitFor();
 

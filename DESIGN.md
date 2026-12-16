@@ -207,7 +207,7 @@ Small functional bars and ticks may show weights, trade size and funding. They u
 
 ## Charts
 
-Charts are the one place that needs more than one hue to tell series apart. Use at most five (#0f62fe, #9f1853, #005d5d, #6929c4, #8a3800), each always paired with its own dash pattern or marker and a direct label or legend entry, so colour is never the only signal. Axis and value text is 12px or larger and uses Carbon text tokens. Lines are 2px, with no fills, gradients, shadows or animation. The heatmap uses one blue ramp with the value printed in every cell.
+Charts are the one place that needs more than one hue to tell series apart. Use at most five (#0f62fe, #9f1853, #005d5d, #6929c4, #8a3800), each always paired with its own dash pattern or marker and a direct label or legend entry, so colour is never the only signal. Axis and value text is 12px or larger and uses Carbon text tokens. Lines are 2px, with no fills, gradients, shadows or animation. The heatmap is a diverging scale from -1 to +1: white at 0, Carbon blue above, magenta below with a diagonal hatch, so negatives differ by lightness and pattern. Every cell prints its value in black or white text, at least 4.5:1 on the tone, with a legend bar labelled -1, 0 and +1.
 
 ## Do's and Don'ts
 

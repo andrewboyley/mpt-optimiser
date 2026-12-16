@@ -23,6 +23,11 @@ The application SHALL show a collapsed "Charts" item after the target weights, w
 
 The correlation chart SHALL print each value in its cell and outline pairs at or above 0.80 for up to 12 holdings, and SHALL otherwise list the highest pairs and say why.
 
+#### Scenario: Negative correlations
+
+- **WHEN** two holdings have a negative correlation
+- **THEN** its cell SHALL be tinted and hatched differently from a zero cell, the value SHALL be printed with at least 4.5:1 contrast, and a legend SHALL label -1, 0 and +1
+
 #### Scenario: Many holdings
 
 - **WHEN** an analysis has more than 12 holdings

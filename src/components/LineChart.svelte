@@ -32,7 +32,10 @@
   $: x = (i: number) => margin.left + (dates.length < 2 ? 0 : (i / (dates.length - 1)) * innerW);
   $: y = (v: number) => margin.top + innerH - ((v - lo) / (hi - lo || 1)) * innerH;
   $: path = (values: number[]) => values.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join("");
-  $: labelAt = [0, Math.floor((dates.length - 1) / 2), dates.length - 1];
+  $: labelAt =
+    innerW < 300
+      ? [0, dates.length - 1]
+      : [0, Math.floor((dates.length - 1) / 2), dates.length - 1];
   $: if (cursor > dates.length - 1) cursor = dates.length - 1;
   $: altRows = [
     ...dates.map((_, i) => i).filter((i) => i % altStep === 0),
@@ -90,7 +93,7 @@
           class="tick"
           x={x(i)}
           y={height - 8}
-          text-anchor={k === 0 ? "start" : k === 2 ? "end" : "middle"}
+          text-anchor={k === 0 ? "start" : k === labelAt.length - 1 ? "end" : "middle"}
         >
           {dates[i]}
         </text>
