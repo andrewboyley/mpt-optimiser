@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildChartData,
+  contrast,
+  correlationTone,
+  luminance,
   correlationMatrix,
   dendrogramLinks,
   niceTicks,
@@ -125,4 +128,33 @@ test("ranked pairs are sorted and limited", () => {
     pairs.map((p) => `${p.a}${p.b}`),
     ["AC", "AB"],
   );
+});
+
+test("correlation tones: white at zero, hue at the ends, lighter toward zero on both sides", () => {
+  assert.equal(correlationTone(0).fill, "#ffffff");
+  assert.equal(correlationTone(1).fill, "#0f62fe");
+  assert.equal(correlationTone(-1).fill, "#9f1853");
+  assert.equal(correlationTone(-0.5).fill, "#cf8ca9");
+  assert.equal(correlationTone(0.5).fill, "#87b1ff");
+  assert.equal(correlationTone(-0.5).negative, true);
+  assert.equal(correlationTone(0).negative, false);
+  assert.notEqual(correlationTone(-0.03).fill, correlationTone(0).fill);
+  for (const sign of [1, -1]) {
+    let last = Infinity;
+    for (let i = 0; i <= 20; i++) {
+      const l = luminance(correlationTone((sign * i) / 20).fill);
+      assert.ok(l < last || i === 0, "luminance falls as |r| grows");
+      last = l;
+    }
+  }
+});
+
+test("printed text keeps 4.5:1 on every tone, five steps each side", () => {
+  for (let i = -20; i <= 20; i++) {
+    const tone = correlationTone(i / 20);
+    assert.ok(
+      contrast(tone.fill, tone.text) >= 4.5,
+      `${i / 20}: ${contrast(tone.fill, tone.text)}`,
+    );
+  }
 });
