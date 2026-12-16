@@ -89,6 +89,7 @@ try {
 
     await page.getByRole("button", { name: "Analyse portfolio" }).click();
     await page.getByRole("alert").filter({ hasText: "no fee defaults" }).waitFor();
+    await page.getByLabel("Buy fee (%)").waitFor({ state: "visible" });
     for (const label of [
       "Buy fee (%)",
       "Buy minimum fee (ZAR)",
@@ -105,12 +106,16 @@ try {
     release();
 
     // Stale: the latest completed session is missing under the fixed clock.
-    await page.getByRole("alert").filter({ hasText: "explicitly allow stale data" }).waitFor();
+    await page.getByText(/explicitly allow stale data/).waitFor();
     await shot(page, `${width}-stale-offer`);
     await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
-    await page.getByText("Using stale history by your explicit choice").waitFor();
-    await page.getByRole("heading", { name: "HRP target weights" }).waitFor();
+    await page.getByText("Stale: prices to 2026-12-02").waitFor();
     await page.getByRole("heading", { name: "Proposed trades (ZAR)" }).waitFor();
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.id),
+      "proposed-trades",
+      "focus moves to the trades after analysis",
+    );
     await shot(page, `${width}-results`);
 
     assert.ok(await noOverflow(page), `no horizontal overflow at ${width}px`);
@@ -143,9 +148,16 @@ try {
         ),
       );
     }
-    for (const name of ["cash-to-invest", "buy-fee-rate", "holding-ticker", "analysis-window"])
+    for (const name of ["cash-to-invest", "holding-ticker", "analysis-window"])
       assert.ok(seen.has(name), `Tab reaches ${name}`);
     assert.ok(seen.has("Import holdings CSV"), "Tab reaches CSV import");
+    assert.ok(
+      [...seen].some((id) => /-button$/.test(id)),
+      "Tab reaches the fees toggle",
+    );
+    assert.ok(seen.has("Holdings actions"), "Tab reaches the holdings menu");
+    await page.getByRole("button", { name: /^Fees:/ }).click();
+    await page.getByLabel("Buy fee (%)").waitFor();
     await page.getByLabel("Ticker").focus();
     const outline = await page
       .getByLabel("Ticker")

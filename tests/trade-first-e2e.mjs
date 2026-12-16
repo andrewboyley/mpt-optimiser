@@ -94,39 +94,28 @@ try {
     );
     await analyse(page);
     const main = page.locator("main");
-    const headings = await main.locator("h3").allInnerTexts();
-    assert.ok(
-      headings.indexOf("Proposed trades (ZAR)") < headings.indexOf("HRP target weights") &&
-        headings.indexOf("Proposed trades (ZAR)") <
-          headings.indexOf("Allocation: current, target and projected"),
-      `trades lead the explanation: ${headings}`,
-    );
     const table = page.getByRole("region", { name: "Proposed trades (ZAR)" }).getByRole("table");
-    const sell = table
-      .getByRole("row")
-      .filter({ hasText: "Sell" })
-      .filter({ hasText: "AAA" })
-      .first();
+    const sell = table.getByRole("row").filter({ hasText: "Sell" }).filter({ hasText: "AAA" });
     await sell.waitFor();
-    const rows = table.getByRole("row");
-    for (let i = 1; i < (await rows.count()); i++) {
-      const row = rows.nth(i);
-      if (!(await row.getByRole("cell").count())) continue;
-      const text = await row.innerText();
-      if (/^\s*(Buy|Sell)?\s*$/.test(text)) continue;
-      for (const cell of await row.getByRole("cell").all())
-        if (await cell.isVisible()) await inView(cell, width);
-    }
-    const detail = main.getByText("Estimated fee").first();
-    await detail.waitFor();
-    await inView(detail, width);
-    await inView(main.getByText("Cash impact").first(), width);
-    await main.getByText("Relies on planned sales").first().waitFor();
-    assert.match(await main.innerText(), /may not be available until the sales settle/);
-    assert.match(await main.innerText(), /Total estimated fees/);
-    assert.match(await main.innerText(), /Residual cash/);
-    assert.match(await main.innerText(), /excluding cash/);
-    assert.match(await main.innerText(), /include residual cash/);
+    // Sells first, then buys; every visible cell sits inside the viewport.
+    const body = await table.locator("tbody tr").allInnerTexts();
+    assert.match(body[0], /^Sell/, `sells come first: ${body}`);
+    for (const cell of await table.getByRole("cell").all())
+      if (await cell.isVisible()) await inView(cell, width);
+    const scrolls = await table.evaluate((t) => {
+      const box = t.closest(".bx--data-table-content");
+      return box.scrollWidth - box.clientWidth;
+    });
+    assert.ok(scrolls <= 0, `trades table scrolls sideways by ${scrolls}px at ${width}px`);
+    // One notice for the whole table, none per row, and no expanders.
+    assert.equal(await main.getByText("Sale proceeds:").count(), 1);
+    assert.equal(await main.getByText("Relies on planned sales").count(), 0);
+    assert.equal(await page.getByRole("button", { name: /Expand|Collapse/ }).count(), 0);
+    for (const label of ["Total sales", "Total purchases", "Estimated fees", "Residual cash"])
+      await table.getByRole("cell", { name: label, exact: true }).waitFor();
+    assert.match(await main.innerText(), /sales may not settle first/);
+    const headers = await table.getByRole("columnheader").allInnerTexts();
+    assert.deepEqual(headers.slice(0, 4), ["Action", "Ticker", "Amount", "Fee"]);
     assert.ok((await overflow(page)) <= 0, `no horizontal overflow at ${width}px`);
     if (shots) await page.screenshot({ path: `${shots}/${width}-sale-funded.png`, fullPage: true });
     assert.deepEqual(external, []);
@@ -165,13 +154,12 @@ try {
     await analyse(page);
     const main = page.locator("main");
     await main.getByText("No trades needed.").waitFor();
-    assert.match(await main.innerText(), /No holding is above its\s+target/);
+    assert.match(await main.innerText(), /Your portfolio already matches the target/);
     assert.equal(
       await page.getByRole("region", { name: "Proposed trades (ZAR)" }).getByRole("table").count(),
       0,
     );
     assert.doesNotMatch(await main.innerText(), /Trade plan unavailable/);
-    assert.match(await main.innerText(), /Total estimated fees/);
     if (shots) await page.screenshot({ path: `${shots}/390-no-trades.png`, fullPage: true });
     await context.close();
   }
@@ -192,14 +180,14 @@ try {
       .getByText("Not planned because the estimated fee is not below the sale value: AAA.")
       .waitFor();
     assert.equal(await main.getByText("Trade plan unavailable:").count(), 0);
-    await main.getByRole("heading", { name: "HRP target weights" }).waitFor();
+    await main.getByRole("button", { name: "Target weights" }).waitFor();
     assert.ok((await overflow(page)) <= 0, `no horizontal overflow at ${width}px`);
     if (shots)
       await page.screenshot({ path: `${shots}/${width}-skipped-sell.png`, fullPage: true });
     await context.close();
   }
   console.log(
-    "PASS trade-first review at 320/390/1440: order before allocation, side/ticker/gross in view, sale-funded buy and settlement note, keyboard, no-trade state, skipped-sell note, no overflow",
+    "PASS trade table at 320/390/1440: sells first, no sideways scroll, totals, one proceeds notice, no expanders, keyboard, no-trade and skipped-sell states, no overflow",
   );
 } finally {
   await browser.close();

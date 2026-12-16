@@ -55,6 +55,7 @@ try {
   await page.getByLabel("Ticker").fill("NPN");
   await page.getByLabel("Value (ZAR)").fill("100");
   await page.getByRole("button", { name: "Add holding" }).click();
+  await page.getByRole("button", { name: /^Fees:/ }).click();
   for (const label of [
     "Buy fee (%)",
     "Buy minimum fee (ZAR)",
@@ -64,18 +65,18 @@ try {
     await page.getByLabel(label).fill("0");
 
   await page.getByRole("button", { name: "Analyse portfolio" }).click();
-  await page.getByRole("alert").waitFor();
-  assert.match(await page.getByRole("alert").innerText(), /explicitly allow stale data/i);
+  await page.getByText(/explicitly allow stale data/i).waitFor();
   assert.deepEqual(historyRequests, ["NPN"]);
   await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
-  await page.getByRole("status").filter({ hasText: "(3-year window)" }).waitFor();
+  const prices = page.getByRole("status").getByText("Stale: prices to 2026-12-02");
+  await prices.waitFor();
   assert.match(
-    await page.getByRole("status").filter({ hasText: "(3-year window)" }).innerText(),
-    /2023-12-02 to 2026-12-02/,
+    await prices.locator("xpath=ancestor::span[@title][1]").getAttribute("title"),
+    /2023-12-02 to 2026-12-02 \(3-year window\)/,
   );
 
   await page.getByRole("button", { name: "Analyse portfolio" }).click();
-  await page.getByRole("alert").waitFor();
+  await page.getByText(/explicitly allow stale data/i).waitFor();
   assert.deepEqual(
     historyRequests,
     ["NPN"],

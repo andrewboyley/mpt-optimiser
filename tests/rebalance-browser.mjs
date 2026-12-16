@@ -241,7 +241,7 @@ async function verifyFixtureBrowser() {
     `document.querySelector('iframe').contentDocument.activeElement.textContent.trim()`,
   );
   assert(
-    nextControl === "Refresh history and analyse",
+    nextControl === "Refresh prices",
     `Tab should move to the next action; got "${nextControl}"`,
   );
   await evaluate("window.dispatchEvent(new Event('continue-rebalance-test'))");

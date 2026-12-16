@@ -26,9 +26,11 @@
 
 <Stack gap={5}>
   <div role="status" aria-live="polite">
-    <Tag type={result.stale ? "warm-gray" : "gray"} title="{result.lookbackYears}-year window">
-      {result.stale ? "Stale: prices" : "Prices"} to {result.endDate}
-    </Tag>
+    <span title="{result.startDate} to {result.endDate} ({result.lookbackYears}-year window)">
+      <Tag type={result.stale ? "warm-gray" : "gray"}>
+        {result.stale ? "Stale: prices" : "Prices"} to {result.endDate}
+      </Tag>
+    </span>
   </div>
   {#if !result.storageAvailable}
     <InlineNotification
