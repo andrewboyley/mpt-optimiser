@@ -39,8 +39,7 @@ export type TradeReview = PlannedTradeReview | UnavailableTradeReview;
 
 export const formatAmount = (amount: number) => amount.toFixed(2);
 
-const noTradeMessage =
-  "No trades needed. A trade is planned only when a holding's value differs from its target value (target weight × holdings plus cash to invest, to the cent). No holding is above its target, and cash to invest cannot buy any shortfall once the estimated fee is included.";
+const noTradeMessage = "No trades needed. Your portfolio already matches the target.";
 
 /** Presents a plan; the funding attribution is the plan's, not re-derived here. */
 export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
@@ -69,7 +68,7 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     skippedNote,
     noTradeMessage: rows.length ? undefined : noTradeMessage,
     settlementNote: dependsOnSales
-      ? `Buys marked as relying on planned sales use ${formatAmount(plan.fundedBySalesAmount)} ${defaultMarket.currency} of estimated net sale proceeds. Those proceeds may not be available until the sales settle, so confirm with your broker before placing those buys.`
+      ? `Buys use ${formatAmount(plan.fundedBySalesAmount)} ${defaultMarket.currency} from sales; sales may not settle first.`
       : undefined,
   };
 }

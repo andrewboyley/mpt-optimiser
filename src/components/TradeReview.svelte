@@ -4,10 +4,11 @@
   import { formatAmount, type TradeReview } from "../trade-review.ts";
 
   export let review: TradeReview;
+  export let heading: HTMLElement | undefined = undefined;
 </script>
 
 <section aria-labelledby="proposed-trades">
-  <h3 id="proposed-trades" class="bx--type-heading-02">
+  <h3 id="proposed-trades" class="bx--type-heading-02" tabindex="-1" bind:this={heading}>
     Proposed trades ({defaultMarket.currency})
   </h3>
   {#if review.kind === "unavailable"}
@@ -18,19 +19,12 @@
       title="Trade plan unavailable:"
       subtitle={review.message}
     />
-    <p class="bx--type-body-01">
-      Any allocation shown below is a target only, not a trade recommendation.
-    </p>
   {:else}
     {#if review.kind === "none"}
       <p class="bx--type-body-01 none">
         {review.noTradeMessage}
       </p>
     {:else}
-      <p class="bx--type-helper-text-01 secondary">
-        Sells are listed first. Gross value is the order size before fees; cash impact is after the
-        estimated fee.
-      </p>
       <DataTable
         size="short"
         expandable
@@ -64,12 +58,6 @@
                 <dd>{formatAmount(row.cashImpactAmount)}</dd>
               </div>
             </dl>
-            {#if row.fundedBySalesAmount > 0}
-              <p class="bx--type-helper-text-01">
-                Relies on planned sales: {formatAmount(row.fundedBySalesAmount)} of this buy comes from
-                estimated net sale proceeds.
-              </p>
-            {/if}
           </div>
         </svelte:fragment>
       </DataTable>
@@ -110,9 +98,6 @@
       inline-size: 2rem;
       padding-inline: 0;
     }
-  }
-  .secondary {
-    color: var(--cds-text-secondary);
   }
   .none {
     margin-block: var(--cds-spacing-03);

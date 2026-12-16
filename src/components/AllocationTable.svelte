@@ -13,19 +13,15 @@
   const pct = (weight: number) => `${(weight * 100).toFixed(2)}%`;
 </script>
 
-<p class="bx--type-helper-text-01 caption">
-  Current weights are shares of invested holdings, excluding cash. Projected weights include
-  residual cash after the trades. Gap is target minus projected.
-</p>
 <div class="scroll">
   <Table size="short" useStaticWidth>
     <TableHead>
       <TableRow>
         <TableHeader>Ticker</TableHeader>
-        <TableHeader class="numeric">Current (excl. cash)</TableHeader>
+        <TableHeader class="numeric">Now</TableHeader>
         <TableHeader class="numeric">Target</TableHeader>
-        <TableHeader class="numeric">Projected (incl. cash)</TableHeader>
-        <TableHeader class="numeric">Gap</TableHeader>
+        <TableHeader class="numeric">After trades</TableHeader>
+        <TableHeader class="numeric" title="Target minus after trades">Gap</TableHeader>
       </TableRow>
     </TableHead>
     <TableBody>
@@ -50,10 +46,6 @@
 </div>
 
 <style>
-  .caption {
-    margin-block-end: var(--cds-spacing-03);
-    color: var(--cds-text-secondary);
-  }
   .scroll {
     max-inline-size: 100%;
     overflow-x: auto;

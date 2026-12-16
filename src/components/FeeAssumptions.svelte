@@ -27,11 +27,7 @@
   ];
 </script>
 
-<FormGroup legendText="Fee assumptions">
-  <p class="bx--type-body-01 intro">
-    Enter your own rates and per-trade minimums. No broker defaults are assumed; estimates use these
-    inputs and may not match published charges or transaction-level costs.
-  </p>
+<FormGroup legendText="Your rates">
   <div class="fee-grid">
     {#each fields as { field, id, label, step } (field)}
       <NumberField
@@ -47,10 +43,6 @@
 </FormGroup>
 
 <style>
-  .intro {
-    margin-block-end: var(--cds-spacing-05);
-    color: var(--cds-text-secondary);
-  }
   .fee-grid {
     display: grid;
     gap: var(--cds-spacing-05);

@@ -1,5 +1,7 @@
 <script lang="ts">
   import {
+    Accordion,
+    AccordionItem,
     Button,
     Content,
     ContainedList,
@@ -38,7 +40,6 @@
   import AnalysisResults from "./components/AnalysisResults.svelte";
   import FeeAssumptions from "./components/FeeAssumptions.svelte";
   import NumberField from "./components/NumberField.svelte";
-  const providerName = market.provider[0].toUpperCase() + market.provider.slice(1);
   const store = new PortfolioStorage(browserStorage());
   let storageError = "";
   let message = "";
@@ -50,6 +51,7 @@
   const lifecycle = createAnalysisLifecycle(getHistory);
   let lookbackYears: LookbackYears = 3;
   let importFiles: File[] = [];
+  let feesOpen = false;
 
   function publish() {
     window.dispatchEvent(
@@ -142,7 +144,7 @@
     sellFee: "sell-fee-rate",
     sellMinimum: "sell-fee-minimum",
   };
-  /** Visible inputs in page order; hidden Standard fee fields do not apply to other profiles. */
+  /** Inputs in page order. */
   function firstInvalidVisibleInput() {
     const visible = [["cashToInvest", "cash-to-invest"], ...Object.entries(feeFieldIds)];
     return visible.find(([field]) => inputErrors[field])?.[1];
@@ -150,6 +152,7 @@
   async function analyse(refresh = false, allowStale = false) {
     const invalid = firstInvalidVisibleInput();
     if (invalid) {
+      feesOpen ||= invalid !== "cash-to-invest";
       lifecycle.reset();
       await tick();
       document.getElementById(invalid)?.focus();
@@ -190,12 +193,7 @@
 <Content>
   <div class="workspace">
     <Stack gap={5}>
-      <div>
-        <h1 class="bx--type-heading-05">Rebalance a {market.name} portfolio</h1>
-        <p class="bx--type-body-02 secondary">
-          One portfolio, stored in this browser. Holding values and cash are in {market.currency}.
-        </p>
-      </div>
+      <h1 class="bx--type-heading-05">Rebalance a {market.name} portfolio</h1>
       {#if storageError}
         <InlineNotification
           role="alert"
@@ -222,23 +220,9 @@
         <div class="workspace-grid">
           <Tile>
             <Stack gap={6}>
-              <NumberField
-                id="cash-to-invest"
-                labelText="Cash to invest ({market.currency})"
-                value={portfolio.cashToInvest}
-                invalidText={inputErrors.cashToInvest ?? ""}
-                onInput={updateCashToInvest}
-              />
-              <FeeAssumptions fees={portfolio} errors={inputErrors} onInput={updateOptional} />
               <section aria-labelledby="holdings-heading">
                 <Stack gap={5}>
-                  <div>
-                    <h2 id="holdings-heading" class="bx--type-heading-03">Holdings</h2>
-                    <p class="bx--type-body-01 secondary">
-                      Enter {market.name}-listed ticker identifiers. A valid ticker is not a
-                      statement of broker eligibility or reliable market history.
-                    </p>
-                  </div>
+                  <h2 id="holdings-heading" class="bx--type-heading-03">Holdings</h2>
                   <form
                     class="holding-form"
                     onsubmit={(event) => {
@@ -299,27 +283,30 @@
                   </div>
                 </Stack>
               </section>
+              <NumberField
+                id="cash-to-invest"
+                labelText="Cash to invest ({market.currency})"
+                value={portfolio.cashToInvest}
+                invalidText={inputErrors.cashToInvest ?? ""}
+                onInput={updateCashToInvest}
+              />
+              <Accordion>
+                <AccordionItem bind:open={feesOpen} title="Fees">
+                  <Stack gap={6}>
+                    <FeeAssumptions
+                      fees={portfolio}
+                      errors={inputErrors}
+                      onInput={updateOptional}
+                    />
+                  </Stack>
+                </AccordionItem>
+              </Accordion>
             </Stack>
           </Tile>
           <Tile>
             <section aria-labelledby="analysis-heading">
               <Stack gap={5}>
-                <h2 id="analysis-heading" class="bx--type-heading-03">
-                  History and rebalance estimate
-                </h2>
-                <p class="bx--type-body-01 secondary">
-                  Prices are requested only for held ticker symbols and accepted only when {providerName}
-                  identifies a {market.name} instrument with {Object.keys(
-                    market.sourceCurrencies,
-                  ).join("/")} prices and {market.calendar.timezone} exchange time.
-                  {providerName} provider rights and adjusted-price accuracy remain release concerns.
-                </p>
-                <p class="bx--type-body-01 secondary">
-                  {market.name} session dates are checked against the exchange's public-holiday rules;
-                  a day no instrument has a price for counts as a closure. A missing latest completed
-                  session requires explicit stale opt-in; interior gaps still block analysis. Review the
-                  market-data policy before relying on an estimate.
-                </p>
+                <h2 id="analysis-heading" class="bx--type-heading-03">Analyse</h2>
                 <Select
                   id="analysis-window"
                   labelText="Analysis window"
@@ -327,16 +314,16 @@
                   on:update={updateLookback}
                 >
                   <SelectItem value={3} text="3 years" />
-                  <SelectItem value={1} text="1 year (opt in)" />
+                  <SelectItem value={1} text="1 year" />
                 </Select>
                 <div class="button-row">
                   <Button disabled={!portfolio.holdings.length} on:click={() => analyse()}
                     >Analyse portfolio</Button
                   >
                   <Button
-                    kind="tertiary"
+                    kind="ghost"
                     disabled={!portfolio.holdings.length}
-                    on:click={() => analyse(true)}>Refresh history and analyse</Button
+                    on:click={() => analyse(true)}>Refresh prices</Button
                   >
                 </div>
                 {#if $lifecycle.status === "running"}
@@ -346,11 +333,11 @@
                 {/if}
                 {#if $lifecycle.status === "failure"}
                   <InlineNotification
-                    role="alert"
+                    role={$lifecycle.offerStaleRetry ? "status" : "alert"}
                     hideCloseButton
                     lowContrast
-                    kind="error"
-                    title="Analysis stopped:"
+                    kind={$lifecycle.offerStaleRetry ? "warning" : "error"}
+                    title={$lifecycle.offerStaleRetry ? "Stale history:" : "Analysis stopped:"}
                     subtitle={$lifecycle.message}
                   />
                   {#if $lifecycle.status === "failure" && $lifecycle.offerStaleRetry}
