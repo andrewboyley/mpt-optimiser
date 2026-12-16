@@ -22,3 +22,17 @@ Every graphic on the Help page SHALL have an accessible name and description, SH
 
 - **WHEN** a screen reader user reaches a graphic
 - **THEN** it SHALL be announced as an image with a name and a description of its values
+
+### Requirement: Honest example on the Help page
+
+The Help page SHALL describe the application's method as it is implemented: the cluster tree orders the tickers and the ordered list is cut in half repeatedly, with the lower-variance half receiving the larger share. It SHALL state that returns are not forecast, label its example as not a recommendation, and show the four steps from entering holdings to placing orders at the user's own broker.
+
+#### Scenario: Halving differs from the tree
+
+- **WHEN** the ordered list is cut in half at a point that is not a join of the cluster tree
+- **THEN** the page SHALL still describe the cuts as halving an ordered list and SHALL NOT present them as tree joins
+
+#### Scenario: Mixing does not help
+
+- **WHEN** the example correlation is high enough that the lowest-risk mix is all of the calmer asset
+- **THEN** the page SHALL say mixing does not help instead of showing a bare zero
