@@ -5,8 +5,25 @@ export class HrpDegenerateError extends Error {
   }
 }
 
+export type HrpMerge = { left: string[]; right: string[]; distance: number };
+export type HrpSplit = { left: string[]; right: string[]; leftShare: number };
+export type HrpDetails = {
+  weights: Record<string, number>;
+  /** Single-linkage leaf order; the allocation bisects this order. */
+  order: string[];
+  /** Cluster joins from closest to furthest, at distance sqrt((1 - correlation) / 2). */
+  merges: HrpMerge[];
+  /** Each bisection of the order, parents before children. */
+  splits: HrpSplit[];
+};
+
 /** Allocates validated, aligned return observations without transaction fees. */
 export function optimiseHrp(returns: Record<string, readonly number[]>): Record<string, number> {
+  return hrpDetails(returns).weights;
+}
+
+/** The allocation with the cluster order, joins and splits that produced it. */
+export function hrpDetails(returns: Record<string, readonly number[]>): HrpDetails {
   const names = Object.keys(returns);
   if (!names.length) throw new Error("No return history supplied");
   const n = names.length;
@@ -20,7 +37,7 @@ export function optimiseHrp(returns: Record<string, readonly number[]>): Record<
     )
   )
     throw new Error("Return history must have matching finite observations");
-  if (n === 1) return { [names[0]]: 1 };
+  if (n === 1) return { weights: { [names[0]]: 1 }, order: [names[0]], merges: [], splits: [] };
 
   const means = names.map(
     (name) => returns[name].reduce((sum, value) => sum + value, 0) / observations,
@@ -104,10 +121,15 @@ export function optimiseHrp(returns: Record<string, readonly number[]>): Record<
     while (parent[i] !== i) i = parent[i];
     return i;
   };
+  const merges: HrpMerge[] = [];
+  const named = (group: number[]) => group.map((i) => names[i]);
   for (const [k, edge] of edges.entries()) {
     const a = root(edge.x);
     const b = root(edge.y);
-    leaves.push([...leaves[Math.min(a, b)], ...leaves[Math.max(a, b)]]);
+    const left = leaves[Math.min(a, b)];
+    const right = leaves[Math.max(a, b)];
+    merges.push({ left: named(left), right: named(right), distance: edge.distance });
+    leaves.push([...left, ...right]);
     parent[a] = parent[b] = n + k;
   }
 
@@ -125,6 +147,7 @@ export function optimiseHrp(returns: Record<string, readonly number[]>): Record<
       0,
     );
   };
+  const splits: HrpSplit[] = [];
   const allocate = (group: number[]) => {
     if (group.length < 2) return;
     const left = group.slice(0, Math.floor(group.length / 2));
@@ -132,11 +155,17 @@ export function optimiseHrp(returns: Record<string, readonly number[]>): Record<
     const leftVariance = variance(left);
     const rightVariance = variance(right);
     const leftWeight = rightVariance / (leftVariance + rightVariance);
+    splits.push({ left: named(left), right: named(right), leftShare: leftWeight });
     for (const i of left) weights[i] *= leftWeight;
     for (const i of right) weights[i] *= 1 - leftWeight;
     allocate(left);
     allocate(right);
   };
   allocate(leaves[2 * n - 2]);
-  return Object.fromEntries(names.map((name, i) => [name, weights[i]]));
+  return {
+    weights: Object.fromEntries(names.map((name, i) => [name, weights[i]])),
+    order: named(leaves[2 * n - 2]),
+    merges,
+    splits,
+  };
 }
