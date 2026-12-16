@@ -7,7 +7,7 @@
   const maxHeight = 0.7;
   const left = 36;
   const top = 12;
-  const gap = 56;
+  const gap = 48;
   const plot = 190;
   const W = left + gap * (order.length - 1) + 40;
   const H = top + plot + 40;

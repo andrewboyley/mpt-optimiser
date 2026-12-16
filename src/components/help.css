@@ -34,9 +34,9 @@
   letter-spacing: var(--cds-body-01-letter-spacing);
 }
 .help-kicker {
-  font-size: var(--cds-label-01-font-size);
-  line-height: var(--cds-label-01-line-height);
-  letter-spacing: var(--cds-label-01-letter-spacing);
+  font-size: var(--cds-body-01-font-size);
+  line-height: var(--cds-body-01-line-height);
+  letter-spacing: var(--cds-body-01-letter-spacing);
 }
 .help-figures {
   display: grid;
@@ -47,7 +47,7 @@
 .help-fig {
   display: block;
   inline-size: 100%;
-  max-inline-size: 34rem;
+  max-inline-size: 26rem;
   block-size: auto;
   margin-inline: auto;
 }
@@ -115,8 +115,8 @@
 }
 .help-stats dt {
   color: var(--cds-text-secondary);
-  font-size: var(--cds-label-01-font-size);
-  line-height: var(--cds-label-01-line-height);
+  font-size: var(--cds-body-01-font-size);
+  line-height: var(--cds-body-01-line-height);
 }
 .help-stats dd {
   margin: 0;
@@ -129,8 +129,8 @@
   gap: var(--cds-spacing-03);
 }
 .help-slider label {
-  font-size: var(--cds-label-01-font-size);
-  line-height: var(--cds-label-01-line-height);
+  font-size: var(--cds-body-01-font-size);
+  line-height: var(--cds-body-01-line-height);
   color: var(--cds-text-secondary);
 }
 .help-slider input {
@@ -168,7 +168,7 @@
   stroke: none;
 }
 .help-fig text {
-  font-size: 13px;
+  font-size: 12px;
 }
 .help-legend {
   display: flex;
@@ -177,8 +177,8 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--cds-label-01-font-size);
-  line-height: var(--cds-label-01-line-height);
+  font-size: var(--cds-body-01-font-size);
+  line-height: var(--cds-body-01-line-height);
 }
 .help-legend li {
   display: flex;
@@ -196,4 +196,10 @@
 }
 .help-legend .layer {
   fill: var(--cds-layer);
+}
+h1.help-title:focus,
+h1.help-title:focus-visible {
+  outline: 2px solid var(--cds-focus);
+  outline-offset: 2px;
+  inline-size: fit-content;
 }

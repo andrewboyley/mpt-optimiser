@@ -2,10 +2,10 @@
   import { minimumRiskWeight, mixCurve, mixPoint, type TwoAssets } from "../help-diversification";
 
   const assets: TwoAssets = { riskA: 20, riskB: 16, returnA: 9, returnB: 5 };
-  const W = 320;
+  const W = 272;
   const H = 250;
-  const left = 44;
-  const right = 14;
+  const left = 40;
+  const right = 12;
   const top = 14;
   const bottom = 44;
   const riskMax = 24;
