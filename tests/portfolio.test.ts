@@ -4,6 +4,7 @@ import {
   PortfolioStorage,
   addHolding,
   decodePortfolio,
+  editField,
   emptyPortfolio,
   holdingsCsv,
   memoryStorage,
@@ -281,4 +282,31 @@ test("restoreHolding puts a removed holding back at its old position", () => {
     last.holdings.map((h) => h.ticker),
     ["AAA", "CCC", "BBB"],
   );
+});
+
+test("field edits refuse values that decode would reject, so a saved record always reloads", () => {
+  const start = { holdings: [], cashToInvest: 5, buyFee: 0.4 };
+  const typed = (text: string, badInput = false) => ({ text, badInput });
+  for (const [field, text] of [
+    ["buyFee", "150"],
+    ["sellFee", "100.5"],
+    ["buyMinimum", "1e11"],
+    ["sellMinimum", "-1"],
+    ["cashToInvest", "1e11"],
+    ["cashToInvest", ""],
+    ["cashToInvest", "-1"],
+  ] as const) {
+    const edit = editField(start, field, typed(text));
+    assert.equal(edit.ok, false, `${field} ${text}`);
+    assert.match(edit.ok ? "" : edit.message, /The previous saved value is unchanged\./);
+  }
+  assert.equal(editField(start, "buyFee", typed("1", true)).ok, false);
+  const accepted = editField(start, "buyFee", typed("100"));
+  assert.ok(accepted.ok);
+  const backing = memoryStorage();
+  const store = new PortfolioStorage(backing);
+  store.save(accepted.ok ? accepted.value : start);
+  assert.equal(new PortfolioStorage(backing).load(no).buyFee, 100);
+  const cleared = editField(start, "buyFee", typed(""));
+  assert.deepEqual(cleared.ok && cleared.value, { holdings: [], cashToInvest: 5 });
 });

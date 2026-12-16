@@ -29,6 +29,8 @@
     LEGACY_RESET_PROMPT,
     addHolding as addPortfolioHolding,
     browserStorage,
+    editField,
+    type EditableField,
     emptyPortfolio,
     hasHolding,
     holdingsCsv,
@@ -36,7 +38,6 @@
     removeHolding,
     replaceHoldings,
     restoreHolding,
-    setCashToInvest,
     updateHolding,
   } from "./portfolio";
   import Help from "./components/Help.svelte";
@@ -143,47 +144,15 @@
     removed = undefined;
     save();
   }
-  function updateCashToInvest(input: HTMLInputElement) {
-    const updated = setCashToInvest(portfolio, Number(input.value));
-    if (input.value !== "" && !input.validity.badInput && updated.ok) {
-      inputErrors = { ...inputErrors, cashToInvest: "" };
-      portfolio = updated.value;
-      save();
-    } else
-      inputErrors = {
-        ...inputErrors,
-        cashToInvest:
-          "Cash to invest must be a non-negative number. The previous saved value is unchanged.",
-      };
-  }
-  function updateOptional(
-    input: HTMLInputElement,
-    field: "buyFee" | "buyMinimum" | "sellFee" | "sellMinimum",
-  ) {
-    const amount = Number(input.value);
-    const label = {
-      buyFee: "Buy fee rate",
-      buyMinimum: "Buy minimum fee",
-      sellFee: "Sell fee rate",
-      sellMinimum: "Sell minimum fee",
-    }[field];
-    if (
-      input.validity.badInput ||
-      (input.value !== "" && (!Number.isFinite(amount) || amount < 0))
-    ) {
-      inputErrors = {
-        ...inputErrors,
-        [field]: `${label} must be a non-negative number. The previous saved value is unchanged.`,
-      };
-    } else if (input.value === "") {
-      inputErrors = { ...inputErrors, [field]: "" };
-      delete portfolio[field];
-      save();
-    } else {
-      inputErrors = { ...inputErrors, [field]: "" };
-      portfolio[field] = amount;
-      save();
-    }
+  function updateField(input: HTMLInputElement, field: EditableField) {
+    const edit = editField(portfolio, field, {
+      text: input.value,
+      badInput: input.validity.badInput,
+    });
+    inputErrors = { ...inputErrors, [field]: edit.ok ? "" : edit.message };
+    if (!edit.ok) return;
+    portfolio = edit.value;
+    save();
   }
   const feeFieldIds = {
     buyFee: "buy-fee-rate",
@@ -353,16 +322,12 @@
                 labelText="Cash to invest ({market.currency})"
                 value={portfolio.cashToInvest}
                 invalidText={inputErrors.cashToInvest ?? ""}
-                onInput={updateCashToInvest}
+                onInput={(input) => updateField(input, "cashToInvest")}
               />
               <Accordion>
                 <AccordionItem bind:open={feesOpen} title="Fees">
                   <Stack gap={6}>
-                    <FeeAssumptions
-                      fees={portfolio}
-                      errors={inputErrors}
-                      onInput={updateOptional}
-                    />
+                    <FeeAssumptions fees={portfolio} errors={inputErrors} onInput={updateField} />
                   </Stack>
                 </AccordionItem>
               </Accordion>
