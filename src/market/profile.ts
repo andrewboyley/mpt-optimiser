@@ -22,7 +22,7 @@ export type MarketProfile = {
 export const isTicker = (market: MarketProfile, value: unknown): value is string =>
   typeof value === "string" && market.tickerPattern.test(value);
 
-/** Trims and upper-cases, and drops the provider suffix users copy from quote pages (STX40.JO becomes STX40). */
+/** Trims and upper-cases, and drops the provider suffix users copy from quote pages. */
 export function normaliseTicker(market: MarketProfile, input: string) {
   const ticker = input.trim().toUpperCase();
   const probe = market.symbolFor("\0");

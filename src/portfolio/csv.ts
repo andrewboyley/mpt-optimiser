@@ -5,7 +5,7 @@ import { defaultMarket } from "../market/default.ts";
 import { isTicker, normaliseTicker } from "../market/profile.ts";
 import { AMOUNT_HINT, MAX_CSV_CHARS, MAX_HOLDINGS, parseAmount } from "./rules.ts";
 
-// Prefix match so "Value (ZAR)" and "Ticker symbol" work; the first cell may be empty for ticker-indexed files.
+// Prefix match so a unit suffix or longer header still matches; the first cell may be empty for ticker-indexed files.
 const isExpectedHeader = ([first, second]: string[]) =>
   (first.startsWith("ticker") && (second.startsWith("value") || second.startsWith("amount"))) ||
   (first === "" && second.startsWith("amount"));
