@@ -7,6 +7,7 @@ const suites = [
   "test:ui",
   "test:trade-first",
   "test:risk",
+  "test:charts",
   "test:help",
   "test:streamline-ux",
   "test:input-validation",
