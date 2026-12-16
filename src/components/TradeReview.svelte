@@ -1,10 +1,34 @@
 <script lang="ts">
-  import { DataTable, InlineNotification } from "carbon-components-svelte";
+  import {
+    Button,
+    CopyButton,
+    InlineNotification,
+    Table,
+    TableBody,
+    TableCell,
+    TableFoot,
+    TableHead,
+    TableHeader,
+    TableRow,
+    Tag,
+  } from "carbon-components-svelte";
+  import Download from "carbon-components-svelte/src/icons/Download.svelte";
+  import type { AllocationReview } from "../allocation-review.ts";
+  import { formatGrouped } from "../format.ts";
   import { defaultMarket } from "../market/default.ts";
-  import { formatAmount, type TradeReview } from "../trade-review.ts";
+  import { tradesCsv, tradesText } from "../trade-export.ts";
+  import type { TradeReview } from "../trade-review.ts";
 
   export let review: TradeReview;
+  export let allocation: AllocationReview | undefined = undefined;
   export let heading: HTMLElement | undefined = undefined;
+
+  const percent = (weight: number | undefined) =>
+    weight === undefined ? "" : `${(weight * 100).toFixed(1)}%`;
+  const weights = (ticker: string) => {
+    const row = allocation?.rows.find((r) => r.ticker === ticker);
+    return row ? `${percent(row.currentWeight)} to ${percent(row.targetWeight)}` : "";
+  };
 </script>
 
 <section aria-labelledby="proposed-trades">
@@ -19,130 +43,111 @@
       title="Trade plan unavailable:"
       subtitle={review.message}
     />
+  {:else if review.kind === "none"}
+    <p class="bx--type-body-01 none">{review.noTradeMessage}</p>
+    {#if review.skippedNote}
+      <p class="bx--type-helper-text-01 secondary">{review.skippedNote}</p>
+    {/if}
   {:else}
-    {#if review.kind === "none"}
-      <p class="bx--type-body-01 none">
-        {review.noTradeMessage}
-      </p>
-    {:else}
-      <DataTable
-        size="short"
-        expandable
-        expandedRowIds={review.rows.map((row) => row.id)}
-        headers={[
-          { key: "trade", value: "Trade" },
-          { key: "gross", value: "Gross" },
-        ]}
-        rows={review.rows.map((row) => ({
-          ...row,
-          trade: `${row.sideLabel} ${row.ticker}`,
-          gross: formatAmount(row.grossAmount),
-        }))}
-      >
-        <svelte:fragment slot="cell" let:row let:cell>
-          {#if cell.key === "gross"}
-            <span class="numeric">{cell.value}</span>
-          {:else}
-            {cell.value}
-          {/if}
-        </svelte:fragment>
-        <svelte:fragment slot="expandedRow" let:row>
-          <div class="wrap">
-            <dl class="detail">
-              <div>
-                <dt>Estimated fee</dt>
-                <dd>{formatAmount(row.estimatedFeeAmount)}</dd>
-              </div>
-              <div>
-                <dt>Cash impact</dt>
-                <dd>{formatAmount(row.cashImpactAmount)}</dd>
-              </div>
-            </dl>
-          </div>
-        </svelte:fragment>
-      </DataTable>
-      {#if review.settlementNote}
-        <InlineNotification
-          lowContrast
-          hideCloseButton
-          kind="info"
-          title="Sale proceeds:"
-          subtitle={review.settlementNote}
-        />
-      {/if}
+    {#if review.settlementNote}
+      <InlineNotification
+        lowContrast
+        hideCloseButton
+        kind="info"
+        title="Sale proceeds:"
+        subtitle={review.settlementNote}
+      />
     {/if}
     {#if review.skippedNote}
       <p class="bx--type-helper-text-01 secondary">{review.skippedNote}</p>
     {/if}
-    <dl class="summary bx--type-body-01">
-      <div>
-        <dt>Total estimated fees</dt>
-        <dd class="num strong">{formatAmount(review.totalFeesAmount)}</dd>
-      </div>
-      <div>
-        <dt>Residual cash</dt>
-        <dd class="num strong">{formatAmount(review.residualCashAmount)}</dd>
-      </div>
-    </dl>
+    <div class="toolbar">
+      <CopyButton
+        kind="ghost"
+        iconDescription="Copy trades"
+        feedback="Copied"
+        text={tradesText(review.rows, defaultMarket.currency)}
+      />
+      <Button
+        kind="ghost"
+        size="small"
+        icon={Download}
+        href={"data:text/csv;charset=utf-8," + encodeURIComponent(tradesCsv(review.rows))}
+        download="trades.csv">Download CSV</Button
+      >
+    </div>
+    <Table size="short" class="trades" aria-label="Proposed trades">
+      <TableHead>
+        <TableRow>
+          <TableHeader>Action</TableHeader>
+          <TableHeader>Ticker</TableHeader>
+          <TableHeader class="numeric">Amount</TableHeader>
+          <TableHeader class="numeric">Fee</TableHeader>
+          <TableHeader class="numeric weights">Weight now to target</TableHeader>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {#each review.rows as row (row.id)}
+          <TableRow>
+            <TableCell
+              ><Tag size="sm" type={row.side === "sell" ? "red" : "green"}>{row.sideLabel}</Tag
+              ></TableCell
+            >
+            <TableCell>{row.ticker}</TableCell>
+            <TableCell class="numeric">{formatGrouped(row.grossAmount)}</TableCell>
+            <TableCell class="numeric">{formatGrouped(row.estimatedFeeAmount)}</TableCell>
+            <TableCell class="numeric weights">{weights(row.ticker)}</TableCell>
+          </TableRow>
+        {/each}
+      </TableBody>
+      <TableFoot>
+        {#each [["Total sales", review.totalSalesAmount], ["Total purchases", review.totalPurchasesAmount], ["Estimated fees", review.totalFeesAmount], ["Residual cash", review.residualCashAmount]] as [label, amount] (label)}
+          <TableRow class="total">
+            <TableCell colspan={2}>{label}</TableCell>
+            <TableCell class="numeric">{formatGrouped(Number(amount))}</TableCell>
+            <TableCell></TableCell>
+            <TableCell class="weights"></TableCell>
+          </TableRow>
+        {/each}
+      </TableFoot>
+    </Table>
   {/if}
 </section>
 
 <style>
-  @media (max-width: 41.99rem) {
-    section :global(.bx--data-table td),
-    section :global(.bx--data-table th) {
-      padding-inline: var(--cds-spacing-03);
-    }
-    section :global(.bx--data-table td.bx--table-expand),
-    section :global(.bx--data-table th.bx--table-expand) {
-      inline-size: 2rem;
-      padding-inline: 0;
-    }
+  .secondary {
+    color: var(--cds-text-secondary);
   }
   .none {
     margin-block: var(--cds-spacing-03);
   }
-  .numeric {
-    font-variant-numeric: tabular-nums;
-  }
-  .wrap {
-    white-space: normal;
-  }
-  .detail {
+  .toolbar {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--cds-spacing-03) var(--cds-spacing-07);
-    margin: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--cds-spacing-03);
+    margin-block: var(--cds-spacing-03);
   }
-  .detail dt {
-    color: var(--cds-text-secondary);
-    font-size: 0.75rem;
-    line-height: 1rem;
+  h3 {
+    scroll-margin-block-start: 4rem;
   }
-  .detail dd {
-    margin: 0;
-    font-variant-numeric: tabular-nums;
-  }
-  .summary {
-    display: grid;
-    gap: var(--cds-spacing-03) var(--cds-spacing-05);
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-    margin: var(--cds-spacing-05) 0 0;
-    padding-block-start: var(--cds-spacing-04);
-    border-block-start: 1px solid var(--cds-border-strong);
-  }
-  .summary dt {
-    color: var(--cds-text-secondary);
-    font-size: 0.75rem;
-    line-height: 1rem;
-  }
-  .summary dd {
-    margin: 0;
-  }
-  .num {
-    font-variant-numeric: tabular-nums;
-  }
-  .strong {
+  section :global(.total td) {
+    block-size: 2rem;
+    padding-block: 0;
+    background: transparent;
     font-weight: 600;
+    border-block-start: 1px solid var(--cds-border-subtle);
+  }
+  @media (max-width: 41.99rem) {
+    section :global(.weights) {
+      display: none;
+    }
+    section :global(.bx--data-table td),
+    section :global(.bx--data-table th) {
+      padding-inline: var(--cds-spacing-02);
+    }
+    section :global(.bx--data-table .bx--tag) {
+      margin-inline: 0;
+    }
   }
 </style>

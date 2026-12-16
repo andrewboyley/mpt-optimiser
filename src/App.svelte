@@ -55,6 +55,8 @@
   let lookbackYears: LookbackYears = 3;
   let importFiles: File[] = [];
   let feesOpen = false;
+  let tradesHeading: HTMLElement | undefined;
+  let focusedAnalysis: unknown;
   let removed: { holding: Portfolio["holdings"][number]; index: number } | undefined;
 
   function publish() {
@@ -207,6 +209,13 @@
     } catch (error) {
       message = error instanceof Error ? error.message : "Unable to import CSV.";
     }
+  }
+  $: if ($lifecycle.status === "success" && $lifecycle.analysis !== focusedAnalysis) {
+    focusedAnalysis = $lifecycle.analysis;
+    tick().then(() => {
+      tradesHeading?.focus();
+      tradesHeading?.scrollIntoView({ block: "start" });
+    });
   }
   $: csv = holdingsCsv(portfolio.holdings);
   $: messageKind = (message === "Holdings imported." ? "success" : "error") as "success" | "error";
@@ -373,7 +382,7 @@
                   {/if}
                 {/if}
                 {#if $lifecycle.status === "success"}
-                  <AnalysisResults result={$lifecycle.analysis} />
+                  <AnalysisResults result={$lifecycle.analysis} bind:tradesHeading />
                 {/if}
               </Stack>
             </section>

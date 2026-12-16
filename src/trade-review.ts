@@ -1,4 +1,5 @@
 import { defaultMarket } from "./market/default.ts";
+import { fromCents, toCents } from "./fees/money.ts";
 import type { TradePlan } from "./trade-plan.ts";
 
 export type TradeReviewRow = {
@@ -17,6 +18,9 @@ export type PlannedTradeReview = {
   kind: "ready" | "none";
   rows: TradeReviewRow[];
   totalFeesAmount: number;
+  /** Gross value of all sells and of all buys. */
+  totalSalesAmount: number;
+  totalPurchasesAmount: number;
   residualCashAmount: number;
   cashToInvestAmount: number;
   netSaleProceedsAmount: number;
@@ -41,6 +45,11 @@ export const formatAmount = (amount: number) => amount.toFixed(2);
 
 const noTradeMessage = "No trades needed. Your portfolio already matches the target.";
 
+const grossTotal = (rows: TradeReviewRow[], side: TradeReviewRow["side"]) =>
+  fromCents(
+    rows.filter((row) => row.side === side).reduce((sum, row) => sum + toCents(row.grossAmount), 0),
+  );
+
 /** Presents a plan; the funding attribution is the plan's, not re-derived here. */
 export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
   const rows = plan.trades.map((trade): TradeReviewRow => ({
@@ -61,6 +70,8 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     kind: rows.length ? "ready" : "none",
     rows,
     totalFeesAmount: plan.totalFeesAmount,
+    totalSalesAmount: grossTotal(rows, "sell"),
+    totalPurchasesAmount: grossTotal(rows, "buy"),
     residualCashAmount: plan.residualCashAmount,
     cashToInvestAmount: plan.cashToInvestAmount,
     netSaleProceedsAmount: plan.netSaleProceedsAmount,

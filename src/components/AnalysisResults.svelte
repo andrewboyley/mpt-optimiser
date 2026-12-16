@@ -39,7 +39,11 @@
       subtitle="Browser storage is unavailable; fetched history is only available in memory for this session."
     />
   {/if}
-  <TradeReview review={result.tradeReview} bind:heading={tradesHeading} />
+  <TradeReview
+    review={result.tradeReview}
+    allocation={result.review}
+    bind:heading={tradesHeading}
+  />
   <Accordion>
     <AccordionItem title="Target weights">
       {#if result.review}

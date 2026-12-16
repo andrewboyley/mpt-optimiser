@@ -143,6 +143,12 @@
     display: flex;
     justify-content: flex-end;
   }
+  @media (max-width: 41.99rem) {
+    :global(.bx--data-table td),
+    :global(.bx--data-table th) {
+      padding-inline: var(--cds-spacing-03);
+    }
+  }
   .empty {
     margin-block-start: var(--cds-spacing-04);
     color: var(--cds-text-secondary);
