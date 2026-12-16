@@ -1,6 +1,7 @@
 import type { MarketProfile } from "../../../src/market/profile.ts";
 import type { HistorySeries } from "../../../src/market/series-rule.ts";
-import { localDate } from "../../../src/market/dates.ts";
+import { sessionsBetween } from "../../../src/market/sessions.ts";
+import { addDays, localDate } from "../../../src/market/dates.ts";
 
 export const closeFor = (index: number, offset: number) =>
   100 +
@@ -15,10 +16,11 @@ export function syntheticSeries(
   {
     today = localDate(market.calendar.timezone),
     skipLast = 0,
+    from = addDays(today, -366 * 4),
     retrievedAt = new Date().toISOString(),
   } = {},
 ): HistorySeries {
-  const expected = market.calendar.sessions.filter((date) => date < today);
+  const expected = sessionsBetween(market.calendar, from, addDays(today, -1));
   const dates = skipLast ? expected.slice(0, -skipLast) : expected;
   return {
     provider: market.provider,

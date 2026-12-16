@@ -4,10 +4,6 @@
   "scan": ["src", "netlify", "vite"],
   "allowlist": [
     {
-      "path": "src/jseCalendar.ts",
-      "reason": "JSE session fixture: market data by definition"
-    },
-    {
       "path": "src/fees/",
       "reason": "The Standard fee schedule is ZAR-denominated broker rules"
     },

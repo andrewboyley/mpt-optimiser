@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { alignHistory } from "../src/alignment.ts";
+import { addDays } from "../src/market/dates.ts";
+import { sessionsBetween } from "../src/market/sessions.ts";
 import { defaultMarket } from "../src/market/default.ts";
 import { StaleHistoryError } from "../src/stale-history-error.ts";
 import { fixtureMarket } from "./fixtures/market/fixture-market.ts";
 import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
 import type { HistorySeries } from "../src/market/series-rule.ts";
 
-const sessions = defaultMarket.calendar.sessions;
+const isSession = defaultMarket.calendar.isSession;
+const between = (from: string, to: string) => sessionsBetween(defaultMarket.calendar, from, to);
 const today = "2026-12-04";
 const jse = (ticker: string, skipLast = 0) =>
   syntheticSeries(defaultMarket, ticker, { today, skipLast });
@@ -68,7 +71,7 @@ test("a missing latest session is a StaleHistoryError unless stale data is allow
   assert.equal(stale.endDate, "2026-12-02");
   assert.equal(
     stale.returnDates.length,
-    sessions.filter((d) => d > stale.startDate && d <= stale.endDate).length,
+    between(addDays(stale.startDate, 1), stale.endDate).length,
   );
 });
 
@@ -86,7 +89,7 @@ test("a gap inside the window is rejected even when stale data is allowed", () =
 test("a price on a non-session date inside the window is ignored and reported, not fatal", () => {
   const series = jse("ETF5IT");
   const holiday = "2025-12-25";
-  assert.ok(!sessions.includes(holiday));
+  assert.ok(!isSession(holiday));
   const observations = [...series.observations, { date: holiday, close: 100 }].sort((a, b) =>
     a.date.localeCompare(b.date),
   );
@@ -103,11 +106,7 @@ test("the day before a closure is fresh, not stale", () => {
   assert.equal(aligned.stale, false);
 });
 
-test("fails closed outside calendar coverage and on short or invalid history", () => {
-  assert.throws(
-    () => alignHistory(both, 3, { ...options, today: "2028-01-03" }),
-    /No confirmed JSE calendar/,
-  );
+test("fails closed on short or invalid history", () => {
   assert.throws(() => alignHistory(both, 3, { ...options, today: "2026-02-30" }), /Invalid/);
   const short = { ...both.ETF5IT, observations: both.ETF5IT.observations.slice(-100) };
   assert.throws(() => alignHistory({ A: short }, 3, options));
@@ -138,36 +137,12 @@ test("a second market aligns through the same code with its own calendar and zon
   );
   assert.equal(
     aligned.returnDates.length,
-    market.calendar.sessions.filter((d) => d > aligned.startDate && d <= aligned.endDate).length,
+    sessionsBetween(market.calendar, addDays(aligned.startDate, 1), aligned.endDate).length,
   );
   assert.throws(
     () => alignHistory({ abc: series("abc", 1) }, 1, { market, today: day }),
     StaleHistoryError,
   );
-  assert.throws(
-    () => alignHistory({ abc: series("abc") }, 3, { market, today: "2026-01-02" }),
-    /No confirmed FIXTURE calendar/,
-  );
-  assert.throws(
-    () => alignHistory({ abc: series("abc") }, 3, { market, today: day }),
-    /outside confirmed FIXTURE calendar coverage/,
-  );
-});
-
-test("the default today comes from the market's own time zone", () => {
-  const aligned = alignHistory(
-    { abc: syntheticSeries(fixtureMarket, "abc", { today: "2025-06-12" }) },
-    1,
-    {
-      market: {
-        ...fixtureMarket,
-        calendar: {
-          ...fixtureMarket.calendar,
-          coverage: { start: "2023-01-01", end: "2999-01-01" },
-        },
-      },
-      today: "2025-06-12",
-    },
-  );
-  assert.equal(aligned.endDate, "2025-06-11");
+  const shortHistory = syntheticSeries(market, "abc", { today: day, from: "2025-01-01" });
+  assert.throws(() => alignHistory({ abc: shortHistory }, 3, { market, today: day }), /too short/);
 });

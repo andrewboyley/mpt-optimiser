@@ -10,3 +10,6 @@ export const localDate = (timeZone: string, instant: Date = new Date()) =>
     month: "2-digit",
     day: "2-digit",
   }).format(instant);
+
+export const addDays = (date: string, days: number) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
