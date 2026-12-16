@@ -1,6 +1,6 @@
 ## Context
 
-The browser currently reads normalized adjusted closes, checks XJSE sessions and freshness, and passes aligned returns to HRP. The [existing smoke report](../../../docs/2026-12-04-yahoo-netlify-smoke-npn.md) found a material NPN adjustment discrepancy; passing metadata and calendar checks did not catch it. [Initial public evidence](evidence.md) confirms relevant corporate-action facts but does not establish independent daily coverage or rights for either instrument.
+The browser currently reads normalized adjusted closes, checks XJSE sessions and freshness, and passes aligned returns to HRP. The [existing smoke report](../../../../docs/2026-12-04-yahoo-netlify-smoke-npn.md) found a material NPN adjustment discrepancy; passing metadata and calendar checks did not catch it. [Initial public evidence](evidence.md) confirms relevant corporate-action facts but does not establish independent daily coverage or rights for either instrument.
 
 ## Goals / Non-Goals
 

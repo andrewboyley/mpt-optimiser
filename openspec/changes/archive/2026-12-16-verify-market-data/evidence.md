@@ -1,8 +1,8 @@
 # Initial market-data evidence and availability — 4 December 2026
 
-Scope: public issuer, exchange and broker material plus the [existing Yahoo smoke record](../../../docs/2026-12-04-yahoo-netlify-smoke-npn.md). Public pages and notices were inspected via indexed source text. No live Yahoo request, account access, data order, vendor inquiry, complete historical series download or rights decision was made.
+Scope: public issuer, exchange and broker material plus the [existing Yahoo smoke record](../../../../docs/2026-12-04-yahoo-netlify-smoke-npn.md). Public pages and notices were inspected via indexed source text. No live Yahoo request, account access, data order, vendor inquiry, complete historical series download or rights decision was made.
 
-See the [captured-series verification report](../../../docs/market-data-verification.md) for the ETF5IT session-count comparison and NPN adjustment calculation.
+See the [captured-series verification report](../../../../docs/market-data-verification.md) for the ETF5IT session-count comparison and NPN adjustment calculation.
 
 | Instrument | Public evidence | Initial disposition |
 | --- | --- | --- |

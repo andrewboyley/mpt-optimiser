@@ -1,6 +1,6 @@
 ## Context
 
-The planner applies a rate and minimum per side. The [fee investigation](../../../docs/2026-12-07-easyequities-fees-research.md) showed that a published broker tariff can be modelled, but it also showed that the tariff changes outside the app. The app must run indefinitely without anyone refreshing data, so it ships no broker tariff.
+The planner applies a rate and minimum per side. The [fee investigation](../../../../docs/2026-12-07-easyequities-fees-research.md) showed that a published broker tariff can be modelled, but it also showed that the tariff changes outside the app. The app must run indefinitely without anyone refreshing data, so it ships no broker tariff.
 
 ## Goals / Non-Goals
 
