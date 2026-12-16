@@ -3,7 +3,8 @@ import { defaultMarket } from "./market/default.ts";
 import { reviewAllocation, type AllocationReview } from "./allocation-review.ts";
 import { checkPricing, type FeeProfileSettings } from "./fees/fee-profile.ts";
 import type { HistoryResult } from "./history.ts";
-import { optimiseHrp } from "./hrp.ts";
+import { buildChartData, type ChartData } from "./charts-data.ts";
+import { hrpDetails } from "./hrp.ts";
 import { buildRisk, type Risk } from "./risk.ts";
 import { StaleHistoryError } from "./stale-history-error.ts";
 import { planTrades, type TradePlanInput } from "./trade-plan.ts";
@@ -31,6 +32,8 @@ export type Analysis = {
   review?: AllocationReview;
   /** Derived from the aligned daily returns; present whether or not trades were planned. */
   risk: Risk;
+  /** Compact series derived from the same aligned history, for the Charts section. */
+  charts: ChartData;
   lookbackYears: LookbackYears;
   startDate: string;
   endDate: string;
@@ -95,7 +98,8 @@ export async function runAnalysis(
       lookbackYears,
       { market: defaultMarket, allowStale },
     );
-    const weights = optimiseHrp(aligned.returns);
+    const hrp = hrpDetails(aligned.returns);
+    const weights = hrp.weights;
     const planned = tryPlanTrades({
       holdings,
       targetWeights: weights,
@@ -109,6 +113,7 @@ export async function runAnalysis(
         tradeReview: planned.review,
         ...(planned.plan ? { review: reviewAllocation(holdings, weights, planned.plan) } : {}),
         risk: buildRisk(aligned.returns, weights, holdings),
+        charts: buildChartData(aligned, weights, holdings, hrp),
         lookbackYears,
         startDate: aligned.startDate,
         endDate: aligned.endDate,
