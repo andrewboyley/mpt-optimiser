@@ -40,6 +40,43 @@ function usableRecord(
   return undefined;
 }
 
+const NOTHING_CHANGED = "Your holdings and the saved analysis are unchanged.";
+
+function httpFailure(market: MarketProfile, symbol: string, status: number) {
+  const { name } = market;
+  if (status === 404)
+    return `${symbol} was not found on the ${name}. ${NOTHING_CHANGED} Check the ticker.`;
+  if (status === 429)
+    return `The price service is busy, so ${symbol} was not fetched. ${NOTHING_CHANGED} Try again in a minute.`;
+  return `The price service failed (${status}) for ${symbol}. ${NOTHING_CHANGED} Try again.`;
+}
+
+/** Turns a provider payload into a series, or a plain message that names the ticker. */
+function readSeries(market: MarketProfile, symbol: string, body: unknown) {
+  try {
+    return parseHistorySeries(market, symbol, body);
+  } catch {
+    const empty = (body as { observations?: unknown } | null)?.observations;
+    throw new Error(
+      Array.isArray(empty) && empty.length === 0
+        ? `The ${market.name} returned no price history for ${symbol}. ${NOTHING_CHANGED} Check the ticker.`
+        : `The price service returned no usable price history for ${symbol}. ${NOTHING_CHANGED} Try again.`,
+    );
+  }
+}
+
+/** Keeps aborts and already-friendly errors; names a dropped connection or an offline browser. */
+function friendly(market: MarketProfile, symbol: string, error: unknown): Error {
+  if (error instanceof Error && error.name === "AbortError") return error;
+  if (error instanceof TypeError || !(error instanceof Error))
+    return new Error(
+      globalThis.navigator?.onLine === false
+        ? `You are offline, so ${symbol} could not be fetched. Your holdings are saved on this device. Reconnect and try again.`
+        : `Could not reach the price service for ${symbol}. ${NOTHING_CHANGED} Check your connection and try again.`,
+    );
+  return error;
+}
+
 const refreshGeneration = new Map<string, number>();
 
 export async function getHistory(symbol: string, options: Options = {}): Promise<HistoryResult> {
@@ -67,13 +104,9 @@ export async function getHistory(symbol: string, options: Options = {}): Promise
       cache: "no-store",
       signal: options.signal,
     });
-    if (!response.ok)
-      throw new Error(
-        response.status === 429
-          ? "Market-data service is busy; try again later."
-          : `Market-data request failed (${response.status}).`,
-      );
-    const series = parseHistorySeries(market, symbol, await response.json());
+    if (!response.ok) throw new Error(httpFailure(market, symbol, response.status));
+    const body = await response.json();
+    const series = readSeries(market, symbol, body);
     if (storageAvailable && refreshGeneration.get(key) === generation) {
       try {
         await writeRecord(
@@ -87,12 +120,10 @@ export async function getHistory(symbol: string, options: Options = {}): Promise
     }
     return { series, stale: false, storageAvailable };
   } catch (error) {
+    const failure = friendly(market, symbol, error);
     if (cached && options.allowStale)
       return { series: cached.series, stale: true, storageAvailable };
-    if (cached)
-      throw new StaleHistoryError(
-        `Refresh failed; cached history is preserved. ${error instanceof Error ? error.message : ""}`.trim(),
-      );
-    throw error;
+    if (cached) throw new StaleHistoryError(`${failure.message} Cached prices are kept.`.trim());
+    throw failure;
   }
 }

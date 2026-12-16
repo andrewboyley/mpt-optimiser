@@ -92,7 +92,7 @@ export function alignHistory(
   const boundaryDate = expectedSessions.filter((date) => date <= startDate).at(-1);
   if (!boundaryDate)
     throw new Error(
-      `No ${name} session before the ${startDate} window boundary has price data; the history is too short.`,
+      `No ${name} session before the ${startDate} window boundary has price data; the history is too short. Try a shorter analysis window.`,
     );
   const returnDates = expectedSessions.filter((date) => date > startDate && date <= endDate);
   const dates = [boundaryDate, ...returnDates];

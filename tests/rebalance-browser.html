@@ -114,7 +114,7 @@
             "analysis should show manual trade estimates",
           );
           assert(
-            doc().querySelector(`[aria-label="Trade totals"]`)?.textContent.includes("Fees"),
+            doc().querySelector(`[aria-label="Trade totals"]`)?.textContent.includes("Buy fees"),
             "analysis should show fee totals",
           );
           assert(
@@ -161,7 +161,7 @@
             () =>
               doc()
                 .querySelector('[role="alert"]')
-                ?.textContent.includes("Market-data request failed (404)"),
+                ?.textContent.includes("was not found on the JSE"),
             `unknown JSE ticker should show an actionable error: ${doc().body.textContent.slice(-300)}`,
           );
 

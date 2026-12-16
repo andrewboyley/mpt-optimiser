@@ -141,7 +141,10 @@ test("surfaces HTTP failures and honours AbortSignal", async () => {
   const database = new IDBFactory();
   await assert.rejects(getHistory("A", { fetcher: respond({}, 429), database }), /busy/);
   await assert.rejects(getHistory("A", { fetcher: respond({}, 500), database }), /\(500\)/);
-  await assert.rejects(getHistory("A", { fetcher: respond({ bad: true }), database }), /Invalid/);
+  await assert.rejects(
+    getHistory("A", { fetcher: respond({ bad: true }), database }),
+    /no usable price history/,
+  );
   const controller = new AbortController();
   const fetcher = ((_url: string, init: RequestInit) =>
     new Promise((_, reject) => {
