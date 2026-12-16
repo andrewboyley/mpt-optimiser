@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { minimumRiskWeight, mixCurve, mixPoint, type TwoAssets } from "../help-diversification";
+  import { lowestRiskMix, mixCurve, type TwoAssets } from "../help-diversification";
 
   const assets: TwoAssets = { riskA: 20, riskB: 16, returnA: 9, returnB: 5 };
   const W = 272;
@@ -22,11 +22,13 @@
   $: curve = mixCurve(assets, correlation);
   $: curvePoints = curve.map((p) => point(x(p.risk), y(p.expectedReturn)));
   $: linePoints = curve.map((p) => point(x(p.averagedRisk), y(p.expectedReturn)));
-  $: best = mixPoint(assets, correlation, minimumRiskWeight(assets, correlation));
-  $: removed = best.averagedRisk - best.risk;
+  $: best = lowestRiskMix(assets, correlation);
+  $: removed = best.removed;
+  $: mixText = `${bestPercentA}% A, ${100 - bestPercentA}% B`;
+  $: valueText = `correlation ${correlation.toFixed(1)}: ${best.helps ? `lowest-risk mix ${mixText}, risk removed ${removed.toFixed(1)} points` : "mixing does not help"}`;
   $: bestY = y(best.expectedReturn);
   $: bestPercentA = Math.round(best.weightA * 100);
-  $: description = `Risk against return for mixes of asset A and asset B at a correlation of ${correlation.toFixed(1)}. The lowest-risk mix is ${bestPercentA}% A and ${100 - bestPercentA}% B. It removes ${removed.toFixed(1)} points of risk compared with simply averaging the two.`;
+  $: description = `Risk against return for mixes of asset A and asset B at a correlation of ${correlation.toFixed(1)}. ${best.helps ? `The lowest-risk mix is ${mixText}. It removes ${removed.toFixed(1)} points of risk compared with simply averaging the two.` : "Mixing does not help: the lowest risk is all of B."} Returns and the mix are for illustration, not app output.`;
 </script>
 
 <div class="help-slider">
@@ -35,7 +37,15 @@
       >{correlation.toFixed(1)}</strong
     ></label
   >
-  <input id="help-correlation" type="range" min="-1" max="1" step="0.1" bind:value={correlation} />
+  <input
+    id="help-correlation"
+    type="range"
+    min="-1"
+    max="1"
+    step="0.1"
+    aria-valuetext={valueText}
+    bind:value={correlation}
+  />
 </div>
 
 <svg
@@ -58,7 +68,7 @@
     <line class="axis" x1={left} x2={left} y1={top} y2={H - bottom} />
     <text x={(left + W - right) / 2} y={H - 8} text-anchor="middle">Risk (swing, % a year)</text>
     <text transform="translate(12 {(top + H - bottom) / 2}) rotate(-90)" text-anchor="middle"
-      >Return (% a year)</text
+      >Return (illustrative)</text
     >
 
     <polygon
@@ -68,7 +78,7 @@
     <polyline class="ink" points={linePoints.join(" ")} stroke-width="1.5" stroke-dasharray="5 4" />
     <polyline class="ink" points={curvePoints.join(" ")} stroke-width="2.5" />
 
-    {#if removed > 0.05}
+    {#if best.helps}
       <line
         class="ink"
         x1={x(best.risk)}
@@ -139,24 +149,31 @@
         fill="color-mix(in srgb, var(--cds-interactive) 22%, var(--cds-layer))"
         stroke="var(--cds-border-strong)"
       /></svg
-    >Risk removed
+    >Risk removed (gap to the dashed line)
   </li>
   <li>
     <svg viewBox="0 0 22 10" aria-hidden="true"
       ><rect class="layer ink" x="6" y="0" width="10" height="10" stroke-width="2" /></svg
-    >Lowest-risk mix
+    >Lowest-risk mix (illustration, not an app output)
   </li>
 </ul>
 
 <dl class="help-stats">
   <div>
     <dt>Lowest-risk mix</dt>
-    <dd>{bestPercentA}% A, {100 - bestPercentA}% B</dd>
+    <dd id="help-best-mix">{mixText}</dd>
   </div>
   <div>
-    <dt>Risk removed</dt>
+    <dt>Risk removed at that mix</dt>
     <dd>
-      <output id="help-risk-removed" for="help-correlation">{removed.toFixed(1)} points</output>
+      <output id="help-risk-removed" for="help-correlation"
+        >{best.helps ? `${removed.toFixed(1)} points` : "None"}</output
+      >
     </dd>
   </div>
 </dl>
+{#if !best.helps}
+  <p class="help-caption" id="help-no-help">
+    Mixing does not help here: the lowest risk is all of B.
+  </p>
+{/if}

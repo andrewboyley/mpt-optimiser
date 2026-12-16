@@ -53,3 +53,13 @@
     {/each}
   </g>
 </svg>
+
+<ol class="help-sr-only" aria-label="Tree joins, closest first">
+  {#each hrp.merges as merge}
+    <li>
+      {merge.left.join(" and ")} join {merge.right.join(" and ")} at distance {merge.distance.toFixed(
+        2,
+      )}
+    </li>
+  {/each}
+</ol>

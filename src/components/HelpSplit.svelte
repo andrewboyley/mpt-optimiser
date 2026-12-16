@@ -16,7 +16,7 @@
   const x = (depth: number) => colX + colGap * depth;
   const y = (row: number) => top + rowGap * row;
   const leaves = nodes.filter((n) => n.leaf);
-  const description = `Starting with 100%, each group splits in two and the calmer half gets the larger share. Final weights: ${order
+  const description = `The tickers are in tree order. Starting with 100%, the app cuts each ordered group in half and the calmer half gets the larger share. Final weights: ${order
     .map((name) => `${name} ${pct(hrp.weights[name])}`)
     .join(", ")}.`;
 </script>
@@ -27,10 +27,11 @@
   role="img"
   aria-labelledby="help-split-title help-split-desc"
 >
-  <title id="help-split-title">How 100% of the weight is split across the example tree</title>
+  <title id="help-split-title">How 100% of the weight is split by halving the ordered tickers</title
+  >
   <desc id="help-split-desc">{description}</desc>
   <g aria-hidden="true">
-    <text class="muted" x="0" y="12">Share of the whole</text>
+    <text class="muted" x="0" y="12">Halving the order</text>
     <text class="muted" x={barX} y="12">Final weight</text>
     {#each nodes as node}
       {#if node.parent !== undefined}
@@ -75,3 +76,16 @@
     {/each}
   </g>
 </svg>
+
+<ol class="help-sr-only" aria-label="Cuts of the ordered list and final weights">
+  {#each hrp.splits as split}
+    <li>
+      Cut {split.left.join(", ")} from {split.right.join(", ")}: the first part gets {pct(
+        split.leftShare,
+      )} of the group
+    </li>
+  {/each}
+  {#each order as name}
+    <li>{name} final weight {pct(hrp.weights[name])}</li>
+  {/each}
+</ol>

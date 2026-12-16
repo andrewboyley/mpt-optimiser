@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ContentSwitcher, Switch } from "carbon-components-svelte";
+  import { RadioButton, RadioButtonGroup } from "carbon-components-svelte";
   import { buildHelpExample } from "../help-example";
 
   const { tickers, correlation, hrp } = buildHelpExample();
@@ -12,7 +12,8 @@
   const at = (a: string, b: string) =>
     correlation[tickers.indexOf(a as never)][tickers.indexOf(b as never)];
 
-  let index = 0;
+  let mode = "entered";
+  $: index = mode === "entered" ? 0 : 1;
   $: order = index === 0 ? entered : grouped;
   $: description = `Correlation between each pair of the five example tickers, listed in ${index === 0 ? "the order entered" : "grouped order"}. ${hrp.merges
     .filter((m) => m.left.length + m.right.length === 2)
@@ -23,10 +24,10 @@
     .join("; ")}.`;
 </script>
 
-<ContentSwitcher size="md" bind:selectedIndex={index}>
-  <Switch text="Order entered" />
-  <Switch text="Grouped order" />
-</ContentSwitcher>
+<RadioButtonGroup legendText="Row and column order" orientation="horizontal" bind:selected={mode}>
+  <RadioButton labelText="Order entered" value="entered" />
+  <RadioButton labelText="Grouped order" value="grouped" />
+</RadioButtonGroup>
 
 <svg
   class="help-fig help-fig-sm"
@@ -86,3 +87,26 @@
     {/if}
   </g>
 </svg>
+
+<div class="help-sr-only">
+  <table>
+    <caption
+      >Correlation between the example tickers, {index === 0
+        ? "order entered"
+        : "grouped order"}</caption
+    >
+    <thead>
+      <tr
+        ><th scope="col">Ticker</th>{#each order as name}<th scope="col">{name}</th>{/each}</tr
+      >
+    </thead>
+    <tbody>
+      {#each order as row}
+        <tr>
+          <th scope="row">{row}</th>
+          {#each order as col}<td>{at(row, col).toFixed(2)}</td>{/each}
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+</div>
