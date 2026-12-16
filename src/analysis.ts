@@ -4,6 +4,7 @@ import { reviewAllocation, type AllocationReview } from "./allocation-review.ts"
 import { checkPricing, type FeeProfileSettings } from "./fees/fee-profile.ts";
 import type { HistoryResult } from "./history.ts";
 import { optimiseHrp } from "./hrp.ts";
+import { buildRisk, type Risk } from "./risk.ts";
 import { StaleHistoryError } from "./stale-history-error.ts";
 import { planTrades, type TradePlanInput } from "./trade-plan.ts";
 import { buildTradeReview, unavailableTradeReview, type TradeReview } from "./trade-review.ts";
@@ -28,6 +29,8 @@ export type Analysis = {
   tradeReview: TradeReview;
   /** Absent when the weights were calculated but trades could not be planned. */
   review?: AllocationReview;
+  /** Derived from the aligned daily returns; present whether or not trades were planned. */
+  risk: Risk;
   lookbackYears: LookbackYears;
   startDate: string;
   endDate: string;
@@ -105,6 +108,7 @@ export async function runAnalysis(
         weights,
         tradeReview: planned.review,
         ...(planned.plan ? { review: reviewAllocation(holdings, weights, planned.plan) } : {}),
+        risk: buildRisk(aligned.returns, weights, holdings),
         lookbackYears,
         startDate: aligned.startDate,
         endDate: aligned.endDate,
