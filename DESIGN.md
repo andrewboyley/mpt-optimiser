@@ -158,7 +158,7 @@ IBM Plex Sans in the Carbon productive type set. Only the 400 and 600 weights of
 
 ## Layout
 
-Carbon's 2x grid, 8px mini unit and 16px margins at small widths. The workspace is one column below 1056px and two equal tiles above it, inputs on the left and results on the right. Content is capped at 1312px of workspace width.
+Carbon's 2x grid, 8px mini unit and 16px margins at small widths. The workspace is one column below 1056px and two equal tiles above it: holdings, cash and fees on the left, analysis and trades on the right. Order is Holdings, Cash, Fees (collapsed), Analyse. Content is capped at 1312px of workspace width.
 
 Spacing steps are 4, 8, 16, 24 and 32px. Fields in a group sit 16px apart; sections inside a tile sit 24px apart. The layout is verified at 320, 390 and 1440px with no horizontal scrolling.
 
@@ -178,7 +178,7 @@ Carbon productive motion: short, functional, entering with deceleration and leav
 
 - **Tone of voice:** plain, neutral and cautious. State what the estimate is and is not. No promotional language and no exclamation marks.
 - **Capitalization:** sentence case for headings, labels and buttons.
-- **Terminology:** "holding", "ticker", "cash to invest", "fee assumptions", "analysis window", "HRP target weights", "manual trade estimates". Amounts are in ZAR.
+- **Terminology:** "holding", "ticker", "cash to invest", "fees", "analysis window", "target weights", "proposed trades". Amounts are in ZAR, named once in a column header.
 - **Button and action labels:** a verb and its object, such as "Add holding", "Analyse portfolio", "Export holdings CSV".
 - **Empty, loading, and error states:** empty states say what is missing ("No holdings yet."). Loading states say what is being fetched. Errors say what failed, what is unchanged, and offer one next action; stale history is only used after an explicit opt-in.
 - **Numbers, dates, and units:** dates as `YYYY-MM-DD`; money to two decimals; weights as percentages to two decimals.
@@ -190,9 +190,12 @@ Carbon components from `carbon-components-svelte`, composed in small presentatio
 - **Buttons:** one primary button per tile (Add holding, Analyse portfolio). Secondary actions use tertiary buttons; destructive actions use danger-tertiary and still confirm before acting.
 - **Text and number fields:** Carbon `TextInput` with a visible label, inline invalid text in an alert region, and no placeholder as label.
 - **Select:** Carbon `Select` for the analysis window.
+- **Fees:** an `Accordion` item titled "Fees", collapsed by default and opened when a fee is missing or invalid. It holds the four Standard fee fields: buy and sell rate and minimum, entered by the user. No broker rates are assumed.
 - **File upload:** `FileUploaderButton`, which keeps a real labelled file input.
-- **Lists and tables:** `ContainedList` for holdings; `Table` in short size for HRP weights, the allocation table (current, target, projected and gap, with a caption saying which weights include cash) and trade estimates, with numeric columns right-aligned. Wide tables scroll inside their own container so the page never scrolls sideways.
-- **Trade review:** the first result group, ahead of target weights and the allocation comparison. A table of orders (side, ticker, gross value, estimated fee, cash impact) that below 42rem becomes stacked rows with the same values, so side, ticker and gross value stay in view without sideways scrolling. A buy funded by planned sales says so on its row and in an info notification that proceeds may not be available until the sales settle. Total fees and residual cash follow. No-trade and unavailable states read differently, and weights shown without a plan are labelled allocation only, not a trade recommendation.
+- **Holdings table:** a short `DataTable` of ticker and value, with an edit button and a remove button per row, each named for its ticker. Edit puts a `NumberInput` in the value cell: Enter saves, Escape cancels, and an invalid value errors at the row. Remove shows an info notification with Undo for eight seconds and no browser dialog. "Clear all holdings" sits in the toolbar menu behind a danger `Modal`.
+- **Trade review:** the first result group, in the Analyse tile. One short `Table` with an action `Tag` (sell red, buy green), ticker, amount, fee and, where the screen is wide enough, weight now to target. A footer lists total sales, total purchases, estimated fees and residual cash. A single info notification says that buys use sale proceeds and sales may not settle first. Copy trades (`CopyButton`) and Download CSV sit above the table. After an analysis, focus and scroll move to the trades heading. The table stays a table at 320px with no sideways scroll. No-trade and unavailable states read differently.
+- **Results status and weights:** a `Tag` states the price date and whether history is stale. Target weights sit in a collapsed `Accordion` item. Allocation columns are labelled Now, Target, After trades and Gap.
+- **Stale history:** a warning notification with the "Allow stale history for this analysis" button, not an error.
 - **Notifications:** `InlineNotification` for errors, stale-history and storage warnings. Errors use `role="alert"`. `InlineLoading` shows progress.
 
 ## Do's and Don'ts

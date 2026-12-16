@@ -1,7 +1,7 @@
 import Papa from "papaparse";
 import type { TradeReviewRow } from "./trade-review.ts";
 
-/** One line per trade for pasting into a broker note: "Sell STX40 25329.67 ZAR". */
+/** One line per trade for pasting into a broker note: "Sell STX40 25329.67 <currency>". */
 export const tradesText = (rows: TradeReviewRow[], currency: string): string =>
   rows
     .map((row) => `${row.sideLabel} ${row.ticker} ${row.grossAmount.toFixed(2)} ${currency}`)
