@@ -197,12 +197,17 @@ Carbon components from `carbon-components-svelte`, composed in small presentatio
 - **Help page:** inline SVG diagrams in Carbon tokens, short captions, no remote assets.
 - **Results status and weights:** a `Tag` states the price date and whether history is stale. Target weights sit in a collapsed `Accordion` item. Allocation columns are labelled Now, Target, After trades and Gap.
 - **Risk:** a collapsed `Accordion` item after Target weights: a table of target weight and risk share with paired bars (decorative, numbers in text), one sentence of historical volatility for current and target weights with the window dates, and a ranked list of pairs at or above 0.80 correlation. No gauge or forecast wording.
+- **Charts:** a collapsed `Accordion` item after Target weights with a `Select` for one chart at a time: price history rebased to 100, rolling 60-session volatility, weights now, target and after trades, a correlation heatmap with the HRP dendrogram (up to 12 tickers, else a ranked pair list), and risk share against weight. Hand-drawn SVG, a caption of two short sentences, arrow-key readouts and a hidden table for each. The Risk table stays the text alternative for risk share.
 - **Stale history:** a warning notification with the "Allow stale history for this analysis" button, not an error.
 - **Notifications:** `InlineNotification` for errors, stale-history and storage warnings. Errors use `role="alert"`. `InlineLoading` shows progress.
 
 ## Data visuals
 
 Small functional bars and ticks may show weights, trade size and funding. They use Carbon layer, border and icon tokens, with `support-success` and `support-error` fills for increase and decrease. Text beside them uses the darker green and red (#0e6027, #a2191f) for AA contrast. Every visual has its value as text or an accessible name, and colour is never the only signal. The ban on decorative imagery, gradients and shadows stays.
+
+## Charts
+
+Charts are the one place that needs more than one hue to tell series apart. Use at most five (#0f62fe, #9f1853, #005d5d, #6929c4, #8a3800), each always paired with its own dash pattern or marker and a direct label or legend entry, so colour is never the only signal. Axis and value text is 12px or larger and uses Carbon text tokens. Lines are 2px, with no fills, gradients, shadows or animation. The heatmap uses one blue ramp with the value printed in every cell.
 
 ## Do's and Don'ts
 
