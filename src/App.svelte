@@ -25,20 +25,16 @@
   import type { Portfolio } from "./analysis";
   import { createAnalysisLifecycle } from "./analysis-lifecycle";
   import {
+    PortfolioSession,
     PortfolioStorage,
+    type EditResult,
     LEGACY_RESET_PROMPT,
-    addHolding as addPortfolioHolding,
     browserStorage,
     editField,
     type EditableField,
     emptyPortfolio,
-    hasHolding,
     holdingsCsv,
     parseHoldingsCsv,
-    removeHolding,
-    replaceHoldings,
-    restoreHolding,
-    updateHolding,
   } from "./portfolio";
   import Help from "./components/Help.svelte";
   import AnalysisResults from "./components/AnalysisResults.svelte";
@@ -46,7 +42,7 @@
   import HoldingsTable from "./components/HoldingsTable.svelte";
   import UndoNotice from "./components/UndoNotice.svelte";
   import NumberField from "./components/NumberField.svelte";
-  const store = new PortfolioStorage(browserStorage());
+  const session = new PortfolioSession(new PortfolioStorage(browserStorage()));
   let storageError = "";
   let message = "";
   let inputErrors: Record<string, string> = {};
@@ -67,33 +63,45 @@
       new CustomEvent("portfoliochange", { detail: structuredClone(portfolio) }),
     );
   }
-  function save() {
-    if (storageError) return;
+  /** Mirrors a session edit into the page; returns false when nothing was saved. */
+  function applied(result: EditResult) {
+    portfolio = session.portfolio;
+    removed = session.removed;
+    if (
+      result.status === "invalid" ||
+      result.status === "declined" ||
+      result.status === "read-only"
+    )
+      return false;
     lifecycle.reset();
     publish();
-    if (store.save(portfolio) === "saved") {
-      unsaved = false;
-      message = "";
-    } else {
-      unsaved = true;
-      message = "Unable to save in this browser. Your changes may be lost on reload.";
-    }
+    unsaved = result.status === "failed";
+    message = unsaved ? "Unable to save in this browser. Your changes may be lost on reload." : "";
+    return true;
   }
   function initialize() {
-    portfolio = store.load(() => confirm(LEGACY_RESET_PROMPT));
-    storageError = store.readOnlyReason;
+    session.load(() => confirm(LEGACY_RESET_PROMPT));
+    portfolio = session.portfolio;
+    storageError = session.readOnlyReason;
     if (!storageError) publish();
   }
   let helpOpen = false;
   let helpHeading: HTMLElement | undefined;
+  let workspaceScroll = 0;
   async function syncRoute() {
+    const wasOpen = helpOpen;
     helpOpen = location.hash === "#/help";
     document.title = helpOpen ? "Help - MPT Optimiser" : "MPT Optimiser";
+    if (helpOpen === wasOpen) return;
+    if (helpOpen) workspaceScroll = window.scrollY;
+    await tick();
+    await tick();
     if (helpOpen) {
-      await tick();
-      await tick();
       helpHeading?.focus();
       window.scrollTo(0, 0);
+    } else {
+      window.scrollTo(0, workspaceScroll);
+      document.getElementById("help-link")?.focus({ preventScroll: true });
     }
   }
   onMount(() => {
@@ -111,48 +119,28 @@
     };
   });
   function addHolding() {
-    const added = addPortfolioHolding(portfolio, ticker, value);
-    if (!added.ok) {
-      message = added.message;
-      return;
-    }
-    const symbol = ticker.trim().toUpperCase();
-    if (hasHolding(portfolio, symbol) && !confirm(`Replace the ${symbol} holding value?`)) return;
-    portfolio = added.value;
+    const result = session.add(ticker, value, (symbol) =>
+      confirm(`Replace the ${symbol} holding value?`),
+    );
+    if (result.status === "invalid") message = result.message;
+    if (!applied(result)) return;
     ticker = "";
     value = undefined;
-    save();
   }
   function updateHoldingValue(symbol: string, amount: number | null) {
-    const updated = updateHolding(portfolio, symbol, amount);
-    if (!updated.ok) return false;
-    portfolio = updated.value;
-    save();
-    return true;
+    return applied(session.updateValue(symbol, amount));
   }
   function removeHoldingRow(symbol: string) {
-    const index = portfolio.holdings.findIndex((h) => h.ticker === symbol);
-    const next = removeHolding(portfolio, symbol);
-    if (!next.ok) return;
-    removed = { holding: portfolio.holdings[index], index };
-    portfolio = next.value;
-    save();
+    applied(session.remove(symbol));
   }
   function undoRemove() {
-    if (!removed) return;
-    portfolio = restoreHolding(portfolio, removed.holding, removed.index);
-    removed = undefined;
-    save();
+    const result = session.undo();
+    if (result) applied(result);
   }
   function updateField(input: HTMLInputElement, field: EditableField) {
-    const edit = editField(portfolio, field, {
-      text: input.value,
-      badInput: input.validity.badInput,
-    });
-    inputErrors = { ...inputErrors, [field]: edit.ok ? "" : edit.message };
-    if (!edit.ok) return;
-    portfolio = edit.value;
-    save();
+    const result = session.edit(field, { text: input.value, badInput: input.validity.badInput });
+    inputErrors = { ...inputErrors, [field]: result.status === "invalid" ? result.message : "" };
+    applied(result);
   }
   const feeFieldIds = {
     buyFee: "buy-fee-rate",
@@ -196,8 +184,7 @@
         return;
       }
       if (!confirm("Replace all holdings in this portfolio?")) return;
-      portfolio = replaceHoldings(portfolio, parsed.value);
-      save();
+      applied(session.replaceAll(parsed.value));
       if (!unsaved) message = "Holdings imported.";
     } catch (error) {
       message = error instanceof Error ? error.message : "Unable to import CSV.";
@@ -218,6 +205,7 @@
   <svelte:fragment slot="skipToContent"><SkipToContent /></svelte:fragment>
   <HeaderUtilities>
     <a
+      id="help-link"
       class="bx--header__menu-item help-link"
       href="#/help"
       aria-current={helpOpen ? "page" : undefined}>Help</a
@@ -282,9 +270,7 @@
                     onUpdate={updateHoldingValue}
                     onRemove={removeHoldingRow}
                     onClear={() => {
-                      removed = undefined;
-                      portfolio = replaceHoldings(portfolio, []);
-                      save();
+                      applied(session.clear());
                     }}
                   />
                   {#if removed}
@@ -292,7 +278,10 @@
                       <UndoNotice
                         message="Removed {removed.holding.ticker}."
                         onUndo={undoRemove}
-                        onClose={() => (removed = undefined)}
+                        onClose={() => {
+                          session.dismissUndo();
+                          removed = undefined;
+                        }}
                       />
                     {/key}
                   {/if}
