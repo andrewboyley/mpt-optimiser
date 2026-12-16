@@ -6,35 +6,57 @@
     Table,
     TableBody,
     TableCell,
-    TableFoot,
     TableHead,
     TableHeader,
     TableRow,
-    Tag,
   } from "carbon-components-svelte";
+  import ArrowDown from "carbon-components-svelte/src/icons/ArrowDown.svelte";
+  import ArrowUp from "carbon-components-svelte/src/icons/ArrowUp.svelte";
   import Download from "carbon-components-svelte/src/icons/Download.svelte";
   import type { AllocationReview } from "../allocation-review.ts";
   import { formatGrouped } from "../format.ts";
   import { defaultMarket } from "../market/default.ts";
   import { tradesCsv, tradesText } from "../trade-export.ts";
   import type { TradeReview } from "../trade-review.ts";
+  import { amountShare, signedAmount, weightBar, weightScale } from "../trade-visuals.ts";
+  import TradeSummary from "./TradeSummary.svelte";
+  import TradeWeightBar from "./TradeWeightBar.svelte";
 
   export let review: TradeReview;
   export let allocation: AllocationReview | undefined = undefined;
   export let heading: HTMLElement | undefined = undefined;
 
-  const percent = (weight: number | undefined) =>
-    weight === undefined ? "" : `${(weight * 100).toFixed(1)}%`;
-  const weights = (ticker: string) => {
+  $: largest = review.kind === "ready" ? Math.max(0, ...review.rows.map((r) => r.grossAmount)) : 0;
+  $: scale = weightScale(allocation?.rows ?? []);
+  const weightBarFor = (ticker: string) => {
     const row = allocation?.rows.find((r) => r.ticker === ticker);
-    return row ? `${percent(row.currentWeight)} to ${percent(row.targetWeight)}` : "";
+    return row ? weightBar(row.currentWeight, row.targetWeight, scale) : undefined;
   };
 </script>
 
 <section aria-labelledby="proposed-trades">
-  <h3 id="proposed-trades" class="bx--type-heading-02" tabindex="-1" bind:this={heading}>
-    Proposed trades ({defaultMarket.currency})
-  </h3>
+  <div class="head">
+    <h3 id="proposed-trades" class="bx--type-heading-02" tabindex="-1" bind:this={heading}>
+      Proposed trades ({defaultMarket.currency})
+    </h3>
+    {#if review.kind === "ready"}
+      <div class="toolbar">
+        <CopyButton
+          iconDescription="Copy trades"
+          feedback="Copied"
+          text={tradesText(review.rows, defaultMarket.currency)}
+        />
+        <Button
+          kind="ghost"
+          icon={Download}
+          iconDescription="Download CSV"
+          tooltipPosition="left"
+          href={"data:text/csv;charset=utf-8," + encodeURIComponent(tradesCsv(review.rows))}
+          download="trades.csv"
+        />
+      </div>
+    {/if}
+  </div>
   {#if review.kind === "unavailable"}
     <InlineNotification
       lowContrast
@@ -61,21 +83,7 @@
     {#if review.skippedNote}
       <p class="bx--type-helper-text-01 secondary">{review.skippedNote}</p>
     {/if}
-    <div class="toolbar">
-      <CopyButton
-        kind="ghost"
-        iconDescription="Copy trades"
-        feedback="Copied"
-        text={tradesText(review.rows, defaultMarket.currency)}
-      />
-      <Button
-        kind="ghost"
-        size="small"
-        icon={Download}
-        href={"data:text/csv;charset=utf-8," + encodeURIComponent(tradesCsv(review.rows))}
-        download="trades.csv">Download CSV</Button
-      >
-    </div>
+    <TradeSummary {review} />
     <Table size="short" class="trades" aria-label="Proposed trades">
       <TableHead>
         <TableRow>
@@ -83,33 +91,35 @@
           <TableHeader>Ticker</TableHeader>
           <TableHeader class="numeric">Amount</TableHeader>
           <TableHeader class="numeric">Fee</TableHeader>
-          <TableHeader class="numeric weights">Weight now to target</TableHeader>
         </TableRow>
       </TableHead>
       <TableBody>
         {#each review.rows as row (row.id)}
+          {@const bar = weightBarFor(row.ticker)}
           <TableRow>
-            <TableCell
-              ><Tag size="sm" type={row.side === "sell" ? "red" : "green"}>{row.sideLabel}</Tag
-              ></TableCell
-            >
-            <TableCell>{row.ticker}</TableCell>
-            <TableCell class="numeric">{formatGrouped(row.grossAmount)}</TableCell>
-            <TableCell class="numeric">{formatGrouped(row.estimatedFeeAmount)}</TableCell>
-            <TableCell class="numeric weights">{weights(row.ticker)}</TableCell>
+            <TableCell class="side {row.side}">{row.sideLabel}</TableCell>
+            <TableCell>
+              <strong class="ticker">{row.ticker}</strong>
+              {#if bar}<TradeWeightBar {bar} />{/if}
+            </TableCell>
+            <TableCell class="numeric amount {row.side}">
+              <span
+                class="databar {row.side}"
+                style="inline-size: {amountShare(row.grossAmount, largest)}%"
+                aria-hidden="true"
+              ></span>
+              <span class="figure">
+                {#if row.side === "buy"}<ArrowUp size={16} aria-hidden="true" />{:else}<ArrowDown
+                    size={16}
+                    aria-hidden="true"
+                  />{/if}
+                {signedAmount(row.side, formatGrouped(row.grossAmount))}
+              </span>
+            </TableCell>
+            <TableCell class="numeric fee">{formatGrouped(row.estimatedFeeAmount)}</TableCell>
           </TableRow>
         {/each}
       </TableBody>
-      <TableFoot>
-        {#each [["Total sales", review.totalSalesAmount], ["Total purchases", review.totalPurchasesAmount], ["Estimated fees", review.totalFeesAmount], ["Residual cash", review.residualCashAmount]] as [label, amount] (label)}
-          <TableRow class="total">
-            <TableCell colspan={2}>{label}</TableCell>
-            <TableCell class="numeric">{formatGrouped(Number(amount))}</TableCell>
-            <TableCell></TableCell>
-            <TableCell class="weights"></TableCell>
-          </TableRow>
-        {/each}
-      </TableFoot>
     </Table>
   {/if}
 </section>
@@ -121,33 +131,75 @@
   .none {
     margin-block: var(--cds-spacing-03);
   }
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cds-spacing-03);
+    margin-block-end: var(--cds-spacing-03);
+  }
   .toolbar {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
-    gap: var(--cds-spacing-03);
-    margin-block: var(--cds-spacing-03);
+    gap: var(--cds-spacing-02);
   }
   h3 {
     scroll-margin-block-start: 4rem;
   }
-  section :global(.total td) {
-    block-size: 2rem;
-    padding-block: 0;
-    background: transparent;
+  .ticker {
+    display: block;
     font-weight: 600;
-    border-block-start: 1px solid var(--cds-border-subtle);
+  }
+  section :global(td.side) {
+    font-weight: 600;
+  }
+  section :global(td.amount) {
+    position: relative;
+    font-weight: 600;
+  }
+  section :global(td.amount.buy) {
+    color: #0e6027;
+  }
+  section :global(td.amount.sell) {
+    color: #a2191f;
+  }
+  .figure {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cds-spacing-02);
+    font-variant-numeric: tabular-nums;
+  }
+  .databar {
+    position: absolute;
+    inset-block: 0.25rem;
+    inset-inline-end: 0;
+    max-inline-size: 100%;
+  }
+  .databar.buy {
+    background: #defbe6;
+  }
+  .databar.sell {
+    background: #fff1f1;
+  }
+  section :global(.bx--data-table td.numeric),
+  section :global(.bx--data-table th.numeric) {
+    text-align: end;
+  }
+  section :global(td.fee) {
+    color: var(--cds-text-secondary);
+  }
+  section :global(.bx--data-table td) {
+    vertical-align: top;
+    padding-block: var(--cds-spacing-03);
+  }
+  section :global(.bx--data-table--short td) {
+    block-size: auto;
   }
   @media (max-width: 41.99rem) {
-    section :global(.weights) {
-      display: none;
-    }
     section :global(.bx--data-table td),
     section :global(.bx--data-table th) {
       padding-inline: var(--cds-spacing-02);
-    }
-    section :global(.bx--data-table .bx--tag) {
-      margin-inline: 0;
     }
   }
 </style>

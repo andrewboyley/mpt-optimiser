@@ -111,8 +111,24 @@ try {
     assert.equal(await main.getByText("Sale proceeds:").count(), 1);
     assert.equal(await main.getByText("Relies on planned sales").count(), 0);
     assert.equal(await page.getByRole("button", { name: /Expand|Collapse/ }).count(), 0);
-    for (const label of ["Total sales", "Total purchases", "Estimated fees", "Residual cash"])
-      await table.getByRole("cell", { name: label, exact: true }).waitFor();
+    // Totals are one summary strip above the table, not footer rows; all four stay text.
+    assert.equal(await table.locator("tfoot").count(), 0);
+    const totals = page
+      .getByRole("region", { name: "Proposed trades (ZAR)" })
+      .getByRole("group", { name: "Trade totals" });
+    const totalsText = await totals.innerText();
+    for (const label of ["Sales", "Purchases", "Fees", "Residual cash"])
+      assert.match(totalsText, new RegExp(`${label}\\s+[\\d,]+\\.\\d\\d`));
+    await totals.getByRole("img", { name: /^Purchases funded by/ }).waitFor();
+    // Each row carries its meaning as text and in accessible names, not colour alone.
+    const rows = table.locator("tbody tr");
+    assert.match(await rows.first().innerText(), /^Sell\s+AAA[\s\S]*\u2212[\d,]+\.\d\d/);
+    assert.match(await rows.last().innerText(), /^Buy\s+(BBB|CCC)[\s\S]*\+[\d,]+\.\d\d/);
+    const bars = table.getByRole("img", { name: /^Weight [\d.]+% now, [\d.]+% target, / });
+    assert.equal(await bars.count(), await rows.count(), "a weight bar on every row");
+    for (const bar of await bars.all())
+      assert.ok(await bar.isVisible(), `weight bar visible at ${width}px`);
+    assert.match(await bars.first().getAttribute("aria-label"), /decrease [\d.]+ points$/);
     assert.match(await main.innerText(), /sales may not settle first/);
     const headers = await table.getByRole("columnheader").allInnerTexts();
     assert.deepEqual(headers.slice(0, 4), ["Action", "Ticker", "Amount", "Fee"]);
@@ -187,7 +203,7 @@ try {
     await context.close();
   }
   console.log(
-    "PASS trade table at 320/390/1440: sells first, no sideways scroll, totals, one proceeds notice, no expanders, keyboard, no-trade and skipped-sell states, no overflow",
+    "PASS trade table at 320/390/1440: sells first, no sideways scroll, totals strip, weight bars, signed amounts, one proceeds notice, no expanders, keyboard, no-trade and skipped-sell states, no overflow",
   );
 } finally {
   await browser.close();
