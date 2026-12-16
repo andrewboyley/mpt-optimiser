@@ -193,10 +193,15 @@ Carbon components from `carbon-components-svelte`, composed in small presentatio
 - **Fees:** an `Accordion` item titled "Fees", collapsed by default and opened when a fee is missing or invalid. It holds the four Standard fee fields: buy and sell rate and minimum, entered by the user. No broker rates are assumed.
 - **File upload:** `FileUploaderButton`, which keeps a real labelled file input.
 - **Holdings table:** a short `DataTable` of ticker and value, with an edit button and a remove button per row, each named for its ticker. Edit puts a `NumberInput` in the value cell: Enter saves, Escape cancels, and an invalid value errors at the row. Remove shows an info notification with Undo for eight seconds and no browser dialog. "Clear all holdings" sits in the toolbar menu behind a danger `Modal`.
-- **Trade review:** the first result group, in the Analyse tile. One short `Table` with an action `Tag` (sell red, buy green), ticker, amount, fee and, where the screen is wide enough, weight now to target. A footer lists total sales, total purchases, estimated fees and residual cash. A single info notification says that buys use sale proceeds and sales may not settle first. Copy trades (`CopyButton`) and Download CSV sit above the table. After an analysis, focus and scroll move to the trades heading. The table stays a table at 320px with no sideways scroll. No-trade and unavailable states read differently.
+- **Trade review:** the first result group, in the Analyse tile. A summary strip shows sales, purchases, fees and residual cash as text, with one stacked bar for how purchases were funded (cash to invest, sale proceeds, left over). One short `Table` follows, sells first: a plain Buy or Sell word, the ticker with a weight bar (current tick, filled to target, signed point change), the signed amount with an arrow and a faint size bar, and the muted fee. A single info notification says buys use sale proceeds and sales may not settle first. Copy trades and Download CSV are icon buttons beside the heading. After an analysis, focus and scroll move to the trades heading. The table stays a table at 320px with no sideways scroll. No-trade and unavailable states read differently.
+- **Help page:** inline SVG diagrams in Carbon tokens, short captions, no remote assets.
 - **Results status and weights:** a `Tag` states the price date and whether history is stale. Target weights sit in a collapsed `Accordion` item. Allocation columns are labelled Now, Target, After trades and Gap.
 - **Stale history:** a warning notification with the "Allow stale history for this analysis" button, not an error.
 - **Notifications:** `InlineNotification` for errors, stale-history and storage warnings. Errors use `role="alert"`. `InlineLoading` shows progress.
+
+## Data visuals
+
+Small functional bars and ticks may show weights, trade size and funding. They use Carbon layer, border and icon tokens, with `support-success` and `support-error` fills for increase and decrease. Text beside them uses the darker green and red (#0e6027, #a2191f) for AA contrast. Every visual has its value as text or an accessible name, and colour is never the only signal. The ban on decorative imagery, gradients and shadows stays.
 
 ## Do's and Don'ts
 
