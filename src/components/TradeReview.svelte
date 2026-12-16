@@ -103,11 +103,6 @@
               {#if bar}<TradeWeightBar {bar} />{/if}
             </TableCell>
             <TableCell class="numeric amount {row.side}">
-              <span
-                class="databar {row.side}"
-                style="inline-size: {amountShare(row.grossAmount, largest)}%"
-                aria-hidden="true"
-              ></span>
               <span class="figure">
                 {#if row.side === "buy"}<ArrowUp size={16} aria-hidden="true" />{:else}<ArrowDown
                     size={16}
@@ -115,6 +110,11 @@
                   />{/if}
                 {signedAmount(row.side, formatGrouped(row.grossAmount))}
               </span>
+              <span
+                class="databar {row.side}"
+                style="inline-size: {amountShare(row.grossAmount, largest)}%"
+                aria-hidden="true"
+              ></span>
             </TableCell>
             <TableCell class="numeric fee">{formatGrouped(row.estimatedFeeAmount)}</TableCell>
           </TableRow>
@@ -154,7 +154,6 @@
     font-weight: 600;
   }
   section :global(td.amount) {
-    position: relative;
     font-weight: 600;
   }
   section :global(td.amount.buy) {
@@ -164,23 +163,22 @@
     color: #a2191f;
   }
   .figure {
-    position: relative;
     display: inline-flex;
     align-items: center;
     gap: var(--cds-spacing-02);
     font-variant-numeric: tabular-nums;
   }
   .databar {
-    position: absolute;
-    inset-block: 0.25rem;
-    inset-inline-end: 0;
-    max-inline-size: 100%;
+    display: block;
+    block-size: 4px;
+    margin-block-start: var(--cds-spacing-03);
+    margin-inline-start: auto;
   }
   .databar.buy {
-    background: #defbe6;
+    background: var(--cds-support-success);
   }
   .databar.sell {
-    background: #fff1f1;
+    background: var(--cds-support-error);
   }
   section :global(.bx--data-table td.numeric),
   section :global(.bx--data-table th.numeric) {
@@ -200,6 +198,26 @@
     section :global(.bx--data-table td),
     section :global(.bx--data-table th) {
       padding-inline: var(--cds-spacing-02);
+    }
+    section :global(td.amount),
+    section :global(td.fee),
+    section :global(.bx--data-table th) {
+      font-size: 0.75rem;
+    }
+    section :global(.bx--data-table td:first-child),
+    section :global(.bx--data-table th:first-child) {
+      padding-inline-start: var(--cds-spacing-02);
+    }
+    section :global(.bx--data-table td:last-child),
+    section :global(.bx--data-table th:last-child) {
+      padding-inline-end: var(--cds-spacing-02);
+    }
+    .figure :global(svg) {
+      inline-size: 0.75rem;
+      block-size: 0.75rem;
+    }
+    .figure {
+      gap: 0;
     }
   }
 </style>

@@ -5,6 +5,10 @@
 </script>
 
 <div class="weight" role="img" aria-label={bar.label}>
+  <div class="head" aria-hidden="true">
+    <span class="range">{bar.currentText} &rarr; {bar.targetText}</span>
+    <span class="delta {bar.direction}">{bar.deltaText}</span>
+  </div>
   <div class="track" aria-hidden="true">
     <span
       class="fill {bar.direction}"
@@ -12,15 +16,11 @@
     ></span>
     <span class="tick" style="inset-inline-start: {bar.tickPct}%"></span>
   </div>
-  <div class="text" aria-hidden="true">
-    <span>{bar.targetText}</span>
-    <span class="delta {bar.direction}">{bar.deltaText}</span>
-  </div>
 </div>
 
 <style>
   .weight {
-    min-inline-size: 4.5rem;
+    min-inline-size: 0;
   }
   .track {
     position: relative;
@@ -45,11 +45,13 @@
     margin-inline-start: -1px;
     background: var(--cds-icon-secondary);
   }
-  .text {
+  .head {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: var(--cds-spacing-02);
-    margin-block-start: var(--cds-spacing-02);
+    column-gap: var(--cds-spacing-03);
+    margin-block-end: var(--cds-spacing-02);
+    white-space: nowrap;
     font-size: 0.75rem;
     line-height: 1rem;
     font-variant-numeric: tabular-nums;

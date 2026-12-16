@@ -128,6 +128,8 @@ try {
     assert.equal(await bars.count(), await rows.count(), "a weight bar on every row");
     for (const bar of await bars.all())
       assert.ok(await bar.isVisible(), `weight bar visible at ${width}px`);
+    assert.equal(await totals.locator(".seg").count(), 0, "no bar for a single funding source");
+    assert.match(totalsText, /All from sale proceeds/);
     assert.match(await bars.first().getAttribute("aria-label"), /decrease [\d.]+ points$/);
     assert.match(await main.innerText(), /sales may not settle first/);
     const headers = await table.getByRole("columnheader").allInnerTexts();
@@ -135,6 +137,31 @@ try {
     assert.ok((await overflow(page)) <= 0, `no horizontal overflow at ${width}px`);
     if (shots) await page.screenshot({ path: `${shots}/${width}-sale-funded.png`, fullPage: true });
     assert.deepEqual(external, []);
+    await context.close();
+  }
+
+  // Cash to invest above zero with cash left over: cash, sale proceeds and left-over segments.
+  {
+    const { context, page } = await openApp(
+      { width: 320, height: 700 },
+      [
+        { ticker: "AAA", value: 1000 },
+        { ticker: "BBB", value: 10 },
+        { ticker: "CCC", value: 10 },
+      ],
+      300,
+      { buyMinimum: 300 },
+    );
+    await analyse(page);
+    const totals = page.getByRole("group", { name: "Trade totals" });
+    const funding = totals.getByRole("img", { name: /^Purchases funded by/ });
+    const name = await funding.getAttribute("aria-label");
+    assert.match(name, /cash to invest 300\.00/);
+    assert.match(name, /sale proceeds [1-9]\d*\.\d\d/);
+    assert.match(name, /left over [1-9]\d*\.\d\d/);
+    assert.equal(await funding.locator(".seg").count(), 3, "one segment per funding source");
+    assert.match(await totals.innerText(), /Residual cash\s+[1-9]\d*\.\d\d/);
+    assert.ok((await overflow(page)) <= 0, "no horizontal overflow");
     await context.close();
   }
 

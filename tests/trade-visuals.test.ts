@@ -3,6 +3,8 @@ import { strict as assert } from "node:assert";
 import {
   amountShare,
   fundingSegments,
+  fundingText,
+  showFundingBar,
   signedAmount,
   weightBar,
   weightScale,
@@ -74,4 +76,26 @@ test("funding splits buy costs between cash and sale proceeds and adds what is l
     fundingSegments([], 0).every((s) => s.pct === 0),
     true,
   );
+});
+
+test("a single funding source shows no bar and is named in words", () => {
+  const sales = fundingSegments([buy(80, 2, 82)], 0);
+  assert.equal(showFundingBar(sales), false);
+  assert.equal(fundingText(sales), "All from sale proceeds");
+  assert.equal(fundingText(fundingSegments([buy(80, 2, 0)], 0)), "All from cash to invest");
+});
+
+test("cash, sale proceeds and leftover cash each get a segment that sums to the whole", () => {
+  const segments = fundingSegments([buy(100, 1, 40), { ...buy(50, 1, 0), id: "c" }], 9);
+  assert.deepEqual(
+    segments.map((s) => [s.key, s.amount]),
+    [
+      ["cash", 112],
+      ["sales", 40],
+      ["left", 9],
+    ],
+  );
+  assert.equal(showFundingBar(segments), true);
+  assert.ok(Math.abs(segments.reduce((sum, s) => sum + s.pct, 0) - 100) < 1e-9);
+  assert.equal(weightBar(0.98, 0.37, 0.98).currentText, "98.0%");
 });

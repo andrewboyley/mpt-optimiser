@@ -11,6 +11,7 @@ export type WeightBar = {
   startPct: number;
   widthPct: number;
   direction: "up" | "down" | "flat";
+  currentText: string;
   targetText: string;
   deltaText: string;
   label: string;
@@ -36,6 +37,7 @@ export function weightBar(current: number, target: number, scaleMax: number): We
     startPct: at(Math.min(current, target)),
     widthPct: Math.abs(at(target) - at(current)),
     direction,
+    currentText: pct(current),
     targetText: pct(target),
     deltaText,
     label: `Weight ${pct(current)} now, ${pct(target)} target, ${change}`,
@@ -75,4 +77,16 @@ export function fundingSegments(rows: TradeReviewRow[], residualCash: number): F
     amount,
     pct: total > 0 ? (amount / total) * 100 : 0,
   }));
+}
+
+/** A funding bar only says something when more than one segment is non-zero. */
+export const showFundingBar = (segments: FundingSegment[]) =>
+  segments.filter((segment) => segment.amount > 0).length > 1;
+
+/** Plain-text funding line for the legend, naming a single source in words. */
+export function fundingText(segments: FundingSegment[]) {
+  const used = segments.filter((segment) => segment.amount > 0);
+  if (used.length === 1 && used[0].key === "sales") return "All from sale proceeds";
+  if (used.length === 1 && used[0].key === "cash") return "All from cash to invest";
+  return "";
 }

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { formatGrouped } from "../format.ts";
   import type { PlannedTradeReview } from "../trade-review.ts";
-  import { fundingSegments } from "../trade-visuals.ts";
+  import { fundingSegments, fundingText, showFundingBar } from "../trade-visuals.ts";
 
   export let review: PlannedTradeReview;
 
@@ -25,27 +25,34 @@
     {/each}
   </dl>
   {#if segments.length}
+    {@const bar = showFundingBar(segments)}
     <div
       class="funding"
       role="img"
       aria-label={`Purchases funded by ${segments.map((s) => `${s.label.toLowerCase()} ${formatGrouped(s.amount)}`).join(", ")}`}
     >
-      <div class="bar" aria-hidden="true">
-        {#each segments as segment (segment.key)}
-          {#if segment.pct > 0}
-            <span class="seg {segment.key}" style="inline-size: {segment.pct}%"></span>
-          {/if}
-        {/each}
-      </div>
-      <ul class="legend bx--type-label-01" aria-hidden="true">
-        {#each segments as segment (segment.key)}
-          {#if segment.amount > 0}
-            <li>
-              <span class="swatch {segment.key}"></span>{segment.label}
-              {formatGrouped(segment.amount)}
-            </li>
-          {/if}
-        {/each}
+      {#if bar}
+        <div class="bar" aria-hidden="true">
+          {#each segments as segment (segment.key)}
+            {#if segment.pct > 0}
+              <span class="seg {segment.key}" style="inline-size: {segment.pct}%"></span>
+            {/if}
+          {/each}
+        </div>
+      {/if}
+      <ul class="legend bx--type-label-01" class:flat={!bar} aria-hidden="true">
+        {#if bar}
+          {#each segments as segment (segment.key)}
+            {#if segment.amount > 0}
+              <li>
+                <span class="swatch {segment.key}"></span>{segment.label}
+                {formatGrouped(segment.amount)}
+              </li>
+            {/if}
+          {/each}
+        {:else}
+          <li>Purchases: {fundingText(segments)}</li>
+        {/if}
       </ul>
     </div>
   {/if}
@@ -103,6 +110,9 @@
     padding: 0;
     list-style: none;
     color: var(--cds-text-secondary);
+  }
+  .flat {
+    margin-block-start: 0;
   }
   .swatch {
     display: inline-block;
