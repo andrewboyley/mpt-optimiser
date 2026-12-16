@@ -168,7 +168,7 @@ try {
     // Back to portfolio restores the workspace, scroll position, and focus.
     await page.getByRole("link", { name: "Back to portfolio" }).first().click();
     await page.getByRole("heading", { name: /Rebalance a/ }).waitFor();
-    assert.equal(await page.title(), "MPT Optimiser");
+    assert.match(await page.title(), /^MPT Optimiser: /);
     assert.equal(await page.getByLabel("Ticker").inputValue(), "TYPED");
     await page.getByRole("cell", { name: "SAVED", exact: true }).waitFor();
     assert.ok(Math.abs((await page.evaluate(() => window.scrollY)) - workspaceScroll) <= 2);

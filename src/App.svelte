@@ -93,12 +93,13 @@
     if (!storageError) publish();
   }
   let helpOpen = false;
+  const homeTitle = document.title;
   let helpHeading: HTMLElement | undefined;
   let workspaceScroll = 0;
   async function syncRoute() {
     const wasOpen = helpOpen;
     helpOpen = location.hash === "#/help";
-    document.title = helpOpen ? "Help - MPT Optimiser" : "MPT Optimiser";
+    document.title = helpOpen ? "Help - MPT Optimiser" : homeTitle;
     if (helpOpen === wasOpen) return;
     if (helpOpen) workspaceScroll = window.scrollY;
     await tick();

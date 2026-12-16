@@ -1,12 +1,54 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-ZA">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>MPT Optimiser</title>
+    <title>MPT Optimiser: rebalance a JSE portfolio with risk parity</title>
+    <meta
+      name="description"
+      content="Free browser tool for South African investors. Enter your JSE holdings and fees to get risk-based target weights and fee-aware buy and sell estimates. Your data stays in your browser."
+    />
+    <link rel="canonical" href="https://mptopt.netlify.app/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#161616" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MPT Optimiser" />
+    <meta property="og:title" content="MPT Optimiser: rebalance a JSE portfolio with risk parity" />
+    <meta
+      property="og:description"
+      content="Risk-based target weights and fee-aware trade estimates for JSE holdings. Runs in your browser."
+    />
+    <meta property="og:url" content="https://mptopt.netlify.app/" />
+    <meta property="og:image" content="https://mptopt.netlify.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="MPT Optimiser proposed trades with weight bars and buy and sell amounts" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "MPT Optimiser",
+        "url": "https://mptopt.netlify.app/",
+        "description": "Browser-based portfolio rebalancing for JSE holdings using hierarchical risk parity and your own fee rates.",
+        "applicationCategory": "FinanceApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "ZAR" },
+        "author": { "@type": "Person", "name": "Andrew Boyley", "url": "https://andrewboyley.co.za" },
+        "codeRepository": "https://github.com/andrewboyley/mpt-optimiser"
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>
+    <noscript>
+      <h1>Rebalance a JSE portfolio</h1>
+      <p>
+        MPT Optimiser suggests risk-based target weights and fee-aware trades for your JSE holdings.
+        It needs JavaScript to run.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
