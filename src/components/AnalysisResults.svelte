@@ -15,6 +15,7 @@
   import type { Analysis } from "../analysis";
   import { defaultMarket as market } from "../market/default";
   import AllocationTable from "./AllocationTable.svelte";
+  import RiskReview from "./RiskReview.svelte";
   import TradeReview from "./TradeReview.svelte";
 
   export let result: Analysis;
@@ -68,6 +69,9 @@
           </TableBody>
         </Table>
       {/if}
+    </AccordionItem>
+    <AccordionItem title="Risk">
+      <RiskReview risk={result.risk} startDate={result.startDate} endDate={result.endDate} />
     </AccordionItem>
   </Accordion>
   <p class="bx--type-helper-text-01 secondary">
