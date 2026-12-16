@@ -8,8 +8,3 @@ export function sessionsBetween(calendar: TradingCalendar, from: string, to: str
     if (calendar.isSession(date)) sessions.push(date);
   return sessions;
 }
-
-/** The latest session on or before `date`, or undefined if none within a year. */
-export function lastSessionOnOrBefore(calendar: TradingCalendar, date: string) {
-  for (let i = 0; i < 366; i++, date = addDays(date, -1)) if (calendar.isSession(date)) return date;
-}
