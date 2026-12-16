@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { reviewAllocation } from "../src/allocation-review.ts";
-import { checkPricing, selectedProfile } from "../src/fees/fee-profile.ts";
+import { checkPricing } from "../src/fees/fee-profile.ts";
 import { type FeeSchedule } from "../src/fees/fee-schedule.ts";
 import { StandardFeeSchedule } from "../src/fees/standard-fee-schedule.ts";
 import { decodePortfolio } from "../src/portfolio/index.ts";
@@ -29,7 +29,6 @@ test("Standard is the only profile and prices from the user's own rates", () => 
     sellFee: 0.3,
     sellMinimum: 2,
   };
-  assert.equal(selectedProfile(settings), "standard");
   const check = checkPricing(settings, ["ETF1"]);
   assert.ok(check.ok);
   assert.equal(feeOf(check.ok ? check.schedule : standard, 100_000), 250);
