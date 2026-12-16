@@ -53,8 +53,8 @@ test("clear and replaceAll save and drop the undo", () => {
 
 test("field edits save valid values and leave the record untouched when refused", () => {
   const { session, reload } = fresh();
-  assert.deepEqual(session.edit("buyFee", { text: "0.4", badInput: false }), { status: "saved" });
-  const refused = session.edit("buyFee", { text: "150", badInput: false });
+  assert.deepEqual(session.edit("buyFee", { text: "0.4" }), { status: "saved" });
+  const refused = session.edit("buyFee", { text: "150" });
   assert.equal(refused.status, "invalid");
   assert.equal(session.portfolio.buyFee, 0.4);
   assert.equal(reload().buyFee, 0.4);

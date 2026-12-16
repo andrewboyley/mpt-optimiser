@@ -22,6 +22,7 @@
   import type { LookbackYears } from "./alignment";
   import { getHistory } from "./history";
   import { defaultMarket as market } from "./market/default";
+  import { isTicker, normaliseTicker } from "./market/profile";
   import type { Portfolio } from "./analysis";
   import { createAnalysisLifecycle } from "./analysis-lifecycle";
   import {
@@ -35,6 +36,8 @@
     emptyPortfolio,
     holdingsCsv,
     parseHoldingsCsv,
+    AMOUNT_HINT,
+    parseAmount,
   } from "./portfolio";
   import Help from "./components/Help.svelte";
   import AnalysisResults from "./components/AnalysisResults.svelte";
@@ -48,7 +51,9 @@
   let inputErrors: Record<string, string> = {};
   let portfolio = emptyPortfolio();
   let ticker = "";
-  let value: number | null | undefined;
+  let valueText = "";
+  let valueError = "";
+  let tickerError = "";
   let unsaved = false;
   const lifecycle = createAnalysisLifecycle(getHistory);
   let lookbackYears: LookbackYears = 3;
@@ -119,13 +124,23 @@
     };
   });
   function addHolding() {
-    const result = session.add(ticker, value, (symbol) =>
-      confirm(`Replace the ${symbol} holding value?`),
+    const symbol = normaliseTicker(market, ticker);
+    const amount = parseAmount(valueText);
+    tickerError = isTicker(market, symbol)
+      ? ""
+      : `Enter a valid ${market.name} ticker, like STX40.`;
+    valueError = amount === undefined ? AMOUNT_HINT : "";
+    if (tickerError || amount === undefined) {
+      document.getElementById(tickerError ? "holding-ticker" : "holding-value")?.focus();
+      return;
+    }
+    const result = session.add(ticker, amount, (held) =>
+      confirm(`Replace the ${held} holding value?`),
     );
     if (result.status === "invalid") message = result.message;
     if (!applied(result)) return;
     ticker = "";
-    value = undefined;
+    valueText = "";
   }
   function updateHoldingValue(symbol: string, amount: number | null) {
     return applied(session.updateValue(symbol, amount));
@@ -138,7 +153,7 @@
     if (result) applied(result);
   }
   function updateField(input: HTMLInputElement, field: EditableField) {
-    const result = session.edit(field, { text: input.value, badInput: input.validity.badInput });
+    const result = session.edit(field, { text: input.value });
     inputErrors = { ...inputErrors, [field]: result.status === "invalid" ? result.message : "" };
     applied(result);
   }
@@ -253,14 +268,23 @@
                       addHolding();
                     }}
                   >
-                    <TextInput id="holding-ticker" labelText="Ticker" bind:value={ticker} />
+                    <TextInput
+                      id="holding-ticker"
+                      labelText="Ticker"
+                      invalid={!!tickerError}
+                      invalidText={tickerError}
+                      bind:value={ticker}
+                      on:input={() => (tickerError = "")}
+                    />
                     <TextInput
                       id="holding-value"
                       labelText="Value ({market.currency})"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      bind:value
+                      inputmode="decimal"
+                      autocomplete="off"
+                      invalid={!!valueError}
+                      invalidText={valueError}
+                      bind:value={valueText}
+                      on:input={() => (valueError = "")}
                     />
                     <Button type="submit" icon={Add}>Add holding</Button>
                   </form>

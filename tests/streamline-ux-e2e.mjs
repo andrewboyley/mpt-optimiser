@@ -81,7 +81,7 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement.id), "edit-BBB");
     await input.fill("-1");
     await page.keyboard.press("Enter");
-    await page.getByText("Enter a value of 0 or more.").waitFor();
+    await page.getByText("Enter the value like 1234.50.").waitFor();
     assert.equal((await saved(page)).holdings[1].value, 10, "invalid edit keeps the saved value");
     await page.keyboard.press("Escape");
     assert.equal(await input.count(), 0, "Escape cancels the edit");

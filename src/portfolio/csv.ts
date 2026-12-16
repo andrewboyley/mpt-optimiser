@@ -3,11 +3,12 @@ import type { Holding } from "../analysis.ts";
 import type { Valid } from "./holdings.ts";
 import { defaultMarket } from "../market/default.ts";
 import { isTicker, normaliseTicker } from "../market/profile.ts";
-import { MAX_CSV_CHARS, MAX_HOLDINGS, parseAmount } from "./rules.ts";
+import { AMOUNT_HINT, MAX_CSV_CHARS, MAX_HOLDINGS, parseAmount } from "./rules.ts";
 
+// Prefix match so "Value (ZAR)" and "Ticker symbol" work; the first cell may be empty for ticker-indexed files.
 const isExpectedHeader = ([first, second]: string[]) =>
-  (first === "ticker" && (second === "value" || second === "amount")) ||
-  (first === "" && second === "amount");
+  (first.startsWith("ticker") && (second.startsWith("value") || second.startsWith("amount"))) ||
+  (first === "" && second.startsWith("amount"));
 
 /** Parses the whole file before any holding is returned, so a bad row never leaves a partial import. */
 export function parseHoldingsCsv(text: string): Valid<Holding[]> {
@@ -16,35 +17,43 @@ export function parseHoldingsCsv(text: string): Valid<Holding[]> {
       ok: false,
       message: `The CSV is too large; the limit is ${MAX_CSV_CHARS} characters.`,
     };
-  const parsed = Papa.parse<string[]>(text, { delimiter: "," });
+  // Spreadsheets in comma-decimal locales export semicolons; a header with only semicolons means that.
+  const firstLine = text.replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0];
+  const delimiter = firstLine.includes(";") && !firstLine.includes(",") ? ";" : ",";
+  const parsed = Papa.parse<string[]>(text, { delimiter });
   if (parsed.errors.some((error) => error.type === "Quotes"))
     return { ok: false, message: "Malformed CSV quoting." };
-  const rows = parsed.data;
-  const last = rows.at(-1);
-  if (last?.length === 1 && last[0] === "") rows.pop();
-  const header = rows.shift()?.map((cell) => cell.trim().toLowerCase());
+  const numbered = parsed.data
+    .map((cells, index) => ({ cells, line: index + 1 }))
+    .filter(({ cells }) => !(cells.length === 1 && cells[0].trim() === ""));
+  const header = numbered.shift()?.cells.map((cell) => cell.trim().toLowerCase());
   if (header?.length !== 2 || !isExpectedHeader(header))
     return { ok: false, message: "Expected ticker,value or a ticker-indexed amount CSV." };
-  if (rows.length > MAX_HOLDINGS)
+  if (numbered.length > MAX_HOLDINGS)
     return {
       ok: false,
       message: `The CSV has too many rows; the limit is ${MAX_HOLDINGS} holdings.`,
     };
   const seen = new Set<string>();
   const holdings: Holding[] = [];
-  for (const [index, cells] of rows.entries()) {
-    const ticker = normaliseTicker(cells[0] ?? "");
-    const value = parseAmount(cells[1]?.trim() ?? "");
-    if (
-      cells.length !== 2 ||
-      !isTicker(defaultMarket, ticker) ||
-      value === undefined ||
-      seen.has(ticker)
-    )
-      return {
-        ok: false,
-        message: `Invalid or duplicate holding on row ${index + 2}. Amounts are plain numbers with up to two decimals, at most ${defaultMarket.maxAmount.toLocaleString("en-US")} ${defaultMarket.currency}.`,
-      };
+  for (const { cells, line } of numbered) {
+    const fail = (reason: string): Valid<Holding[]> => ({
+      ok: false,
+      message: `Row ${line}: ${reason} Nothing was imported.`,
+    });
+    if (cells.length !== 2)
+      return fail(
+        `expected a ticker and a value. Put a decimal comma in quotes, like "1234,50", or use semicolons.`,
+      );
+    const ticker = normaliseTicker(defaultMarket, cells[0]);
+    if (!isTicker(defaultMarket, ticker))
+      return fail(`"${cells[0].trim()}" is not a valid ${defaultMarket.name} ticker.`);
+    if (seen.has(ticker)) return fail(`${ticker} is listed twice.`);
+    const value = parseAmount(cells[1].trim());
+    if (value === undefined)
+      return fail(
+        `"${cells[1].trim()}" is not a valid value. ${AMOUNT_HINT} At most ${defaultMarket.maxAmount.toLocaleString("en-US")} ${defaultMarket.currency}.`,
+      );
     seen.add(ticker);
     holdings.push({ ticker, value });
   }

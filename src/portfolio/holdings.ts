@@ -10,7 +10,7 @@ export const INVALID_HOLDING_MESSAGE = `Enter a valid ${defaultMarket.name} tick
 export const emptyPortfolio = (): Portfolio => ({ holdings: [], cashToInvest: 0 });
 
 export const hasHolding = (portfolio: Portfolio, ticker: string) =>
-  portfolio.holdings.some((h) => h.ticker === normaliseTicker(ticker));
+  portfolio.holdings.some((h) => h.ticker === normaliseTicker(defaultMarket, ticker));
 
 const withHoldings = (portfolio: Portfolio, holdings: Holding[]): Portfolio => ({
   ...portfolio,
@@ -23,7 +23,7 @@ export function addHolding(
   tickerInput: string,
   amount: number | null | undefined,
 ): Valid<Portfolio> {
-  const ticker = normaliseTicker(tickerInput);
+  const ticker = normaliseTicker(defaultMarket, tickerInput);
   if (!isTicker(defaultMarket, ticker) || !isAmount(amount))
     return { ok: false, message: INVALID_HOLDING_MESSAGE };
   if (!hasHolding(portfolio, ticker) && portfolio.holdings.length >= MAX_HOLDINGS)
@@ -47,12 +47,15 @@ export function updateHolding(
   amount: number | null | undefined,
 ): Valid<Portfolio> {
   if (!hasHolding(portfolio, tickerInput))
-    return { ok: false, message: `${normaliseTicker(tickerInput)} is not in this portfolio.` };
+    return {
+      ok: false,
+      message: `${normaliseTicker(defaultMarket, tickerInput)} is not in this portfolio.`,
+    };
   return addHolding(portfolio, tickerInput, amount);
 }
 
 export function removeHolding(portfolio: Portfolio, tickerInput: string): Valid<Portfolio> {
-  const ticker = normaliseTicker(tickerInput);
+  const ticker = normaliseTicker(defaultMarket, tickerInput);
   if (!hasHolding(portfolio, ticker))
     return { ok: false, message: `${ticker} is not in this portfolio.` };
   return {

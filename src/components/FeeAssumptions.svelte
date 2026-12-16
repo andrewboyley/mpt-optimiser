@@ -9,31 +9,28 @@
   export let errors: Record<string, string>;
   export let onInput: (input: HTMLInputElement, field: FeeField) => void;
 
-  const fields: { field: FeeField; id: string; label: string; step: string }[] = [
-    { field: "buyFee", id: "buy-fee-rate", label: "Buy fee (%)", step: "any" },
+  const fields: { field: FeeField; id: string; label: string }[] = [
+    { field: "buyFee", id: "buy-fee-rate", label: "Buy fee (%)" },
     {
       field: "buyMinimum",
       id: "buy-fee-minimum",
       label: `Buy minimum fee (${defaultMarket.currency})`,
-      step: "0.01",
     },
-    { field: "sellFee", id: "sell-fee-rate", label: "Sell fee (%)", step: "any" },
+    { field: "sellFee", id: "sell-fee-rate", label: "Sell fee (%)" },
     {
       field: "sellMinimum",
       id: "sell-fee-minimum",
       label: `Sell minimum fee (${defaultMarket.currency})`,
-      step: "0.01",
     },
   ];
 </script>
 
 <FormGroup legendText="Your rates">
   <div class="fee-grid">
-    {#each fields as { field, id, label, step } (field)}
+    {#each fields as { field, id, label } (field)}
       <NumberField
         {id}
         labelText={label}
-        {step}
         value={fees[field] ?? ""}
         invalidText={errors[field] ?? ""}
         onInput={(input) => onInput(input, field)}

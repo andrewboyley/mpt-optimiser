@@ -15,10 +15,27 @@ export const isAmount = (value: unknown): value is number =>
 export const isFeeRate = (value: unknown): value is number =>
   isAmount(value) && value <= MAX_FEE_RATE_PERCENT;
 
-const PLAIN_AMOUNT = /^\d+(\.\d{1,2})?$/;
+export const AMOUNT_HINT = "Enter the value like 1234.50.";
 
-/** Parses typed or imported amount text: plain decimals only, no hex, binary, exponent or sign. */
+// Digits, optionally grouped in threes by spaces (space, no-break space, narrow no-break space), then one . or , decimal point.
+const DECIMAL = /^(\d{1,3}(?:[ \u00A0\u202F]\d{3})+|\d+)(?:[.,](\d*))?$/;
+
+/**
+ * The one reader for typed or imported numbers. A dot or a comma is the decimal point and spaces group
+ * thousands. Text that mixes dot and comma ("1,234.50", "1.234,50"), a comma followed by exactly three
+ * digits ("1,234"), a sign, an exponent or a currency prefix ("R8000") is refused, never reinterpreted.
+ */
+export const parseDecimal = (text: string, maxDecimals = 2): number | undefined => {
+  const match = DECIMAL.exec(text.trim());
+  if (!match) return undefined;
+  const [, whole, fraction = ""] = match;
+  if (fraction.length > maxDecimals || (text.includes(",") && fraction.length === 3))
+    return undefined;
+  return Number(`${whole.replace(/\s/g, "")}.${fraction || "0"}`);
+};
+
+/** A money amount: `parseDecimal` within the market's cap. */
 export const parseAmount = (text: string): number | undefined => {
-  const value = PLAIN_AMOUNT.test(text) ? Number(text) : NaN;
+  const value = parseDecimal(text);
   return isAmount(value) ? value : undefined;
 };

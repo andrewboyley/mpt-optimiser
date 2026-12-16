@@ -9,6 +9,7 @@ import {
   restoreHolding,
   updateHolding,
 } from "./holdings.ts";
+import { defaultMarket } from "../market/default.ts";
 import { normaliseTicker } from "../market/profile.ts";
 import type { PortfolioStorage, SaveOutcome } from "./store.ts";
 
@@ -50,7 +51,7 @@ export class PortfolioSession {
   ): EditResult {
     const added = addHolding(this.portfolio, ticker, amount);
     if (!added.ok) return { status: "invalid", message: added.message };
-    const symbol = normaliseTicker(ticker);
+    const symbol = normaliseTicker(defaultMarket, ticker);
     if (hasHolding(this.portfolio, symbol) && !confirmReplace(symbol))
       return { status: "declined" };
     return this.commit(added.value);

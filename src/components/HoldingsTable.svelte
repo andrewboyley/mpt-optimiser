@@ -3,7 +3,7 @@
     Button,
     DataTable,
     Modal,
-    NumberInput,
+    TextInput,
     Toolbar,
     ToolbarContent,
     ToolbarMenu,
@@ -14,6 +14,7 @@
   import { tick } from "svelte";
   import type { Holding } from "../analysis";
   import { formatGrouped } from "../format";
+  import { AMOUNT_HINT, parseAmount } from "../portfolio";
 
   export let holdings: Holding[];
   export let currency: string;
@@ -23,32 +24,38 @@
   export let onClear: () => void;
 
   let editing: string | undefined;
-  let draft: number | null = null;
+  let draft = "";
   let error = "";
   let input: HTMLInputElement | null = null;
   let confirmClear = false;
 
   async function edit(holding: Holding) {
     editing = holding.ticker;
-    draft = holding.value;
+    draft = String(holding.value);
     error = "";
     await tick();
     input?.focus();
   }
-  function cancel() {
+  /** Closes the editor; `restoreFocus` returns focus to the row's Edit button so it is not lost to the page. */
+  async function cancel(restoreFocus = false) {
+    const ticker = editing;
     editing = undefined;
     error = "";
+    if (!restoreFocus) return;
+    await tick();
+    document.getElementById(`edit-button-${ticker}`)?.focus();
   }
-  function commit() {
+  function commit(viaKeyboard = false) {
     if (!editing) return;
-    if (onUpdate(editing, draft)) cancel();
-    else error = "Enter a value of 0 or more.";
+    const amount = parseAmount(draft);
+    if (amount !== undefined && onUpdate(editing, amount)) cancel(viaKeyboard);
+    else error = AMOUNT_HINT;
   }
   function keydown(event: KeyboardEvent) {
     if (event.key === "Enter") {
       event.preventDefault();
-      commit();
-    } else if (event.key === "Escape") cancel();
+      commit(true);
+    } else if (event.key === "Escape") cancel(true);
   }
 </script>
 
@@ -73,13 +80,11 @@
   <svelte:fragment slot="cell" let:row let:cell>
     {#if cell.key === "value"}
       {#if editing === row.id}
-        <NumberInput
+        <TextInput
           id="edit-{row.id}"
           size="sm"
-          min={0}
-          step={0.01}
-          hideSteppers
-          allowEmpty
+          inputmode="decimal"
+          autocomplete="off"
           hideLabel
           labelText="Value of {row.id}"
           bind:value={draft}
@@ -87,7 +92,7 @@
           invalid={!!error}
           invalidText={error}
           on:keydown={keydown}
-          on:blur={commit}
+          on:blur={() => commit()}
         />
       {:else}
         <span class="numeric">{formatGrouped(Number(cell.value))}</span>
@@ -98,6 +103,7 @@
           kind="ghost"
           size="sm"
           icon={Edit}
+          id="edit-button-{row.id}"
           iconDescription="Edit {row.id} value"
           tooltipPosition="left"
           on:click={() => edit(row)}

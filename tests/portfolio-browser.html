@@ -126,12 +126,12 @@
           assert(holds("ETF5IT", "321.00"), "cancelled import must preserve holdings");
           await upload("ticker,amount\nSTXEMG,-1\n", true);
           assert(
-            doc().body.textContent.includes("row 2") && holds("ETF5IT", "321.00"),
+            doc().body.textContent.includes("Row 2") && holds("ETF5IT", "321.00"),
             "invalid CSV must preserve holdings",
           );
           await upload("ticker,value\nSTXWDM,22\n../UNKNOWN,12\n", true);
           assert(
-            doc().body.textContent.includes("row 3") && holds("ETF5IT", "321.00"),
+            doc().body.textContent.includes("Row 3") && holds("ETF5IT", "321.00"),
             "whole file must validate before replacement",
           );
           await upload("ticker,amount\nSTXNDQ,999\n", true);

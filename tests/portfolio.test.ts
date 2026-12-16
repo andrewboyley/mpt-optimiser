@@ -97,14 +97,14 @@ test("csv parses both header styles, quoting, BOM and CRLF", () => {
 
 test("csv rejects bad files whole, naming the row", () => {
   const row = (text: string) => parseHoldingsCsv(text);
-  assert.match(String((row("ticker,amount\nSTXEMG,-1\n") as any).message), /row 2/);
-  assert.match(String((row("ticker,value\nSTXWDM,22\n../UNKNOWN,12\n") as any).message), /row 3/);
-  assert.match(String((row("ticker,value\nAAA,1\nAAA,2\n") as any).message), /row 3/);
-  assert.match(String((row("ticker,value\nAAA,1,2\n") as any).message), /row 2/);
-  assert.match(String((row("ticker,value\nAAA,\n") as any).message), /row 2/);
-  assert.match(String((row("ticker,value\nAAA,Infinity\n") as any).message), /row 2/);
+  assert.match(String((row("ticker,amount\nSTXEMG,-1\n") as any).message), /Row 2/);
+  assert.match(String((row("ticker,value\nSTXWDM,22\n../UNKNOWN,12\n") as any).message), /Row 3/);
+  assert.match(String((row("ticker,value\nAAA,1\nAAA,2\n") as any).message), /Row 3/);
+  assert.match(String((row("ticker,value\nAAA,1,2\n") as any).message), /Row 2/);
+  assert.match(String((row("ticker,value\nAAA,\n") as any).message), /Row 2/);
+  assert.match(String((row("ticker,value\nAAA,Infinity\n") as any).message), /Row 2/);
   assert.match(String((row('ticker,value\n"AAA,1\n') as any).message), /quoting/);
-  assert.match(String((row('ticker,value\nA"A,1\n') as any).message), /quoting|row 2/);
+  assert.match(String((row('ticker,value\nA"A,1\n') as any).message), /quoting|Row 2/);
   assert.match(String((row("symbol,value\nAAA,1\n") as any).message), /Expected/);
   assert.match(String((row("") as any).message), /Expected/);
 });
@@ -286,7 +286,7 @@ test("restoreHolding puts a removed holding back at its old position", () => {
 
 test("field edits refuse values that decode would reject, so a saved record always reloads", () => {
   const start = { holdings: [], cashToInvest: 5, buyFee: 0.4 };
-  const typed = (text: string, badInput = false) => ({ text, badInput });
+  const typed = (text: string) => ({ text });
   for (const [field, text] of [
     ["buyFee", "150"],
     ["sellFee", "100.5"],
@@ -300,7 +300,7 @@ test("field edits refuse values that decode would reject, so a saved record alwa
     assert.equal(edit.ok, false, `${field} ${text}`);
     assert.match(edit.ok ? "" : edit.message, /The previous saved value is unchanged\./);
   }
-  assert.equal(editField(start, "buyFee", typed("1", true)).ok, false);
+  assert.equal(editField(start, "buyFee", typed("1x")).ok, false);
   const accepted = editField(start, "buyFee", typed("100"));
   assert.ok(accepted.ok);
   const backing = memoryStorage();
