@@ -201,3 +201,5 @@ pyrightconfig.json
 
 # Local Netlify folder
 .netlify
+
+.screenshots-*/
