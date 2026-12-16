@@ -343,9 +343,10 @@
                   {providerName} provider rights and adjusted-price accuracy remain release concerns.
                 </p>
                 <p class="bx--type-body-01 secondary">
-                  {market.name} session dates are checked against the bounded 2023–2027 calendar fixture.
-                  A missing latest completed session requires explicit stale opt-in; interior gaps still
-                  block analysis. Review the market-data policy before relying on an estimate.
+                  {market.name} session dates are checked against the exchange's public-holiday rules;
+                  a day no instrument has a price for counts as a closure. A missing latest completed
+                  session requires explicit stale opt-in; interior gaps still block analysis. Review the
+                  market-data policy before relying on an estimate.
                 </p>
                 <Select
                   id="analysis-window"

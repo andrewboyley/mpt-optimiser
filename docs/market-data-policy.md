@@ -4,16 +4,28 @@
 
 - Analysis requests exactly one or three calendar years; one year is explicit
   opt-in. A request is never shortened to make an incomplete series fit.
-- `src/jseCalendar.ts` contains XJSE sessions generated with
-  `exchange_calendars` 4.13.4 for the bounded calendar range
-  2023-01-01 through 2027-12-31. The fixture excludes three ad hoc closures
-  that the generated calendar treated as sessions: the JSE-declared
-  all-markets holiday on 2023-12-15 and the election holidays on
+- Sessions are computed at run time for any date, with no coverage end:
+  weekdays minus the South African public holidays from
+  [`date-holidays`](https://github.com/commenthol/date-holidays) (ISC code,
+  CC-BY-SA-4.0 holiday data; no JSE content is copied). Rules cover Easter-based
+  days and Sunday-to-Monday shifts. This reproduces the 1,249 sessions of the
+  former 2023–2027 table exactly. 24 and 31 December are shortened but still
+  sessions. The JSE rule set lives only in `src/market/calendars/jse.ts`.
+- Closures the library does not know yet correct themselves from price data. In
+  an analysis of two or more instruments, a rule-derived session that every
+  instrument lacks (after all have started and before the latest price) is an
+  exchange closure: it is dropped and listed in `closedDates`. A session missing
+  for only some instruments stays a per-instrument error and is never filled.
+  `adHocClosures` in the adapter holds decrees already known (2026-11-04, a
+  local election day,
+  [BROKSTOCK](https://brokstock.co.za/news/trading-schedule-change-on-election-day/));
+  the 2023-12-15 and
   [2024-05-29](https://www.gov.za/sites/default/files/gcis_document/202402/50165pr157.pdf)
-  and 2026-11-04.
-  BROKSTOCK confirmed the JSE
-  [2024 closure](https://brokstock.co.za/analytics/reviews/trading-schedule-change-due-to-public-holiday/)
-  and [2026 closure](https://brokstock.co.za/news/trading-schedule-change-on-election-day/).
+  closures are in the library data.
+- Limit: a single-instrument analysis cannot tell a closure from a data gap. It
+  fails closed with a message naming the missing session and never infers a
+  closure. Also, a closure on the latest completed session shows as a stale
+  feed until the next session is priced.
 - The aligned return count is derived from every expected XJSE session strictly
   after the requested calendar-year start through the selected effective end.
   No percentage tolerance or guessed minimum return count is used.
@@ -23,10 +35,6 @@
   interior date rejects the analysis; stale selection does not waive an
   interior gap. A price on a non-session date is ignored (the calendar, not the
   provider, decides which days are sessions) and reported in `ignoredDates`.
-- The calendar fixture ends on 2027-12-31. Analysis whose required start or
-  current date falls outside the fixture range fails closed. Extend the
-  fixture only after updating it from a maintained XJSE calendar source and
-  checking against the JSE's published market calendar.
 
 ## Completed sessions and provider publication
 
@@ -60,17 +68,11 @@ and all JSE markets were closed. The same-day closing schedule notices for
 2023 and 2024 distinguish shortened sessions from closed days; an early close
 is still an expected daily session.
 
-`exchange_calendars` is a maintained, Apache-2.0 reference/generation tool,
-not an exchange guarantee. Its own documentation says calendars may be
-inaccurate outside defined bounds and gives no accuracy guarantee. XJSE has no
-declared bounds in version 4.13.4, so this project imposes the narrower,
-explicit 2023–2027 fixture range rather than trusting arbitrary generated
-years. The 2027 range was generated through its full year from XJSE rules and
-checked against the JSE's published 2027 calendar. The XJSE source also warns
-that ad-hoc holidays may need manual
-correction; the 2023-12-15 JSE notice demonstrates that limitation. The fixture
-is therefore versioned, bounded evidence, not a claim that third-party
-calendar data is authoritative or future-proof.
+The public-holiday data is a maintained community source, not an exchange
+guarantee. A holiday decreed after the installed library version is absent until
+the data self-corrects from prices (above) or the dependency is updated. The
+former `exchange_calendars` XJSE table missed three ad hoc closures (2023-12-15,
+2024-05-29, 2026-11-04) and was replaced.
 
 Ticker identifiers are validated syntactically and resolved only when Yahoo
 returns matching `.JO` metadata for the JSE, ZAc/ZAR, and

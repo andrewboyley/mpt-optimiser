@@ -1,6 +1,7 @@
-import { isIsoDate, localDate } from "./market/dates.ts";
+import { addDays, isIsoDate, localDate } from "./market/dates.ts";
 import type { MarketProfile } from "./market/profile.ts";
 import { parseHistorySeries, type HistorySeries } from "./market/series-rule.ts";
+import { sessionsBetween } from "./market/sessions.ts";
 import { StaleHistoryError } from "./stale-history-error.ts";
 
 export type LookbackYears = 1 | 3;
@@ -21,6 +22,8 @@ export type AlignedHistory = {
   stale: boolean;
   /** Provider dates inside the window that are not calendar sessions; left out of the returns. */
   ignoredDates: Record<string, string[]>;
+  /** Rule-derived sessions with no price for any instrument; treated as exchange closures and dropped. */
+  closedDates: string[];
 };
 
 const addYears = (date: string, years: number) => {
@@ -35,18 +38,11 @@ export function alignHistory(
   years: LookbackYears,
   { market, today = localDate(market.calendar.timezone), allowStale = false }: AlignmentOptions,
 ): AlignedHistory {
-  const { name, timezone, coverage, sessions } = market.calendar;
+  const { name, timezone } = market.calendar;
   const assets = Object.keys(seriesByAsset);
   if (!assets.length || ![1, 3].includes(years))
     throw new Error("Choose a supported one- or three-year history window.");
   if (!isIsoDate(today)) throw new Error(`Invalid ${timezone} analysis date.`);
-  if (today > coverage.end)
-    throw new Error(`No confirmed ${name} calendar is available after ${coverage.end}.`);
-
-  const expectedSessions = sessions.filter((date) => date < today);
-  const latestExpectedSession = expectedSessions.at(-1);
-  if (!latestExpectedSession)
-    throw new Error(`No confirmed ${name} session calendar before ${today}.`);
 
   const observations = assets.map((asset) => {
     let series: HistorySeries;
@@ -60,6 +56,27 @@ export function alignHistory(
     );
   });
 
+  const priced = observations.map((prices) => [...prices.keys()]);
+  if (priced.some((dates) => !dates.length))
+    throw new Error(`No ${name} prices exist before ${today}.`);
+  const firstDay = priced.map((dates) => dates[0]).sort();
+  const lastDay = priced.map((dates) => dates.at(-1)!).sort();
+  const ruleSessions = sessionsBetween(market.calendar, firstDay[0], addDays(today, -1));
+  // A session no instrument priced, once all have started and while any still trades afterwards, is a
+  // closure the rules do not know yet. A lone instrument cannot tell a closure from a gap: it fails closed.
+  const closedDates =
+    assets.length > 1
+      ? ruleSessions.filter(
+          (date) =>
+            date > firstDay.at(-1)! &&
+            date < lastDay.at(-1)! &&
+            observations.every((p) => !p.has(date)),
+        )
+      : [];
+  const expectedSessions = ruleSessions.filter((date) => !closedDates.includes(date));
+  const latestExpectedSession = expectedSessions.at(-1);
+  if (!latestExpectedSession) throw new Error(`No ${name} session is expected before ${today}.`);
+
   const commonSessions = expectedSessions.filter((date) =>
     observations.every((prices) => prices.has(date)),
   );
@@ -72,14 +89,10 @@ export function alignHistory(
     );
 
   const startDate = addYears(endDate, years);
-  if (startDate < coverage.start || endDate > coverage.end)
-    throw new Error(
-      `The selected ${years}-year window is outside confirmed ${name} calendar coverage (${coverage.start} to ${coverage.end}).`,
-    );
   const boundaryDate = expectedSessions.filter((date) => date <= startDate).at(-1);
   if (!boundaryDate)
     throw new Error(
-      `No confirmed prior ${name} session is available for the ${startDate} window boundary.`,
+      `No ${name} session before the ${startDate} window boundary has price data; the history is too short.`,
     );
   const returnDates = expectedSessions.filter((date) => date > startDate && date <= endDate);
   const dates = [boundaryDate, ...returnDates];
@@ -97,7 +110,10 @@ export function alignHistory(
     const missing = dates.find((date) => !prices.has(date));
     if (missing)
       throw new Error(
-        `${asset} is missing expected ${name} session ${missing} inside the selected window.`,
+        `${asset} is missing expected ${name} session ${missing} inside the selected window.` +
+          (assets.length === 1
+            ? " A single instrument cannot show whether that day was an exchange closure or a data gap."
+            : ""),
       );
   }
 
@@ -120,5 +136,6 @@ export function alignHistory(
     boundaryDate,
     stale,
     ignoredDates,
+    closedDates,
   };
 }
