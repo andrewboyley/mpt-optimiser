@@ -81,7 +81,7 @@ try {
     await page.getByLabel("Ticker").fill("NPN");
     await page.getByLabel("Value (ZAR)").fill("500");
     await page.getByRole("button", { name: "Add holding" }).click();
-    await page.getByText("NPN: 500 ZAR").waitFor();
+    await page.getByRole("row", { name: /NPN 500.00/ }).waitFor();
     await page.getByLabel("Ticker").fill("../BAD");
     await page.getByRole("button", { name: "Add holding" }).click();
     await page.getByText("valid JSE ticker").waitFor();

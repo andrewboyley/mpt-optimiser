@@ -5,6 +5,7 @@ export {
   emptyPortfolio,
   hasHolding,
   removeHolding,
+  restoreHolding,
   replaceHoldings,
   setCashToInvest,
   updateHolding,

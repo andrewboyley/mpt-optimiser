@@ -4,8 +4,6 @@
     AccordionItem,
     Button,
     Content,
-    ContainedList,
-    ContainedListItem,
     FileUploaderButton,
     Header,
     InlineLoading,
@@ -34,11 +32,16 @@
     hasHolding,
     holdingsCsv,
     parseHoldingsCsv,
+    removeHolding,
     replaceHoldings,
+    restoreHolding,
     setCashToInvest,
+    updateHolding,
   } from "./portfolio";
   import AnalysisResults from "./components/AnalysisResults.svelte";
   import FeeAssumptions from "./components/FeeAssumptions.svelte";
+  import HoldingsTable from "./components/HoldingsTable.svelte";
+  import UndoNotice from "./components/UndoNotice.svelte";
   import NumberField from "./components/NumberField.svelte";
   const store = new PortfolioStorage(browserStorage());
   let storageError = "";
@@ -52,6 +55,7 @@
   let lookbackYears: LookbackYears = 3;
   let importFiles: File[] = [];
   let feesOpen = false;
+  let removed: { holding: Portfolio["holdings"][number]; index: number } | undefined;
 
   function publish() {
     window.dispatchEvent(
@@ -94,6 +98,27 @@
     portfolio = added.value;
     ticker = "";
     value = undefined;
+    save();
+  }
+  function updateHoldingValue(symbol: string, amount: number | null) {
+    const updated = updateHolding(portfolio, symbol, amount);
+    if (!updated.ok) return false;
+    portfolio = updated.value;
+    save();
+    return true;
+  }
+  function removeHoldingRow(symbol: string) {
+    const index = portfolio.holdings.findIndex((h) => h.ticker === symbol);
+    const next = removeHolding(portfolio, symbol);
+    if (!next.ok) return;
+    removed = { holding: portfolio.holdings[index], index };
+    portfolio = next.value;
+    save();
+  }
+  function undoRemove() {
+    if (!removed) return;
+    portfolio = restoreHolding(portfolio, removed.holding, removed.index);
+    removed = undefined;
     save();
   }
   function updateCashToInvest(input: HTMLInputElement) {
@@ -241,16 +266,25 @@
                     />
                     <Button type="submit" icon={Add}>Add holding</Button>
                   </form>
-                  {#if portfolio.holdings.length}
-                    <ContainedList labelText="Current holdings" size="sm">
-                      {#each portfolio.holdings as holding (holding.ticker)}
-                        <ContainedListItem
-                          >{holding.ticker}: {holding.value} {market.currency}</ContainedListItem
-                        >
-                      {/each}
-                    </ContainedList>
-                  {:else}
-                    <p class="bx--type-body-01 secondary">No holdings yet.</p>
+                  <HoldingsTable
+                    holdings={portfolio.holdings}
+                    currency={market.currency}
+                    onUpdate={updateHoldingValue}
+                    onRemove={removeHoldingRow}
+                    onClear={() => {
+                      removed = undefined;
+                      portfolio = replaceHoldings(portfolio, []);
+                      save();
+                    }}
+                  />
+                  {#if removed}
+                    {#key removed}
+                      <UndoNotice
+                        message="Removed {removed.holding.ticker}."
+                        onUndo={undoRemove}
+                        onClose={() => (removed = undefined)}
+                      />
+                    {/key}
                   {/if}
                   <div class="button-row">
                     <FileUploaderButton
@@ -270,16 +304,6 @@
                         download="holdings.csv">Export holdings CSV</Button
                       >
                     {/if}
-                    <Button
-                      kind="danger-tertiary"
-                      disabled={!portfolio.holdings.length}
-                      on:click={() => {
-                        if (confirm("Clear all holdings in this portfolio?")) {
-                          portfolio = replaceHoldings(portfolio, []);
-                          save();
-                        }
-                      }}>Clear holdings</Button
-                    >
                   </div>
                 </Stack>
               </section>

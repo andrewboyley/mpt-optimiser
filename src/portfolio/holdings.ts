@@ -64,6 +64,13 @@ export function removeHolding(portfolio: Portfolio, tickerInput: string): Valid<
   };
 }
 
+/** Puts a removed holding back at its old position (clamped), or replaces one added since. */
+export function restoreHolding(portfolio: Portfolio, holding: Holding, index: number): Portfolio {
+  const others = portfolio.holdings.filter((h) => h.ticker !== holding.ticker);
+  others.splice(Math.min(Math.max(index, 0), others.length), 0, holding);
+  return withHoldings(portfolio, others);
+}
+
 export const replaceHoldings = (portfolio: Portfolio, holdings: Holding[]): Portfolio =>
   withHoldings(portfolio, holdings);
 

@@ -78,7 +78,7 @@ try {
     mimeType: "text/csv",
     buffer: Buffer.from("ticker,value\nSTX40,900\n"),
   });
-  await page.getByText("STX40: 900 ZAR").waitFor();
+  await page.getByRole("row", { name: /STX40 900.00/ }).waitFor();
   release();
   await page.getByText("Fetching market history").waitFor({ state: "detached" });
 

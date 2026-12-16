@@ -9,6 +9,7 @@ import {
   memoryStorage,
   parseHoldingsCsv,
   removeHolding,
+  restoreHolding,
   setCashToInvest,
   updateHolding,
   type KeyValueStore,
@@ -261,4 +262,23 @@ test("csv export neutralises formula-prefixed cells", () => {
     const line = holdingsCsv([{ ticker: `${lead}CMD`, value: 1 }]).split("\n")[1];
     assert.match(line, /^"?'/, JSON.stringify(lead));
   }
+});
+
+test("restoreHolding puts a removed holding back at its old position", () => {
+  const start = {
+    ...emptyPortfolio(),
+    holdings: [
+      { ticker: "AAA", value: 1 },
+      { ticker: "BBB", value: 2 },
+      { ticker: "CCC", value: 3 },
+    ],
+  };
+  const removed = removeHolding(start, "BBB");
+  assert.ok(removed.ok);
+  assert.deepEqual(restoreHolding(removed.value, { ticker: "BBB", value: 2 }, 1), start);
+  const last = restoreHolding(removed.value, { ticker: "BBB", value: 2 }, 99);
+  assert.deepEqual(
+    last.holdings.map((h) => h.ticker),
+    ["AAA", "CCC", "BBB"],
+  );
 });

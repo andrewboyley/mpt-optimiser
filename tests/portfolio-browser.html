@@ -52,6 +52,11 @@
         await wait();
         frame.contentWindow.confirm = original;
       };
+      const holds = (ticker, value) =>
+        [...doc().querySelectorAll("tbody tr")].some((row) => {
+          const cells = [...row.querySelectorAll("td")].map((c) => c.textContent.trim());
+          return cells[0] === ticker && cells[1] === value;
+        });
       const assert = (condition, message) => {
         if (!condition) throw Error(message);
       };
@@ -78,10 +83,7 @@
             store().getItem("portfolio-ZAR") && store().getItem("portfolio-TFSA"),
             "declining reset must preserve both legacy records",
           );
-          assert(
-            !doc().body.textContent.includes("ETF5IT: 100"),
-            "legacy records must not silently merge",
-          );
+          assert(!holds("ETF5IT", "100.00"), "legacy records must not silently merge");
           assert(
             !doc().body.textContent.includes("Account"),
             "single portfolio must not expose account selection",
@@ -103,24 +105,15 @@
               frame.contentWindow.__latestPortfolio?.buyFee === 0.25,
             "portfoliochange must expose the current portfolio shape",
           );
-          assert(
-            doc().body.textContent.includes("ETF5IT: 1200"),
-            "supported ticker must be addable",
-          );
+          assert(holds("ETF5IT", "1,200.00"), "supported ticker must be addable");
           await set("Ticker", "STXNDQ");
           await set("Value", "333");
           await click("Add holding");
-          assert(
-            doc().body.textContent.includes("STXNDQ: 333"),
-            "supported ETF tickers must be accepted",
-          );
+          assert(holds("STXNDQ", "333.00"), "supported ETF tickers must be accepted");
           await set("Ticker", "UNKNOWN");
           await set("Value", "27");
           await click("Add holding");
-          assert(
-            doc().body.textContent.includes("UNKNOWN: 27"),
-            "valid user-entered JSE ticker must be addable",
-          );
+          assert(holds("UNKNOWN", "27.00"), "valid user-entered JSE ticker must be addable");
           await set("Ticker", "../BAD");
           await click("Add holding");
           assert(
@@ -128,26 +121,17 @@
             "malformed ticker must be rejected",
           );
           await upload("ticker,value\nETF5IT,321\nSTX40,44\n", true);
-          assert(
-            doc().body.textContent.includes("ETF5IT: 321") &&
-              doc().body.textContent.includes("STX40: 44"),
-            "current CSV must import",
-          );
+          assert(holds("ETF5IT", "321.00") && holds("STX40", "44.00"), "current CSV must import");
           await upload("ticker,amount\nSTXEMG,99\n", false);
-          assert(
-            doc().body.textContent.includes("ETF5IT: 321"),
-            "cancelled import must preserve holdings",
-          );
+          assert(holds("ETF5IT", "321.00"), "cancelled import must preserve holdings");
           await upload("ticker,amount\nSTXEMG,-1\n", true);
           assert(
-            doc().body.textContent.includes("row 2") &&
-              doc().body.textContent.includes("ETF5IT: 321"),
+            doc().body.textContent.includes("row 2") && holds("ETF5IT", "321.00"),
             "invalid CSV must preserve holdings",
           );
           await upload("ticker,value\nSTXWDM,22\n../UNKNOWN,12\n", true);
           assert(
-            doc().body.textContent.includes("row 3") &&
-              doc().body.textContent.includes("ETF5IT: 321"),
+            doc().body.textContent.includes("row 3") && holds("ETF5IT", "321.00"),
             "whole file must validate before replacement",
           );
           await upload("ticker,amount\nSTXNDQ,999\n", true);
@@ -157,7 +141,7 @@
           const csv = await (await fetch(link.href)).text();
           assert(csv.trim() === "ticker,value\nSTXNDQ,999", "export must use current format");
           await upload(csv, true);
-          assert(doc().body.textContent.includes("STXNDQ: 999"), "current export must round-trip");
+          assert(holds("STXNDQ", "999.00"), "current export must round-trip");
           setRapidly("Cash to invest", ["251", "252", "253"]);
           await wait();
           assert(
@@ -187,24 +171,23 @@
           frame.contentWindow.location.reload();
           await new Promise((resolve) => (frame.onload = resolve));
           await wait();
-          assert(doc().body.textContent.includes("STXNDQ: 999"), "holdings survive reload");
+          assert(holds("STXNDQ", "999.00"), "holdings survive reload");
           assert(field("Cash to invest").value === "253", "cash setting survives reload");
           assert(
             field("Buy fee (%)").value === "0.25" && field("Sell fee (%)").value === "0.5",
             "fee settings survive reload",
           );
-          frame.contentWindow.confirm = () => false;
-          await click("Clear holdings");
-          assert(
-            doc().body.textContent.includes("STXNDQ: 999"),
-            "cancelled clear preserves holdings",
-          );
-          frame.contentWindow.confirm = () => true;
-          await click("Clear holdings");
-          assert(
-            !doc().body.textContent.includes("STXNDQ: 999"),
-            "confirmed clear removes holdings",
-          );
+          const openClear = async () => {
+            doc().querySelector('[aria-label="Holdings actions"]').click();
+            await wait();
+            await click("Clear all holdings");
+          };
+          await openClear();
+          await click("Cancel");
+          assert(holds("STXNDQ", "999.00"), "cancelled clear preserves holdings");
+          await openClear();
+          await click("Clear all");
+          assert(!holds("STXNDQ", "999.00"), "confirmed clear removes holdings");
           store().setItem(
             "portfolio",
             JSON.stringify({
@@ -243,7 +226,7 @@
             "confirmed migration removes old records",
           );
           assert(
-            !doc().body.textContent.includes("ETF5IT: 1") && field("Cash to invest").value === "0",
+            !holds("ETF5IT", "1.00") && field("Cash to invest").value === "0",
             "confirmed migration starts empty",
           );
           result.textContent =
