@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { Button, DataTable, InlineNotification } from "carbon-components-svelte";
+  import { DataTable, InlineNotification } from "carbon-components-svelte";
   import { defaultMarket } from "../market/default.ts";
   import { formatAmount, type TradeReview } from "../trade-review.ts";
 
   export let review: TradeReview;
-  export let onSwitchToStandard: () => void;
 </script>
 
 <section aria-labelledby="proposed-trades">
@@ -19,9 +18,6 @@
       title="Trade plan unavailable:"
       subtitle={review.message}
     />
-    {#if review.offerStandardSwitch}
-      <Button kind="secondary" on:click={onSwitchToStandard}>Switch to Standard fees</Button>
-    {/if}
     <p class="bx--type-body-01">
       Any allocation shown below is a target only, not a trade recommendation.
     </p>

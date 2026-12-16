@@ -33,7 +33,6 @@ export type UnavailableTradeReview = {
   kind: "unavailable";
   /** Finished reason and next step, ready to show. */
   message: string;
-  offerStandardSwitch: boolean;
 };
 
 export type TradeReview = PlannedTradeReview | UnavailableTradeReview;
@@ -75,14 +74,9 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
   };
 }
 
-export function unavailableTradeReview(
-  reason: string,
-  nextStep: string,
-  offerStandardSwitch: boolean,
-): UnavailableTradeReview {
+export function unavailableTradeReview(reason: string, nextStep: string): UnavailableTradeReview {
   return {
     kind: "unavailable",
     message: `${reason.replace(/\.?$/, ".")} Next step: ${nextStep}`,
-    offerStandardSwitch,
   };
 }

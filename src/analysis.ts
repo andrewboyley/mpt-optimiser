@@ -1,15 +1,7 @@
 import { alignHistory, type LookbackYears } from "./alignment.ts";
 import { defaultMarket } from "./market/default.ts";
 import { reviewAllocation, type AllocationReview } from "./allocation-review.ts";
-import { bundledEasyEquitiesTariff } from "./fees/bundled-easyequities-tariff.ts";
-import {
-  checkPricing,
-  offersStandardSwitch,
-  profileLabel,
-  selectedProfile,
-  type FeeProfileId,
-  type FeeProfileSettings,
-} from "./fees/fee-profile.ts";
+import { checkPricing, type FeeProfileSettings } from "./fees/fee-profile.ts";
 import type { HistoryResult } from "./history.ts";
 import { optimiseHrp } from "./hrp.ts";
 import { StaleHistoryError } from "./stale-history-error.ts";
@@ -17,7 +9,10 @@ import { planTrades, type TradePlanInput } from "./trade-plan.ts";
 import { buildTradeReview, unavailableTradeReview, type TradeReview } from "./trade-review.ts";
 
 export type Holding = { ticker: string; value: number };
-export type Portfolio = FeeProfileSettings & { holdings: Holding[]; cashToInvest: number };
+export type Portfolio = FeeProfileSettings & {
+  holdings: Holding[];
+  cashToInvest: number;
+};
 
 export type AnalysisOptions = {
   lookbackYears: LookbackYears;
@@ -33,9 +28,6 @@ export type Analysis = {
   tradeReview: TradeReview;
   /** Absent when the weights were calculated but trades could not be planned. */
   review?: AllocationReview;
-  profile: FeeProfileId;
-  /** Finished fee-profile sentence for the results footer. */
-  feeProfileLabel: string;
   lookbackYears: LookbackYears;
   startDate: string;
   endDate: string;
@@ -45,36 +37,28 @@ export type Analysis = {
 
 export type AnalysisOutcome =
   | { kind: "success"; analysis: Analysis }
-  | { kind: "failure"; message: string; offerStandardSwitch: boolean; offerStaleRetry: boolean };
+  | { kind: "failure"; message: string; offerStaleRetry: boolean };
 
 export type HistoryLoader = (
   ticker: string,
   options: { refresh: boolean; allowStale: boolean; signal: AbortSignal },
 ) => Promise<HistoryResult>;
 
-const failure = (
-  message: string,
-  flags: { offerStandardSwitch?: boolean; offerStaleRetry?: boolean } = {},
-): AnalysisOutcome => ({
+const failure = (message: string, offerStaleRetry = false): AnalysisOutcome => ({
   kind: "failure",
   message,
-  offerStandardSwitch: flags.offerStandardSwitch ?? false,
-  offerStaleRetry: flags.offerStaleRetry ?? false,
+  offerStaleRetry,
 });
 
-function tryPlanTrades(input: TradePlanInput, portfolio: Portfolio) {
+function tryPlanTrades(input: TradePlanInput) {
   try {
     const plan = planTrades(input);
     return { review: buildTradeReview(plan), plan };
   } catch (error) {
-    const offerStandardSwitch = offersStandardSwitch(portfolio, error);
     return {
       review: unavailableTradeReview(
         error instanceof Error ? error.message : "Trades could not be planned.",
-        offerStandardSwitch
-          ? "Switch to Standard fees and enter your own rates. The target weights are not a trade recommendation."
-          : "Review the fee assumptions and cash to invest, then analyse again. The target weights are not a trade recommendation.",
-        offerStandardSwitch,
+        "Review the fee assumptions and cash to invest, then analyse again. The target weights are not a trade recommendation.",
       ),
       plan: undefined,
     };
@@ -91,11 +75,9 @@ export async function runAnalysis(
   try {
     const pricing = checkPricing(
       portfolio,
-      bundledEasyEquitiesTariff,
       portfolio.holdings.map((holding) => holding.ticker),
     );
-    if (!pricing.ok)
-      return failure(pricing.message, { offerStandardSwitch: pricing.offerStandardSwitch });
+    if (!pricing.ok) return failure(pricing.message);
     const holdings = Object.fromEntries(
       portfolio.holdings.map(({ ticker, value }) => [ticker, value]),
     );
@@ -111,23 +93,18 @@ export async function runAnalysis(
       { market: defaultMarket, allowStale },
     );
     const weights = optimiseHrp(aligned.returns);
-    const planned = tryPlanTrades(
-      {
-        holdings,
-        targetWeights: weights,
-        cashToInvest: portfolio.cashToInvest,
-        feeSchedule: pricing.schedule,
-      },
-      portfolio,
-    );
+    const planned = tryPlanTrades({
+      holdings,
+      targetWeights: weights,
+      cashToInvest: portfolio.cashToInvest,
+      feeSchedule: pricing.schedule,
+    });
     return {
       kind: "success",
       analysis: {
         weights,
         tradeReview: planned.review,
         ...(planned.plan ? { review: reviewAllocation(holdings, weights, planned.plan) } : {}),
-        profile: selectedProfile(portfolio),
-        feeProfileLabel: profileLabel(selectedProfile(portfolio), bundledEasyEquitiesTariff),
         lookbackYears,
         startDate: aligned.startDate,
         endDate: aligned.endDate,
@@ -136,9 +113,9 @@ export async function runAnalysis(
       },
     };
   } catch (error) {
-    return failure(error instanceof Error ? error.message : "Unable to analyse this portfolio.", {
-      offerStandardSwitch: offersStandardSwitch(portfolio, error),
-      offerStaleRetry: !allowStale && error instanceof StaleHistoryError,
-    });
+    return failure(
+      error instanceof Error ? error.message : "Unable to analyse this portfolio.",
+      !allowStale && error instanceof StaleHistoryError,
+    );
   }
 }

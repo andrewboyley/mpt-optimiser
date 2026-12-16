@@ -100,19 +100,6 @@ try {
     await context.close();
   }
 
-  // A fee error on a hidden Standard field does not block the EasyEquities profile.
-  {
-    const { context, page, historyRequests } = await openApp(
-      { width: 1440, height: 900 },
-      { ...saved, feeProfile: "standard" },
-    );
-    await page.getByLabel("Buy fee (%)").fill("-3");
-    await page.getByLabel("Fee profile").selectOption("easyequities");
-    await page.getByRole("button", { name: "Analyse portfolio" }).click();
-    await page.getByRole("alert").filter({ hasText: "cannot be priced" }).waitFor();
-    assert.deepEqual(historyRequests, [], "blocked by the visible profile, not the hidden field");
-    await context.close();
-  }
   console.log(
     "PASS input validation at 320/390/1440: invalid cash and fees block analysis, focus the first invalid field, keep saved values",
   );

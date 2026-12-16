@@ -34,7 +34,6 @@ test("idle -> running -> failure, with the stale retry offered by type", async (
   assert.deepEqual(seen.at(-1), {
     status: "failure",
     message: "anything",
-    offerStandardSwitch: false,
     offerStaleRetry: true,
   });
 });

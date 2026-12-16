@@ -1,79 +1,37 @@
-import { EasyEquitiesFeeSchedule, type EasyEquitiesWallet } from "./easyequities-fee-schedule.ts";
-import type { TariffResult } from "./easyequities-tariff.ts";
 import { z } from "zod";
 import { MAX_FEE_RATE_PERCENT, isAmount, isFeeRate } from "../portfolio/rules.ts";
-import { FeeUnavailableError, type FeeSchedule } from "./fee-schedule.ts";
+import type { FeeSchedule } from "./fee-schedule.ts";
 import { StandardFeeSchedule } from "./standard-fee-schedule.ts";
 
-export type FeeProfileId = "standard" | "easyequities";
+/** Add an id here and a builder in `builders` to register another profile. */
+export type FeeProfileId = "standard";
 
-/**
- * The fee fields of a saved portfolio. Standard values live in their own fields so they survive a
- * profile switch. Legacy records may also carry `easyEquities.confirmedEtfs`; it is ignored.
- */
+/** The fee fields of a saved portfolio: the user's own rates and minimums. */
 export type FeeProfileSettings = {
-  feeProfile?: FeeProfileId;
   buyFee?: number;
   buyMinimum?: number;
   sellFee?: number;
   sellMinimum?: number;
-  easyEquities?: { wallet?: EasyEquitiesWallet };
 };
 
-/** Legacy records have no profile and load as Standard. */
-export const selectedProfile = (settings: FeeProfileSettings): FeeProfileId =>
-  settings.feeProfile ?? "standard";
+/** Saved records carry no profile choice; every record uses Standard. */
+export const selectedProfile = (_settings: FeeProfileSettings): FeeProfileId => "standard";
 
-/** Whether the user's own buy and sell rate fields apply to the selected profile. */
-export const showsStandardFeeFields = (settings: FeeProfileSettings): boolean =>
-  selectedProfile(settings) === "standard";
-
-export function profileLabel(profile: FeeProfileId, tariff: TariffResult): string {
-  return profile === "easyequities"
-    ? `EasyEquities estimate, tariff ${tariff.ok ? tariff.tariff.version : "unavailable"}`
-    : "Standard (your own rates)";
-}
-
-/** The one decoder for saved fee settings; a legacy `confirmedEtfs` field is dropped. */
 const amount = z.custom<number>(isAmount);
 const rate = z.custom<number>(isFeeRate);
+/** The one decoder for saved fee settings. */
 export const feeProfileSettingsShape = {
-  feeProfile: z.enum(["standard", "easyequities"]).optional(),
   buyFee: rate.optional(),
   buyMinimum: amount.optional(),
   sellFee: rate.optional(),
   sellMinimum: amount.optional(),
-  easyEquities: z
-    .object({
-      wallet: z.enum(["ZAR", "TFSA"]).optional(),
-      confirmedEtfs: z.array(z.string()).optional(),
-    })
-    .transform(({ wallet }) => ({ wallet }))
-    .optional(),
 };
 
-/** A profile that cannot price offers an explicit switch; nothing falls back silently. */
-export const offersStandardSwitch = (settings: FeeProfileSettings, error: unknown): boolean =>
-  error instanceof FeeUnavailableError && selectedProfile(settings) === "easyequities";
+export type PricingCheck = { ok: true; schedule: FeeSchedule } | { ok: false; message: string };
 
-export type PricingCheck =
-  | { ok: true; schedule: FeeSchedule }
-  | { ok: false; message: string; offerStandardSwitch: boolean };
+type Built = { schedule: FeeSchedule } | { reason: string };
 
-function buildSchedule(
-  settings: FeeProfileSettings,
-  tariff: TariffResult,
-): { schedule: FeeSchedule } | { reason: string } {
-  if (selectedProfile(settings) === "easyequities") {
-    if (!tariff.ok)
-      return {
-        reason: `The EasyEquities tariff snapshot is invalid and cannot price trades: ${tariff.errors.join(" ")}`,
-      };
-    return {
-      schedule: new EasyEquitiesFeeSchedule(tariff, { wallet: settings.easyEquities?.wallet }),
-    };
-  }
-  const { buyFee, buyMinimum, sellFee, sellMinimum } = settings;
+function buildStandard({ buyFee, buyMinimum, sellFee, sellMinimum }: FeeProfileSettings): Built {
   if (![buyFee, buyMinimum, sellFee, sellMinimum].every((value) => value !== undefined))
     return {
       reason:
@@ -91,32 +49,30 @@ function buildSchedule(
   };
 }
 
+const builders: Record<FeeProfileId, (settings: FeeProfileSettings) => Built> = {
+  standard: buildStandard,
+};
+
 /** Reasons any of these tickers cannot be priced, found before any market-data request. */
 function pricingBlockers(schedule: FeeSchedule, tickers: string[]): string[] {
   const reasons = new Set<string>();
   for (const ticker of tickers)
     for (const side of ["buy", "sell"] as const) {
-      const quote = schedule.quote({ side, ticker, currency: "ZAR", grossCents: 1 });
+      const quote = schedule.quote({
+        side,
+        ticker,
+        currency: "ZAR",
+        grossCents: 1,
+      });
       if (quote.status === "unavailable") reasons.add(quote.reason);
     }
   return [...reasons];
 }
 
-/** Whether the selected profile can price these tickers; if not, why and whether to offer Standard. */
-export function checkPricing(
-  settings: FeeProfileSettings,
-  tariff: TariffResult,
-  tickers: string[],
-): PricingCheck {
-  const built = buildSchedule(settings, tariff);
+/** Whether the selected profile can price these tickers; if not, why. */
+export function checkPricing(settings: FeeProfileSettings, tickers: string[]): PricingCheck {
+  const built = builders[selectedProfile(settings)](settings);
   const blockers = "schedule" in built ? pricingBlockers(built.schedule, tickers) : [built.reason];
   if ("schedule" in built && !blockers.length) return { ok: true, schedule: built.schedule };
-  const easyEquities = selectedProfile(settings) === "easyequities";
-  return {
-    ok: false,
-    offerStandardSwitch: easyEquities,
-    message: easyEquities
-      ? `Trades cannot be priced with the EasyEquities estimate: ${blockers.join(" ")}`
-      : blockers.join(" "),
-  };
+  return { ok: false, message: blockers.join(" ") };
 }

@@ -86,14 +86,13 @@ test("no trades gives an empty review that still reports cash", () => {
   assert.equal(review.residualCashAmount, 0);
 });
 
-test("unavailable plans carry one finished message and the switch offer", () => {
-  const review = unavailableTradeReview("Fee missing", "Switch to Standard.", true);
+test("unavailable plans carry one finished message", () => {
+  const review = unavailableTradeReview("Fee missing", "Switch to Standard.");
   assert.deepEqual(review, {
     kind: "unavailable",
     message: "Fee missing. Next step: Switch to Standard.",
-    offerStandardSwitch: true,
   });
-  assert.equal(unavailableTradeReview("Done.", "x", false).message, "Done. Next step: x");
+  assert.equal(unavailableTradeReview("Done.", "x").message, "Done. Next step: x");
 });
 
 test("the no-trade rule arrives as finished copy", () => {

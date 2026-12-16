@@ -35,16 +35,8 @@
     replaceHoldings,
     setCashToInvest,
   } from "./portfolio";
-  import { bundledEasyEquitiesTariff } from "./fees/bundled-easyequities-tariff";
-  import {
-    selectedProfile,
-    showsStandardFeeFields,
-    type FeeProfileId,
-    type FeeProfileSettings,
-  } from "./fees/fee-profile";
   import AnalysisResults from "./components/AnalysisResults.svelte";
   import FeeAssumptions from "./components/FeeAssumptions.svelte";
-  import FeeProfilePanel from "./components/FeeProfilePanel.svelte";
   import NumberField from "./components/NumberField.svelte";
   const providerName = market.provider[0].toUpperCase() + market.provider.slice(1);
   const store = new PortfolioStorage(browserStorage());
@@ -115,14 +107,6 @@
           "Cash to invest must be a non-negative number. The previous saved value is unchanged.",
       };
   }
-  function setFeeProfile(profile: FeeProfileId) {
-    portfolio.feeProfile = profile;
-    save();
-  }
-  function setWallet(wallet: NonNullable<FeeProfileSettings["easyEquities"]>["wallet"]) {
-    portfolio.easyEquities = { wallet };
-    save();
-  }
   function updateOptional(
     input: HTMLInputElement,
     field: "buyFee" | "buyMinimum" | "sellFee" | "sellMinimum",
@@ -160,10 +144,7 @@
   };
   /** Visible inputs in page order; hidden Standard fee fields do not apply to other profiles. */
   function firstInvalidVisibleInput() {
-    const visible = [
-      ["cashToInvest", "cash-to-invest"],
-      ...(showsStandardFeeFields(portfolio) ? Object.entries(feeFieldIds) : []),
-    ];
+    const visible = [["cashToInvest", "cash-to-invest"], ...Object.entries(feeFieldIds)];
     return visible.find(([field]) => inputErrors[field])?.[1];
   }
   async function analyse(refresh = false, allowStale = false) {
@@ -248,16 +229,7 @@
                 invalidText={inputErrors.cashToInvest ?? ""}
                 onInput={updateCashToInvest}
               />
-              <FeeProfilePanel
-                profile={selectedProfile(portfolio)}
-                wallet={portfolio.easyEquities?.wallet}
-                tariff={bundledEasyEquitiesTariff}
-                onProfile={setFeeProfile}
-                onWallet={setWallet}
-              />
-              <div hidden={!showsStandardFeeFields(portfolio)}>
-                <FeeAssumptions fees={portfolio} errors={inputErrors} onInput={updateOptional} />
-              </div>
+              <FeeAssumptions fees={portfolio} errors={inputErrors} onInput={updateOptional} />
               <section aria-labelledby="holdings-heading">
                 <Stack gap={5}>
                   <div>
@@ -380,13 +352,6 @@
                     title="Analysis stopped:"
                     subtitle={$lifecycle.message}
                   />
-                  {#if $lifecycle.status === "failure" && $lifecycle.offerStandardSwitch}
-                    <div>
-                      <Button kind="secondary" on:click={() => setFeeProfile("standard")}
-                        >Switch to Standard fees</Button
-                      >
-                    </div>
-                  {/if}
                   {#if $lifecycle.status === "failure" && $lifecycle.offerStaleRetry}
                     <div>
                       <Button kind="secondary" on:click={() => analyse(false, true)}
@@ -396,10 +361,7 @@
                   {/if}
                 {/if}
                 {#if $lifecycle.status === "success"}
-                  <AnalysisResults
-                    result={$lifecycle.analysis}
-                    onSwitchToStandard={() => setFeeProfile("standard")}
-                  />
+                  <AnalysisResults result={$lifecycle.analysis} />
                 {/if}
               </Stack>
             </section>

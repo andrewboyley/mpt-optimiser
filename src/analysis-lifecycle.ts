@@ -16,7 +16,6 @@ export type AnalysisState =
   | {
       status: "failure";
       message: string;
-      offerStandardSwitch: boolean;
       /** Set only for a stale-history failure that an explicit opt-in can resolve. */
       offerStaleRetry: boolean;
     };
@@ -26,7 +25,6 @@ type Input = { portfolio: Portfolio } & AnalysisOptions;
 const unexpected: AnalysisOutcome = {
   kind: "failure",
   message: "Unable to analyse this portfolio.",
-  offerStandardSwitch: false,
   offerStaleRetry: false,
 };
 
@@ -63,7 +61,10 @@ export function createAnalysisLifecycle(loadHistory: HistoryLoader) {
             target: "settled",
             actions: assign({ outcome: ({ event }) => event.output }),
           },
-          onError: { target: "settled", actions: assign({ outcome: () => unexpected }) },
+          onError: {
+            target: "settled",
+            actions: assign({ outcome: () => unexpected }),
+          },
         },
       },
       settled: {},
@@ -89,7 +90,10 @@ export function createAnalysisLifecycle(loadHistory: HistoryLoader) {
     },
     /** Copies the portfolio before the first await so later edits cannot reach the run. */
     analyse(portfolio: Portfolio, options: AnalysisOptions) {
-      actor.send({ type: "ANALYSE", input: { portfolio: structuredClone(portfolio), ...options } });
+      actor.send({
+        type: "ANALYSE",
+        input: { portfolio: structuredClone(portfolio), ...options },
+      });
     },
     reset() {
       actor.send({ type: "RESET" });
@@ -99,6 +103,5 @@ export function createAnalysisLifecycle(loadHistory: HistoryLoader) {
 
 const outcomeFlags = (outcome: Extract<AnalysisOutcome, { kind: "failure" }>) => ({
   message: outcome.message,
-  offerStandardSwitch: outcome.offerStandardSwitch,
   offerStaleRetry: outcome.offerStaleRetry,
 });

@@ -15,7 +15,6 @@
     "test:ui": "node tests/ui-browser.mjs",
     "test:input-validation": "node tests/input-validation-e2e.mjs",
     "test:trade-first": "node tests/trade-first-e2e.mjs",
-    "test:fee-profiles": "node tests/fee-profiles-e2e.mjs",
     "test:analysis-snapshot": "node tests/analysis-snapshot-e2e.mjs",
     "test:browser": "node scripts/test-browser.mjs",
     "lint": "oxlint src tests netlify vite",

@@ -24,7 +24,6 @@ test("a stale-history failure offers a retry by type, whatever its wording", asy
   assert.deepEqual(outcome, {
     kind: "failure",
     message: "anything at all",
-    offerStandardSwitch: false,
     offerStaleRetry: true,
   });
 });
