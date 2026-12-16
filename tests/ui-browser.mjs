@@ -156,7 +156,7 @@ try {
       "Tab reaches the fees toggle",
     );
     assert.ok(seen.has("Holdings actions"), "Tab reaches the holdings menu");
-    await page.getByRole("button", { name: /^Fees:/ }).click();
+    await page.getByRole("button", { name: "Fees", exact: true }).click();
     await page.getByLabel("Buy fee (%)").waitFor();
     await page.getByLabel("Ticker").focus();
     const outline = await page

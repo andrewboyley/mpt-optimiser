@@ -55,7 +55,7 @@ try {
   await page.getByLabel("Ticker").fill("NPN");
   await page.getByLabel("Value (ZAR)").fill("100");
   await page.getByRole("button", { name: "Add holding" }).click();
-  await page.getByRole("button", { name: /^Fees:/ }).click();
+  await page.getByRole("button", { name: "Fees", exact: true }).click();
   for (const label of [
     "Buy fee (%)",
     "Buy minimum fee (ZAR)",

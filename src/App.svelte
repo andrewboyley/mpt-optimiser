@@ -178,7 +178,6 @@
   }
   async function analyse(refresh = false, allowStale = false) {
     if (
-      showsStandardFeeFields(portfolio) &&
       Object.keys(feeFieldIds).some((f) => portfolio[f as keyof typeof feeFieldIds] === undefined)
     )
       feesOpen = true;

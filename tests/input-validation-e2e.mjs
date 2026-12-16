@@ -59,7 +59,7 @@ async function openApp(viewport, record = saved) {
     JSON.stringify(record),
   );
   await page.goto(baseURL);
-  await page.getByRole("button", { name: /^Fees:/ }).click();
+  await page.getByRole("button", { name: "Fees", exact: true }).click();
   return { context, page, historyRequests };
 }
 const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("portfolio")));
