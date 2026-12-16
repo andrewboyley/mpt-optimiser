@@ -9,7 +9,7 @@
     },
     {
       "path": "src/fees/",
-      "reason": "EasyEquities and Standard fee schedules are ZAR-denominated broker rules"
+      "reason": "The Standard fee schedule is ZAR-denominated broker rules"
     },
     {
       "path": "netlify/functions/",

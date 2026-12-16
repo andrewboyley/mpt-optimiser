@@ -16,7 +16,6 @@ test("a huge fee minimum yields a failure outcome, not a rejection", async () =>
       portfolio: {
         holdings: [{ ticker: "AAA", value: 1000 }],
         cashToInvest: 100,
-        feeProfile: "standard",
         buyFee: 0.25,
         buyMinimum: 1e17,
         sellFee: 0.25,

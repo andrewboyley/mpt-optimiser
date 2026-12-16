@@ -14,7 +14,6 @@
   import TradeReview from "./TradeReview.svelte";
 
   export let result: Analysis;
-  export let onSwitchToStandard: () => void;
 </script>
 
 <Stack gap={5}>
@@ -42,7 +41,7 @@
       subtitle="Browser storage is unavailable; fetched history is only available in memory for this session."
     />
   {/if}
-  <TradeReview review={result.tradeReview} {onSwitchToStandard} />
+  <TradeReview review={result.tradeReview} />
   <section>
     <h3 class="bx--type-heading-02">HRP target weights</h3>
     {#if result.tradeReview.kind === "unavailable"}
@@ -76,9 +75,6 @@
       <AllocationTable review={result.review} />
     </section>
   {/if}
-  <p class="bx--type-body-01">
-    Fee profile: {result.feeProfileLabel}.
-  </p>
   <p class="bx--type-helper-text-01 secondary">
     Estimate for manual review only; no broker connection or orders.
   </p>

@@ -40,7 +40,7 @@ opt-in live-provider check.
 2. **Set cash and fees.** Enter the cash you plan to invest before any sale
    proceeds, plus your buy and sell fee rates and per-trade minimums. Fee
    fields start blank. Estimates use your inputs and may differ from
-   transaction-level EasyEquities charges.
+   transaction-level broker charges.
 3. **Review the rebalance.** The app calculates hierarchical risk parity
    (HRP) target weights in your browser and estimates buys, sells, fees and
    remaining cash. Trades are for manual review; the app never places orders.

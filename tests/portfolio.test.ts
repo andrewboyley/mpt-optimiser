@@ -41,8 +41,6 @@ test("decode rejects malformed records", () => {
     { holdings: [], cashToInvest: -1 },
     { holdings: [], cashToInvest: "5" },
     { holdings: [], buyFee: -0.1 },
-    { holdings: [], feeProfile: "other" },
-    { holdings: [], easyEquities: { confirmedEtfs: [1] } },
   ];
   for (const stored of bad) assert.equal(decodePortfolio(stored).ok, false, JSON.stringify(stored));
 });

@@ -22,13 +22,23 @@ const saved = z.looseObject({
   cash: amount.optional(),
   addedCash: amount.optional(),
   ...feeProfileSettingsShape,
+  // Legacy fields from the removed EasyEquities profile; read and dropped.
+  feeProfile: z.unknown().optional(),
+  easyEquities: z.unknown().optional(),
 });
 
 /** Decodes an unknown stored value; a malformed record is rejected, never repaired. */
 export function decodePortfolio(stored: unknown): Valid<Portfolio> {
   const result = saved.safeParse(stored);
   if (!result.success) return { ok: false, message: "Invalid saved portfolio" };
-  const { cash, addedCash, cashToInvest, ...rest } = result.data;
+  const {
+    cash,
+    addedCash,
+    cashToInvest,
+    feeProfile: _fp,
+    easyEquities: _ee,
+    ...rest
+  } = result.data;
   return {
     ok: true,
     value: { ...rest, cashToInvest: cashToInvest ?? (cash ?? 0) + (addedCash ?? 0) },
