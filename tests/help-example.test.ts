@@ -55,3 +55,50 @@ test("tree, splits and trades agree with the weights", () => {
     plan.trades.some((t) => t.side === "sell") && plan.trades.some((t) => t.side === "buy"),
   );
 });
+
+import { lowestRiskMix } from "../src/help-diversification.ts";
+import { hrpDetails } from "../src/hrp.ts";
+
+test("lowest-risk mix at correlation -1, 0, 0.8 and 1", () => {
+  const atMinusOne = lowestRiskMix(assets, -1);
+  assert.ok(atMinusOne.risk < 1e-6 && atMinusOne.helps);
+  assert.ok(Math.abs(atMinusOne.weightA - 16 / 36) < 1e-9);
+  const atZero = lowestRiskMix(assets, 0);
+  assert.ok(atZero.helps && atZero.removed > 3 && atZero.weightA > 0 && atZero.weightA < 1);
+  for (const rho of [0.8, 1]) {
+    const mix = lowestRiskMix(assets, rho);
+    assert.equal(mix.weightA, 0, `all in the calmer asset at ${rho}`);
+    assert.equal(mix.helps, false, `mixing does not help at ${rho}`);
+  }
+});
+
+/** Four assets built from one shared driver plus small noise; deterministic. */
+const driver = [0.02, -0.01, 0.03, -0.02, 0.01, -0.03, 0.025, -0.015, 0.005, -0.005];
+const noise = {
+  A: [0.02, -0.01, -0.02, 0.015, 0.01, -0.015, 0.005, -0.02, 0.02, -0.01],
+  B: [0.01, 0.02, -0.015, -0.01, 0.015, 0.005, -0.02, 0.01, -0.005, 0.02],
+  C: [0.002, -0.003, 0.001, 0.003, -0.002, 0.001, -0.001, 0.002, -0.003, 0.001],
+  D: [-0.001, 0.002, -0.003, 0.001, 0.003, -0.002, 0.002, -0.001, 0.001, -0.002],
+};
+const four = {
+  A: driver.map((x, i) => 0.3 * x + noise.A[i]),
+  B: driver.map((x, i) => 0.6 * x + noise.B[i] * 0.5),
+  C: driver.map((x, i) => x + noise.C[i]),
+  D: driver.map((x, i) => x + noise.D[i]),
+};
+
+test("the order halving can cut across the cluster tree", () => {
+  const { merges, splits, order } = hrpDetails(four);
+  const last = merges[merges.length - 1];
+  // Tree: C,D join first, then B, then A last, so the final tree join is A | B,C,D.
+  assert.deepEqual([last.left.join(), last.right.join()], ["A", "B,C,D"]);
+  // The app halves the ordered list instead: A,B | C,D.
+  assert.deepEqual([splits[0].left.join(), splits[0].right.join()], ["A,B", "C,D"]);
+  assert.deepEqual([...splits[0].left, ...splits[0].right], order);
+});
+
+test("every split in the example halves its ordered group", () => {
+  const { hrp } = buildHelpExample();
+  for (const split of hrp.splits)
+    assert.equal(split.left.length, Math.floor((split.left.length + split.right.length) / 2));
+});
