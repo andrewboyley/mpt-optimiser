@@ -4,15 +4,67 @@
 
 <p align="center">
   <a href="https://github.com/andrewboyley/mpt-optimiser/actions/workflows/ci.yml"><img src="https://github.com/andrewboyley/mpt-optimiser/actions/workflows/ci.yml/badge.svg?branch=main" alt="GitHub Actions CI status on main"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/Svelte-5-ff3e00?logo=svelte&logoColor=white" alt="Svelte 5">
+  <img src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/runs%20in-your%20browser-24a148" alt="Runs in your browser">
 </p>
 
 <p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#screenshots">Screenshots</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#portfolio-workflow">Portfolio workflow</a> ·
   <a href="#development">Development</a> ·
   <a href="#documentation">Documentation</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
+
+<p align="center">
+  <img src="docs/images/trades.png" width="480" alt="Proposed trades: a summary of sales, purchases and fees, a funding bar, and one row per ticker with its weight now, after trades and at target, and a signed amount with an arrow.">
+</p>
+
+> [!NOTE]
+> Estimates only. The app never places orders and gives no investment advice.
+
+## Features
+
+| Feature                       | What you get                                                                                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Holdings in your browser**  | Add JSE tickers and rand values, or import a `ticker,value` CSV. Decimal commas such as `1234,50` work. Nothing but the ticker leaves your browser. |
+| **Risk-based target weights** | Hierarchical risk parity (HRP) spreads money so calmer, less related holdings get more. No return forecasts.                                        |
+| **Fee-aware trades**          | Buys and sells to reach the target, using your own fee rates and minimums. Rows flag a fee above 1% of the trade.                                   |
+| **Readable trade table**      | Each row shows weight now → after trades with a target marker, and a signed amount with an arrow. Totals reconcile on screen.                       |
+| **Charts**                    | Price history rebased to 100, rolling volatility, weights before and after, a correlation heatmap with its grouping tree, and risk share.           |
+| **Risk review**               | Each holding's share of risk and pairs that move almost together (correlation 0.80 or more).                                                        |
+| **Visual help page**          | Interactive graphics explain diversification, correlation and how HRP splits weight, using a made-up example.                                       |
+| **Offline-friendly history**  | Price history is cached in IndexedDB; refresh only when you ask.                                                                                    |
+| **Copy and export**           | Copy the trade list or download it as CSV to place orders yourself at your broker.                                                                  |
+| **Accessible**                | Keyboard readouts on charts, a text table behind every graphic, 44px touch targets, and layouts that fit 320px.                                     |
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/chart-correlation.png" alt="Correlation heatmap with a diverging blue and pink scale and a ranked list of the closest pairs."></td>
+    <td width="50%"><img src="docs/images/chart-weights.png" alt="Weights chart: now, target and after-trades markers for each ticker with the change in points."></td>
+  </tr>
+  <tr>
+    <td align="center">Correlation, grouped as HRP sees it</td>
+    <td align="center">Weights now, at target and after trades</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/chart-prices.png" alt="Price history of six holdings rebased to 100."></td>
+    <td><img src="docs/images/help.png" alt="Help page with a four-step strip and an interactive diversification chart."></td>
+  </tr>
+  <tr>
+    <td align="center">Price history, rebased to 100</td>
+    <td align="center">Help page with interactive graphics</td>
+  </tr>
+</table>
+
+Screenshots use synthetic prices. Regenerate them with
+`node scripts/readme-screenshots.mjs` against a running dev server.
 
 ## Quick start
 
