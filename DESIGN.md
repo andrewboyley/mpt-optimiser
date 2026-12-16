@@ -178,10 +178,10 @@ Carbon productive motion: short, functional, entering with deceleration and leav
 
 - **Tone of voice:** plain, neutral and cautious. State what the estimate is and is not. No promotional language and no exclamation marks.
 - **Capitalization:** sentence case for headings, labels and buttons.
-- **Terminology:** "holding", "ticker", "cash to invest", "fees", "analysis window", "target weights", "proposed trades". Amounts are in ZAR, named once in a column header.
+- **Terminology:** "holding", "ticker", "cash to invest", "fees", "analysis window", "target weights", "proposed trades", "sales", "sell fees", "purchases", "buy fees", "residual cash". Amounts are in ZAR, named once in a column header.
 - **Button and action labels:** a verb and its object, such as "Add holding", "Analyse portfolio", "Export holdings CSV".
 - **Empty, loading, and error states:** empty states say what is missing ("No holdings yet."). Loading states say what is being fetched. Errors say what failed, what is unchanged, and offer one next action; stale history is only used after an explicit opt-in.
-- **Numbers, dates, and units:** dates as `YYYY-MM-DD`; money to two decimals; weights as percentages to two decimals.
+- **Numbers, dates, and units:** dates as `YYYY-MM-DD`; money to two decimals; weights as percentages to two decimals everywhere, from one shared function.
 
 ## Components
 
@@ -193,9 +193,9 @@ Carbon components from `carbon-components-svelte`, composed in small presentatio
 - **Fees:** an `Accordion` item titled "Fees", collapsed by default and opened when a fee is missing or invalid. It holds the four Standard fee fields: buy and sell rate and minimum, entered by the user. No broker rates are assumed.
 - **File upload:** `FileUploaderButton`, which keeps a real labelled file input.
 - **Holdings table:** a short `DataTable` of ticker and value, with an edit button and a remove button per row, each named for its ticker. Edit puts a `NumberInput` in the value cell: Enter saves, Escape cancels, and an invalid value errors at the row. Remove shows an info notification with Undo for eight seconds and no browser dialog. "Clear all holdings" sits in the toolbar menu behind a danger `Modal`.
-- **Trade review:** the first result group, in the Analyse tile. A summary strip shows sales, purchases, fees and residual cash as text, with one stacked bar for how purchases were funded (cash to invest, sale proceeds, left over). One short `Table` follows, sells first: a plain Buy or Sell word, the ticker with a weight bar (current tick, filled to target, signed point change), the signed amount with an arrow and a faint size bar, and the muted fee. A single info notification says buys use sale proceeds and sales may not settle first. Copy trades and Download CSV are icon buttons beside the heading. After an analysis, focus and scroll move to the trades heading. The table stays a table at 320px with no sideways scroll. No-trade and unavailable states read differently.
+- **Trade review:** the first result group, in the Analyse tile. A summary strip shows sales, sell fees, purchases, buy fees and residual cash as text, says amounts are before fees and buy fees are paid on top, and shows one stacked bar of what pays for purchases plus buy fees (cash to invest, sales after sell fees, residual cash). One short `Table` follows, sells first: a plain Buy or Sell word, the ticker with a weight bar (now to after trades on one base, target as a marker, signed point change), the signed amount before fee with an arrow and a faint size bar, and the muted fee with a short text flag when it is over 1% of the trade. A single info notification says buys use sale proceeds and sales may not settle first. Copy trades and Download CSV are icon buttons beside the heading. After an analysis, focus and scroll move to the trades heading. The table stays a table at 320px with no sideways scroll. No-trade and unavailable states read differently.
 - **Help page:** inline SVG diagrams in Carbon tokens, short captions, no remote assets.
-- **Results status and weights:** a `Tag` states the price date and whether history is stale. Target weights sit in a collapsed `Accordion` item. Allocation columns are labelled Now, Target, After trades and Gap.
+- **Results status and weights:** a `Tag` states the price date and whether history is stale. Target weights sit in a collapsed `Accordion` item. Allocation columns are labelled Now, Target, After trades and Gap. Now and After trades share one base: holdings plus cash to invest, so a buy always raises a weight and a sell lowers it.
 - **Risk:** a collapsed `Accordion` item after Target weights: a table of target weight and risk share with paired bars (decorative, numbers in text), one sentence of historical volatility for current and target weights with the window dates, and a ranked list of pairs at or above 0.80 correlation. No gauge or forecast wording.
 - **Charts:** a collapsed `Accordion` item after Target weights with a `Select` for one chart at a time: price history rebased to 100, rolling 60-session volatility, weights now, target and after trades, a correlation heatmap with the HRP dendrogram (up to 12 tickers, else a ranked pair list), and risk share against weight. Hand-drawn SVG, a caption of two short sentences, arrow-key readouts and a hidden table for each. The Risk table stays the text alternative for risk share.
 - **Stale history:** a warning notification with the "Allow stale history for this analysis" button, not an error.
@@ -203,7 +203,7 @@ Carbon components from `carbon-components-svelte`, composed in small presentatio
 
 ## Data visuals
 
-Small functional bars and ticks may show weights, trade size and funding. They use Carbon layer, border and icon tokens, with `support-success` and `support-error` fills for increase and decrease. Text beside them uses the darker green and red (#0e6027, #a2191f) for AA contrast. Every visual has its value as text or an accessible name, and colour is never the only signal. The ban on decorative imagery, gradients and shadows stays.
+Small functional bars and ticks may show weights, trade size and funding. They use Carbon layer, border and icon tokens, with `support-success` and `support-error` fills for increase and decrease. Text beside them uses the darker green and red (#0e6027, #a2191f; deltas #198038) for AA contrast. Bar parts keep 3:1 against their neighbours through a bordered track, a white-outlined tick and funding segments told apart by fill and border. Every visual has its value as text or an accessible name, and colour is never the only signal. The ban on decorative imagery, gradients and shadows stays.
 
 ## Charts
 
