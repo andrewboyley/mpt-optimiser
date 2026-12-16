@@ -145,12 +145,19 @@
   function updateHoldingValue(symbol: string, amount: number | null) {
     return applied(session.updateValue(symbol, amount));
   }
-  function removeHoldingRow(symbol: string) {
-    applied(session.remove(symbol));
+  async function removeHoldingRow(symbol: string) {
+    if (!applied(session.remove(symbol))) return;
+    // Focus the Undo button so one more Enter cannot remove the next row.
+    await tick();
+    document.getElementById("undo-remove")?.focus();
   }
-  function undoRemove() {
+  async function undoRemove() {
+    const restored = session.removed?.holding.ticker;
     const result = session.undo();
-    if (result) applied(result);
+    if (!result) return;
+    applied(result);
+    await tick();
+    document.getElementById(`edit-button-${restored}`)?.focus();
   }
   function updateField(input: HTMLInputElement, field: EditableField) {
     const result = session.edit(field, { text: input.value });
@@ -169,10 +176,14 @@
     return visible.find(([field]) => inputErrors[field])?.[1];
   }
   async function analyse(refresh = false, allowStale = false) {
-    if (
-      Object.keys(feeFieldIds).some((f) => portfolio[f as keyof typeof feeFieldIds] === undefined)
-    )
-      feesOpen = true;
+    const missing = Object.keys(feeFieldIds).filter(
+      (f) => portfolio[f as keyof typeof feeFieldIds] === undefined,
+    );
+    if (missing.length)
+      inputErrors = {
+        ...inputErrors,
+        ...Object.fromEntries(missing.map((f) => [f, "Needed before analysing."])),
+      };
     const invalid = firstInvalidVisibleInput();
     if (invalid) {
       feesOpen ||= invalid !== "cash-to-invest";
@@ -211,6 +222,12 @@
       tradesHeading?.focus();
       tradesHeading?.scrollIntoView({ block: "start" });
     });
+  }
+  let analysisError: HTMLElement | undefined;
+  let failedRun: unknown;
+  $: if ($lifecycle.status === "failure" && $lifecycle !== failedRun) {
+    failedRun = $lifecycle;
+    tick().then(() => analysisError?.focus());
   }
   $: csv = holdingsCsv(portfolio.holdings);
   $: messageKind = (message === "Holdings imported." ? "success" : "error") as "success" | "error";
@@ -375,14 +392,16 @@
                   />
                 {/if}
                 {#if $lifecycle.status === "failure"}
-                  <InlineNotification
-                    role={$lifecycle.offerStaleRetry ? "status" : "alert"}
-                    hideCloseButton
-                    lowContrast
-                    kind={$lifecycle.offerStaleRetry ? "warning" : "error"}
-                    title={$lifecycle.offerStaleRetry ? "Stale history:" : "Analysis stopped:"}
-                    subtitle={$lifecycle.message}
-                  />
+                  <div id="analysis-error" tabindex="-1" bind:this={analysisError}>
+                    <InlineNotification
+                      role={$lifecycle.offerStaleRetry ? "status" : "alert"}
+                      hideCloseButton
+                      lowContrast
+                      kind={$lifecycle.offerStaleRetry ? "warning" : "error"}
+                      title={$lifecycle.offerStaleRetry ? "Stale history:" : "Analysis stopped:"}
+                      subtitle={$lifecycle.message}
+                    />
+                  </div>
                   {#if $lifecycle.status === "failure" && $lifecycle.offerStaleRetry}
                     <div>
                       <Button kind="secondary" on:click={() => analyse(false, true)}

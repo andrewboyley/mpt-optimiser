@@ -88,7 +88,7 @@ try {
     await shot(page, `${width}-ticker-error`);
 
     await page.getByRole("button", { name: "Analyse portfolio" }).click();
-    await page.getByRole("alert").filter({ hasText: "no fee defaults" }).waitFor();
+    await page.getByText("Needed before analysing.").first().waitFor();
     await page.getByLabel("Buy fee (%)").waitFor({ state: "visible" });
     for (const label of [
       "Buy fee (%)",

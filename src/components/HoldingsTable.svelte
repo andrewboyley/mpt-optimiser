@@ -60,7 +60,7 @@
 </script>
 
 <DataTable
-  size="sm"
+  size="lg"
   headers={[
     { key: "ticker", value: "Ticker" },
     { key: "value", value: `Value (${currency})` },
@@ -101,7 +101,8 @@
       <div class="actions">
         <Button
           kind="ghost"
-          size="sm"
+          size="field"
+          class="row-action"
           icon={Edit}
           id="edit-button-{row.id}"
           iconDescription="Edit {row.id} value"
@@ -110,7 +111,8 @@
         />
         <Button
           kind="ghost"
-          size="sm"
+          size="field"
+          class="row-action"
           icon={Close}
           iconDescription="Remove {row.id}"
           tooltipPosition="left"
@@ -147,7 +149,16 @@
   }
   .actions {
     display: flex;
+    gap: var(--cds-spacing-03);
     justify-content: flex-end;
+  }
+  /* 44px hit area inside Carbon's 48px row. */
+  .actions :global(.row-action.bx--btn--icon-only) {
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    min-block-size: 2.75rem;
+    padding: 0;
+    justify-content: center;
   }
   @media (max-width: 41.99rem) {
     :global(.bx--data-table td),

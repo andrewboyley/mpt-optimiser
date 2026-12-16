@@ -23,6 +23,6 @@
   on:close={onClose}
 >
   <svelte:fragment slot="actions">
-    <NotificationActionButton on:click={onUndo}>Undo</NotificationActionButton>
+    <NotificationActionButton id="undo-remove" on:click={onUndo}>Undo</NotificationActionButton>
   </svelte:fragment>
 </InlineNotification>
