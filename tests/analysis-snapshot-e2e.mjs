@@ -92,7 +92,8 @@ try {
     0,
     "superseded run must not offer a stale retry",
   );
-  assert.equal(await page.getByText("Estimated fees:").count(), 0);
+  assert.equal(await page.getByRole("heading", { name: /^Proposed trades/ }).count(), 0);
+  assert.equal(await page.getByRole("group", { name: "Trade totals" }).count(), 0);
   await context.close();
   console.log(
     "PASS analysis snapshot: import during analysis leaves no result, error or stale offer",

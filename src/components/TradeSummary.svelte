@@ -1,36 +1,40 @@
 <script lang="ts">
   import { formatGrouped } from "../format.ts";
   import type { PlannedTradeReview } from "../trade-review.ts";
-  import { fundingSegments, fundingText, showFundingBar } from "../trade-visuals.ts";
+  import {
+    fundingSegments,
+    fundingText,
+    showFundingBar,
+    summaryFigures,
+  } from "../trade-visuals.ts";
 
   export let review: PlannedTradeReview;
 
-  $: items = [
-    ["Sales", review.totalSalesAmount],
-    ["Purchases", review.totalPurchasesAmount],
-    ["Fees", review.totalFeesAmount],
-    ["Residual cash", review.residualCashAmount],
-  ] as const;
+  $: items = summaryFigures(review);
   $: segments =
     review.totalPurchasesAmount > 0 ? fundingSegments(review.rows, review.residualCashAmount) : [];
+  $: bar = showFundingBar(segments);
 </script>
 
 <div class="summary" role="group" aria-label="Trade totals">
   <dl>
-    {#each items as [label, amount] (label)}
+    {#each items as item (item.label)}
       <div>
-        <dt class="bx--type-label-01">{label}</dt>
-        <dd>{formatGrouped(amount)}</dd>
+        <dt class="bx--type-label-01">{item.label}</dt>
+        <dd>{item.text}</dd>
       </div>
     {/each}
   </dl>
+  <p class="bx--type-label-01 note">Amounts are before fees. Buy fees are paid on top.</p>
   {#if segments.length}
-    {@const bar = showFundingBar(segments)}
     <div
       class="funding"
       role="img"
-      aria-label={`Purchases funded by ${segments.map((s) => `${s.label.toLowerCase()} ${formatGrouped(s.amount)}`).join(", ")}`}
+      aria-label={`Purchases and buy fees paid from ${segments.map((s) => `${s.label.toLowerCase()} ${formatGrouped(s.amount)}`).join(", ")}`}
     >
+      <p class="bx--type-label-01 caption" aria-hidden="true">
+        Purchases plus buy fees, paid from:
+      </p>
       {#if bar}
         <div class="bar" aria-hidden="true">
           {#each segments as segment (segment.key)}
@@ -39,9 +43,7 @@
             {/if}
           {/each}
         </div>
-      {/if}
-      <ul class="legend bx--type-label-01" class:flat={!bar} aria-hidden="true">
-        {#if bar}
+        <ul class="legend bx--type-label-01" aria-hidden="true">
           {#each segments as segment (segment.key)}
             {#if segment.amount > 0}
               <li>
@@ -50,10 +52,10 @@
               </li>
             {/if}
           {/each}
-        {:else}
-          <li>Purchases: {fundingText(segments)}</li>
-        {/if}
-      </ul>
+        </ul>
+      {:else}
+        <p class="bx--type-label-01 single" aria-hidden="true">{fundingText(segments)}</p>
+      {/if}
     </div>
   {/if}
 </div>
@@ -67,8 +69,8 @@
   }
   dl {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-    gap: var(--cds-spacing-04);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--cds-spacing-04) var(--cds-spacing-03);
     margin: 0;
   }
   dt {
@@ -80,27 +82,50 @@
     line-height: 1.5rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  dl div:last-child {
+    grid-column: 1 / -1;
   }
   .funding {
-    margin-block-start: var(--cds-spacing-04);
+    margin-block-start: var(--cds-spacing-03);
+  }
+  .note {
+    margin: var(--cds-spacing-04) 0 0;
+    color: var(--cds-text-secondary);
+  }
+  .caption,
+  .single {
+    margin: 0 0 var(--cds-spacing-02);
+    color: var(--cds-text-secondary);
+  }
+  .single {
+    margin: 0;
   }
   .bar {
     display: flex;
-    block-size: 0.5rem;
-    background: var(--cds-layer-accent);
-  }
-  .seg,
-  .swatch {
-    background: var(--cds-icon-secondary);
-  }
-  .sales {
-    background: var(--cds-border-strong);
-  }
-  .left {
-    background: var(--cds-layer-accent);
-    box-shadow: none;
+    block-size: 0.75rem;
+    background: var(--cds-layer);
     border: 1px solid var(--cds-border-strong);
     box-sizing: border-box;
+  }
+  .seg {
+    block-size: 100%;
+  }
+  .seg + .seg {
+    border-inline-start: 1px solid var(--cds-layer);
+  }
+  .seg.cash,
+  .swatch.cash {
+    background: #161616;
+  }
+  .seg.sales,
+  .swatch.sales {
+    background: #6f6f6f;
+  }
+  .seg.left,
+  .swatch.left {
+    background: var(--cds-layer);
   }
   .legend {
     display: flex;
@@ -111,13 +136,13 @@
     list-style: none;
     color: var(--cds-text-secondary);
   }
-  .flat {
-    margin-block-start: 0;
-  }
   .swatch {
     display: inline-block;
-    inline-size: 0.5rem;
-    block-size: 0.5rem;
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
     margin-inline-end: var(--cds-spacing-02);
+    vertical-align: -1px;
+    border: 1px solid var(--cds-border-strong);
+    box-sizing: border-box;
   }
 </style>

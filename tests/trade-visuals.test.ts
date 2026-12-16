@@ -3,47 +3,63 @@ import { strict as assert } from "node:assert";
 import {
   amountShare,
   fundingSegments,
+  feeFlag,
   fundingText,
   showFundingBar,
+  summaryFigures,
   signedAmount,
   weightBar,
   weightScale,
 } from "../src/trade-visuals.ts";
+import { buildTradeReview } from "../src/trade-review.ts";
+import { planTrades } from "../src/trade-plan.ts";
+import { StandardFeeSchedule } from "../src/fees/standard-fee-schedule.ts";
 import type { TradeReviewRow } from "../src/trade-review.ts";
 
-test("a growing weight fills from the current tick to the target on a 0 to max track", () => {
-  const bar = weightBar(0.123, 0.201, 0.4);
-  assert.equal(bar.direction, "up");
-  assert.equal(bar.deltaText, "+7.8 pt");
-  assert.equal(bar.targetText, "20.1%");
-  assert.equal(bar.startPct, bar.tickPct);
-  assert.ok(Math.abs(bar.widthPct - 19.5) < 1e-9);
-  assert.equal(bar.label, "Weight 12.3% now, 20.1% target, increase 7.8 points");
+const row = (currentWeight: number, projectedWeight: number, targetWeight = projectedWeight) => ({
+  currentWeight,
+  projectedWeight,
+  targetWeight,
 });
 
-test("a shrinking weight fills from the target up to the current tick with a true minus", () => {
-  const bar = weightBar(0.5, 0.25, 0.5);
+test("a growing weight fills from now to after trades with the target as a marker", () => {
+  const bar = weightBar(row(0.123, 0.201, 0.2), 0.4);
+  assert.equal(bar.direction, "up");
+  assert.equal(bar.deltaText, "+7.80 pt");
+  assert.equal(bar.currentText, "12.30%");
+  assert.equal(bar.afterText, "20.10%");
+  assert.equal(bar.targetText, "20.00%");
+  assert.equal(bar.startPct, bar.tickPct);
+  assert.ok(Math.abs(bar.widthPct - 19.5) < 1e-9);
+  assert.equal(
+    bar.label,
+    "Weight 12.30% now, 20.10% after trades, target 20.00%, increase 7.80 points",
+  );
+});
+
+test("a shrinking weight fills from after trades up to now with a true minus", () => {
+  const bar = weightBar(row(0.5, 0.25), 0.5);
   assert.equal(bar.direction, "down");
-  assert.equal(bar.deltaText, "\u221225.0 pt");
+  assert.equal(bar.deltaText, "\u221225.00 pt");
   assert.equal(bar.tickPct, 100);
   assert.equal(bar.startPct, 50);
   assert.equal(bar.widthPct, 50);
 });
 
 test("an unchanged or empty weight has no direction and no division by zero", () => {
-  assert.equal(weightBar(0.1, 0.1004, 0.2).direction, "flat");
-  assert.equal(weightBar(0.1, 0.1004, 0.2).deltaText, "0.0 pt");
-  assert.deepEqual([weightBar(0, 0, 0).tickPct, weightBar(0, 0, 0).widthPct], [0, 0]);
+  assert.equal(weightBar(row(0.1, 0.1), 0.2).direction, "flat");
+  assert.equal(weightBar(row(0.1, 0.1), 0.2).deltaText, "0.00 pt");
+  const empty = weightBar(row(0, 0), 0);
+  assert.deepEqual([empty.tickPct, empty.widthPct], [0, 0]);
+});
+
+test("a change below one hundredth of a point is still shown with its sign", () => {
+  assert.equal(weightBar(row(0.1, 0.100004), 0.2).deltaText, "+<0.01 pt");
+  assert.equal(weightBar(row(0.1, 0.099996), 0.2).deltaText, "\u2212<0.01 pt");
 });
 
 test("the scale is the largest weight and amounts are relative to the largest trade", () => {
-  assert.equal(
-    weightScale([
-      { currentWeight: 0.1, targetWeight: 0.3 },
-      { currentWeight: 0.6, targetWeight: 0.2 },
-    ]),
-    0.6,
-  );
+  assert.equal(weightScale([row(0.1, 0.3, 0.2), row(0.6, 0.2, 0.2)]), 0.6);
   assert.equal(weightScale([]), 0);
   assert.equal(amountShare(250, 1000), 25);
   assert.equal(amountShare(5, 0), 0);
@@ -81,7 +97,7 @@ test("funding splits buy costs between cash and sale proceeds and adds what is l
 test("a single funding source shows no bar and is named in words", () => {
   const sales = fundingSegments([buy(80, 2, 82)], 0);
   assert.equal(showFundingBar(sales), false);
-  assert.equal(fundingText(sales), "All from sale proceeds");
+  assert.equal(fundingText(sales), "All from sales after sell fees");
   assert.equal(fundingText(fundingSegments([buy(80, 2, 0)], 0)), "All from cash to invest");
 });
 
@@ -97,5 +113,35 @@ test("cash, sale proceeds and leftover cash each get a segment that sums to the 
   );
   assert.equal(showFundingBar(segments), true);
   assert.ok(Math.abs(segments.reduce((sum, s) => sum + s.pct, 0) - 100) < 1e-9);
-  assert.equal(weightBar(0.98, 0.37, 0.98).currentText, "98.0%");
+});
+
+test("a trade whose fee is above 1% is flagged in words, a larger fee than the trade says so", () => {
+  assert.equal(feeFlag(buy(0.73, 1, 0)), "Fee over trade value");
+  assert.equal(feeFlag(buy(100, 1.5, 0)), "Fee over 1%");
+  assert.equal(feeFlag(buy(1000, 5, 0)), undefined);
+});
+
+test("every funding figure reconciles with a labelled summary figure", () => {
+  const schedule = new StandardFeeSchedule(
+    { ratePercent: 0.5, minimumZar: 300 },
+    { ratePercent: 0.5, minimumZar: 1 },
+  );
+  const plan = planTrades({
+    holdings: { AAA: 1000, BBB: 10, CCC: 10 },
+    targetWeights: { AAA: 0.37, BBB: 0.316, CCC: 0.314 },
+    cashToInvest: 300,
+    feeSchedule: schedule,
+  });
+  const review = buildTradeReview(plan);
+  const figures = Object.fromEntries(summaryFigures(review).map((f) => [f.label, f.amount]));
+  const [cash, sales, left] = fundingSegments(review.rows, review.residualCashAmount);
+  const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.011, `${a} vs ${b}`);
+  close(cash.amount + sales.amount, figures["Purchases"] + figures["Buy fees"]);
+  close(figures["Sales"] - figures["Sell fees"], review.netSaleProceedsAmount);
+  close(left.amount, figures["Residual cash"]);
+  close(cash.amount, review.cashToInvestAmount);
+  close(
+    figures["Sales"] - figures["Sell fees"] + review.cashToInvestAmount,
+    figures["Purchases"] + figures["Buy fees"] + figures["Residual cash"],
+  );
 });

@@ -1,4 +1,4 @@
-import { defaultMarket } from "./market/default.ts";
+import { formatGrouped } from "./format.ts";
 import { fromCents, toCents } from "./fees/money.ts";
 import type { TradePlan } from "./trade-plan.ts";
 
@@ -18,6 +18,8 @@ export type PlannedTradeReview = {
   kind: "ready" | "none";
   rows: TradeReviewRow[];
   totalFeesAmount: number;
+  totalBuyFeesAmount: number;
+  totalSellFeesAmount: number;
   /** Gross value of all sells and of all buys. */
   totalSalesAmount: number;
   totalPurchasesAmount: number;
@@ -41,9 +43,14 @@ export type UnavailableTradeReview = {
 
 export type TradeReview = PlannedTradeReview | UnavailableTradeReview;
 
-export const formatAmount = (amount: number) => amount.toFixed(2);
-
 const noTradeMessage = "No trades needed. Your portfolio already matches the target.";
+
+const feeTotal = (rows: TradeReviewRow[], side: TradeReviewRow["side"]) =>
+  fromCents(
+    rows
+      .filter((row) => row.side === side)
+      .reduce((sum, row) => sum + toCents(row.estimatedFeeAmount), 0),
+  );
 
 const grossTotal = (rows: TradeReviewRow[], side: TradeReviewRow["side"]) =>
   fromCents(
@@ -70,6 +77,8 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     kind: rows.length ? "ready" : "none",
     rows,
     totalFeesAmount: plan.totalFeesAmount,
+    totalBuyFeesAmount: feeTotal(rows, "buy"),
+    totalSellFeesAmount: feeTotal(rows, "sell"),
     totalSalesAmount: grossTotal(rows, "sell"),
     totalPurchasesAmount: grossTotal(rows, "buy"),
     residualCashAmount: plan.residualCashAmount,
@@ -79,7 +88,7 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     skippedNote,
     noTradeMessage: rows.length ? undefined : noTradeMessage,
     settlementNote: dependsOnSales
-      ? `Buys use ${formatAmount(plan.fundedBySalesAmount)} ${defaultMarket.currency} from sales; sales may not settle first.`
+      ? `Buys use ${formatGrouped(plan.fundedBySalesAmount)} from sales; sales may not settle first.`
       : undefined,
   };
 }

@@ -8,9 +8,10 @@
     TableRow,
   } from "carbon-components-svelte";
   import type { AllocationReview } from "../allocation-review.ts";
+  import { formatWeight } from "../format.ts";
 
   export let review: AllocationReview;
-  const pct = (weight: number) => `${(weight * 100).toFixed(2)}%`;
+  const pct = formatWeight;
 </script>
 
 <div class="scroll">
@@ -18,7 +19,7 @@
     <TableHead>
       <TableRow>
         <TableHeader>Ticker</TableHeader>
-        <TableHeader class="numeric">Now</TableHeader>
+        <TableHeader class="numeric" title="Share of holdings plus cash to invest">Now</TableHeader>
         <TableHeader class="numeric">Target</TableHeader>
         <TableHeader class="numeric">After trades</TableHeader>
         <TableHeader class="numeric" title="Target minus after trades">Gap</TableHeader>
@@ -35,8 +36,8 @@
         </TableRow>
       {/each}
       <TableRow>
-        <TableCell>Residual cash</TableCell>
-        <TableCell class="numeric">n/a</TableCell>
+        <TableCell>Cash</TableCell>
+        <TableCell class="numeric">{pct(review.currentCashWeight)}</TableCell>
         <TableCell class="numeric">n/a</TableCell>
         <TableCell class="numeric">{pct(review.projectedCashWeight)}</TableCell>
         <TableCell class="numeric">n/a</TableCell>

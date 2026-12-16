@@ -1,46 +1,59 @@
-import type { TradeReviewRow } from "./trade-review.ts";
+import { formatGrouped, formatWeight } from "./format.ts";
+import type { PlannedTradeReview, TradeReviewRow } from "./trade-review.ts";
 
 const MINUS = "\u2212";
-const pct = (value: number) => `${(value * 100).toFixed(1)}%`;
 const clampPct = (value: number) => Math.min(100, Math.max(0, value));
 const round2 = (value: number) => Math.round(value * 100) / 100;
+
+/** A fee above this share of the gross trade is flagged on its row. */
+export const FEE_FLAG_RATIO = 0.01;
 
 export type WeightBar = {
   /** Positions as percentages of the track, which runs from 0 to the scale maximum. */
   tickPct: number;
   startPct: number;
   widthPct: number;
+  targetPct: number;
   direction: "up" | "down" | "flat";
   currentText: string;
+  afterText: string;
   targetText: string;
   deltaText: string;
   label: string;
 };
 
-/** Track scale: the largest current or target weight among the given pairs. */
-export const weightScale = (pairs: { currentWeight: number; targetWeight: number }[]) =>
-  Math.max(0, ...pairs.flatMap((pair) => [pair.currentWeight, pair.targetWeight]));
+type WeightPair = { currentWeight: number; projectedWeight: number; targetWeight: number };
 
-export function weightBar(current: number, target: number, scaleMax: number): WeightBar {
+/** Track scale: the largest now, after-trades or target weight among the rows. */
+export const weightScale = (rows: WeightPair[]) =>
+  Math.max(0, ...rows.flatMap((r) => [r.currentWeight, r.projectedWeight, r.targetWeight]));
+
+/** Now and after trades share one base, so the signed change has the sign of the trade. */
+export function weightBar(row: WeightPair, scaleMax: number): WeightBar {
+  const { currentWeight: current, projectedWeight: after, targetWeight: target } = row;
   const at = (weight: number) => (scaleMax > 0 ? clampPct((weight / scaleMax) * 100) : 0);
-  const deltaPoints = Number(((target - current) * 100).toFixed(1));
-  const direction = deltaPoints > 0 ? "up" : deltaPoints < 0 ? "down" : "flat";
-  const magnitude = Math.abs(deltaPoints).toFixed(1);
-  const deltaText =
-    direction === "flat" ? "0.0 pt" : `${direction === "up" ? "+" : MINUS}${magnitude} pt`;
+  const points = (after - current) * 100;
+  const direction = Math.abs(points) < 1e-9 ? "flat" : points > 0 ? "up" : "down";
+  const sign = direction === "up" ? "+" : MINUS;
+  const magnitude = Math.abs(points).toFixed(2);
+  const tiny = direction !== "flat" && magnitude === "0.00";
+  const size = tiny ? "<0.01" : magnitude;
+  const deltaText = direction === "flat" ? "0.00 pt" : `${sign}${size} pt`;
   const change =
     direction === "flat"
       ? "no change"
-      : `${direction === "up" ? "increase" : "decrease"} ${magnitude} points`;
+      : `${direction === "up" ? "increase" : "decrease"} ${size} points`;
   return {
     tickPct: at(current),
-    startPct: at(Math.min(current, target)),
-    widthPct: Math.abs(at(target) - at(current)),
+    startPct: at(Math.min(current, after)),
+    widthPct: Math.abs(at(after) - at(current)),
+    targetPct: at(target),
     direction,
-    currentText: pct(current),
-    targetText: pct(target),
+    currentText: formatWeight(current),
+    afterText: formatWeight(after),
+    targetText: formatWeight(target),
     deltaText,
-    label: `Weight ${pct(current)} now, ${pct(target)} target, ${change}`,
+    label: `Weight ${formatWeight(current)} now, ${formatWeight(after)} after trades, target ${formatWeight(target)}, ${change}`,
   };
 }
 
@@ -53,6 +66,14 @@ export function amountShare(amount: number, largest: number) {
   return largest > 0 ? clampPct((amount / largest) * 100) : 0;
 }
 
+/** Plain-text warning when a trade's fee is large against the trade itself. */
+export function feeFlag(row: TradeReviewRow) {
+  if (row.grossAmount <= 0) return undefined;
+  if (row.estimatedFeeAmount > row.grossAmount) return "Fee over trade value";
+  if (row.estimatedFeeAmount > row.grossAmount * FEE_FLAG_RATIO) return "Fee over 1%";
+  return undefined;
+}
+
 export type FundingSegment = {
   key: "cash" | "sales" | "left";
   label: string;
@@ -60,15 +81,15 @@ export type FundingSegment = {
   pct: number;
 };
 
-/** How buy costs (gross plus fee) were funded, and what stays unspent. */
+/** How buys and their fees were paid, and what stays unspent. */
 export function fundingSegments(rows: TradeReviewRow[], residualCash: number): FundingSegment[] {
   const buys = rows.filter((row) => row.side === "buy");
   const fromSales = buys.reduce((sum, row) => sum + row.fundedBySalesAmount, 0);
   const cost = buys.reduce((sum, row) => sum + row.grossAmount + row.estimatedFeeAmount, 0);
   const amounts = [
     ["cash", "Cash to invest", round2(cost - fromSales)],
-    ["sales", "Sale proceeds", round2(fromSales)],
-    ["left", "Left over", round2(residualCash)],
+    ["sales", "Sales after sell fees", round2(fromSales)],
+    ["left", "Residual cash", round2(residualCash)],
   ] as const;
   const total = amounts.reduce((sum, [, , amount]) => sum + amount, 0);
   return amounts.map(([key, label, amount]) => ({
@@ -83,10 +104,28 @@ export function fundingSegments(rows: TradeReviewRow[], residualCash: number): F
 export const showFundingBar = (segments: FundingSegment[]) =>
   segments.filter((segment) => segment.amount > 0).length > 1;
 
-/** Plain-text funding line for the legend, naming a single source in words. */
+/** Plain-text funding line, naming a single source in words. */
 export function fundingText(segments: FundingSegment[]) {
   const used = segments.filter((segment) => segment.amount > 0);
-  if (used.length === 1 && used[0].key === "sales") return "All from sale proceeds";
+  if (used.length === 1 && used[0].key === "sales") return "All from sales after sell fees";
   if (used.length === 1 && used[0].key === "cash") return "All from cash to invest";
   return "";
+}
+
+export type SummaryFigure = { label: string; amount: number; text: string };
+
+/** The labelled figures of the summary strip, paired in two columns. */
+export function summaryFigures(review: PlannedTradeReview): SummaryFigure[] {
+  const figure = (label: string, amount: number): SummaryFigure => ({
+    label,
+    amount,
+    text: formatGrouped(amount),
+  });
+  return [
+    figure("Sales", review.totalSalesAmount),
+    figure("Sell fees", review.totalSellFeesAmount),
+    figure("Purchases", review.totalPurchasesAmount),
+    figure("Buy fees", review.totalBuyFeesAmount),
+    figure("Residual cash", review.residualCashAmount),
+  ];
 }

@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
+import { assertTableFits, wideHoldings } from "./fixtures/trade-fit.mjs";
 
 // Edit, remove with undo, trades table, copy and CSV, focus and keyboard. Needs the Vite server.
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4179";
@@ -19,7 +20,7 @@ const holdings = [
   { ticker: "CCC", value: 10 },
 ];
 
-async function openApp(viewport) {
+async function openApp(viewport, seed = holdings) {
   const context = await browser.newContext({ viewport });
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL });
   await context.route("**/*", (route) => {
@@ -40,7 +41,14 @@ async function openApp(viewport) {
         retrievedAt: "2026-12-04T10:00:00.000Z",
         observations: syntheticSessionDates.map((date, index) => ({
           date,
-          close: 100 + index / 10 + 3 * Math.sin(index / 7 + (phases[symbol] ?? 0)),
+          close:
+            100 +
+            index / 10 +
+            3 *
+              Math.sin(
+                index / 7 +
+                  (phases[symbol] ?? [...symbol].reduce((a, c) => a + c.charCodeAt(0), 0)),
+              ),
         })),
       }),
     });
@@ -51,7 +59,7 @@ async function openApp(viewport) {
   await page.addInitScript(
     (record) => localStorage.getItem("portfolio") || localStorage.setItem("portfolio", record),
     JSON.stringify({
-      holdings,
+      holdings: seed,
       cashToInvest: 0,
       buyFee: 0.5,
       buyMinimum: 1,
@@ -149,16 +157,7 @@ try {
     await analyse(page);
     assert.equal(await page.evaluate(() => document.activeElement.id), "proposed-trades");
     const table = page.getByRole("region", { name: "Proposed trades (ZAR)" }).getByRole("table");
-    const overflow = await page.evaluate(() => {
-      const wide = [...document.querySelectorAll(".bx--data-table-content")].map(
-        (box) => box.scrollWidth - box.clientWidth,
-      );
-      return [document.documentElement.scrollWidth - document.documentElement.clientWidth, ...wide];
-    });
-    assert.ok(
-      overflow.every((px) => px <= 0),
-      `no horizontal scroll: ${overflow}`,
-    );
+    await assertTableFits(page, "320 three rows");
     const tradeRows = await table.locator("tbody tr").allInnerTexts();
     assert.ok(tradeRows.length >= 2 && /^Sell\s+AAA/.test(tradeRows[0]), tradeRows.join("|"));
 
@@ -178,6 +177,12 @@ try {
       "trades.csv",
     );
     await context.close();
+    for (const width of [320, 360]) {
+      const wide = await openApp({ width, height: 700 }, wideHoldings);
+      await analyse(wide.page);
+      await assertTableFits(wide.page, `${width} eight tickers`);
+      await wide.context.close();
+    }
   }
 
   // Keyboard: edit and remove controls are reachable and named; Enter saves.

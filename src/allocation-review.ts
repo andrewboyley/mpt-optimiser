@@ -2,7 +2,7 @@ import type { TradePlan } from "./trade-plan.ts";
 
 export type AllocationRow = {
   ticker: string;
-  /** Share of invested holdings only; cash to invest is excluded. */
+  /** Share of holdings plus cash to invest, the same base as projectedWeight. */
   currentWeight: number;
   targetWeight: number;
   /** Share of post-trade holdings plus residual cash. */
@@ -13,6 +13,8 @@ export type AllocationRow = {
 
 export type AllocationReview = {
   rows: AllocationRow[];
+  /** Cash to invest as a share of holdings plus cash to invest. */
+  currentCashWeight: number;
   /** Residual cash as a share of the projected total. */
   projectedCashWeight: number;
 };
@@ -29,10 +31,12 @@ export function reviewAllocation(
   for (const trade of plan.trades)
     projected[trade.ticker] += trade.side === "buy" ? trade.grossAmount : -trade.grossAmount;
   const share = (amount: number, total: number) => (total > 0 ? amount / total : 0);
-  const currentTotal = tickers.reduce((sum, ticker) => sum + (holdings[ticker] ?? 0), 0);
+  const currentTotal =
+    tickers.reduce((sum, ticker) => sum + (holdings[ticker] ?? 0), 0) + plan.cashToInvestAmount;
   const projectedTotal =
     tickers.reduce((sum, ticker) => sum + projected[ticker], 0) + plan.residualCashAmount;
   return {
+    currentCashWeight: share(plan.cashToInvestAmount, currentTotal),
     rows: tickers.map((ticker) => {
       const targetWeight = targetWeights[ticker] ?? 0;
       const projectedWeight = share(projected[ticker], projectedTotal);

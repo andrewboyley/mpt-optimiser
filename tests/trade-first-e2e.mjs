@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
+import { assertTableFits, flagHoldings, wideHoldings } from "./fixtures/trade-fit.mjs";
 
 // Needs the Vite server from docs/browser-testing.md. SHOTS_DIR saves screenshots.
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4179";
@@ -16,7 +17,12 @@ const browser = await chromium.launch({
 });
 
 const phases = { AAA: 0, BBB: 1.7, CCC: 3.1 };
-async function openApp(viewport, holdings, cashToInvest, fees = {}) {
+const threeRows = [
+  { ticker: "AAA", value: 1000 },
+  { ticker: "BBB", value: 10 },
+  { ticker: "CCC", value: 10 },
+];
+async function openApp(viewport, holdings = threeRows, cashToInvest = 0, fees = {}) {
   const context = await browser.newContext({ viewport });
   const external = [];
   await context.route("**/*", async (route) => {
@@ -40,7 +46,14 @@ async function openApp(viewport, holdings, cashToInvest, fees = {}) {
         retrievedAt: "2026-12-04T10:00:00.000Z",
         observations: syntheticSessionDates.map((date, index) => ({
           date,
-          close: 100 + index / 10 + 3 * Math.sin(index / 7 + (phases[symbol] ?? 0)),
+          close:
+            100 +
+            index / 10 +
+            3 *
+              Math.sin(
+                index / 7 +
+                  (phases[symbol] ?? [...symbol].reduce((a, c) => a + c.charCodeAt(0), 0)),
+              ),
         })),
       }),
     });
@@ -117,20 +130,31 @@ try {
       .getByRole("region", { name: "Proposed trades (ZAR)" })
       .getByRole("group", { name: "Trade totals" });
     const totalsText = await totals.innerText();
-    for (const label of ["Sales", "Purchases", "Fees", "Residual cash"])
+    for (const label of ["Sales", "Sell fees", "Purchases", "Buy fees", "Residual cash"])
       assert.match(totalsText, new RegExp(`${label}\\s+[\\d,]+\\.\\d\\d`));
-    await totals.getByRole("img", { name: /^Purchases funded by/ }).waitFor();
+    await totals.getByRole("img", { name: /^Purchases and buy fees paid from/ }).waitFor();
     // Each row carries its meaning as text and in accessible names, not colour alone.
     const rows = table.locator("tbody tr");
     assert.match(await rows.first().innerText(), /^Sell\s+AAA[\s\S]*\u2212[\d,]+\.\d\d/);
     assert.match(await rows.last().innerText(), /^Buy\s+(BBB|CCC)[\s\S]*\+[\d,]+\.\d\d/);
-    const bars = table.getByRole("img", { name: /^Weight [\d.]+% now, [\d.]+% target, / });
+    const bars = table.getByRole("img", {
+      name: /^Weight [\d.]+% now, [\d.]+% after trades, target [\d.]+%, /,
+    });
     assert.equal(await bars.count(), await rows.count(), "a weight bar on every row");
     for (const bar of await bars.all())
       assert.ok(await bar.isVisible(), `weight bar visible at ${width}px`);
+    for (const tr of await rows.all()) {
+      const text = await tr.innerText();
+      const delta = text.match(/([+\u2212])(?:<)?[\d.]+ pt/)?.[1];
+      if (text.startsWith("Buy")) assert.equal(delta, "+", `a Buy shows a rising weight: ${text}`);
+      if (text.startsWith("Sell"))
+        assert.equal(delta, "\u2212", `a Sell shows a falling weight: ${text}`);
+    }
+    assert.doesNotMatch(await main.innerText(), /ZAR from sales/);
+    await assertTableFits(page, `${width} three rows`);
     assert.equal(await totals.locator(".seg").count(), 0, "no bar for a single funding source");
-    assert.match(totalsText, /All from sale proceeds/);
-    assert.match(await bars.first().getAttribute("aria-label"), /decrease [\d.]+ points$/);
+    assert.match(totalsText, /All from sales after sell fees/);
+    assert.match(await bars.first().getAttribute("aria-label"), /decrease [\d.<]+ points$/);
     assert.match(await main.innerText(), /sales may not settle first/);
     const headers = await table.getByRole("columnheader").allInnerTexts();
     assert.deepEqual(headers.slice(0, 4), ["Action", "Ticker", "Amount", "Fee"]);
@@ -154,14 +178,89 @@ try {
     );
     await analyse(page);
     const totals = page.getByRole("group", { name: "Trade totals" });
-    const funding = totals.getByRole("img", { name: /^Purchases funded by/ });
+    const funding = totals.getByRole("img", { name: /^Purchases and buy fees paid from/ });
     const name = await funding.getAttribute("aria-label");
     assert.match(name, /cash to invest 300\.00/);
-    assert.match(name, /sale proceeds [1-9]\d*\.\d\d/);
-    assert.match(name, /left over [1-9]\d*\.\d\d/);
+    // The funding figures reconcile with labelled summary figures on screen.
+    const figure = async (label) => {
+      const text = await totals
+        .locator("dt", { hasText: new RegExp(`^${label}$`) })
+        .locator("xpath=following-sibling::dd")
+        .innerText();
+      return Number(text.replaceAll(",", ""));
+    };
+    const named = (label) =>
+      Number(name.match(new RegExp(`${label} ([\\d,]+\\.\\d\\d)`))[1].replaceAll(",", ""));
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) < 0.011, `${what}: ${a} vs ${b}`);
+    near(
+      named("cash to invest") + named("sales after sell fees"),
+      (await figure("Purchases")) + (await figure("Buy fees")),
+      "funding adds up to purchases plus buy fees",
+    );
+    near(named("residual cash"), await figure("Residual cash"), "left over is the residual cash");
+    near(
+      300 + (await figure("Sales")) - (await figure("Sell fees")),
+      (await figure("Purchases")) + (await figure("Buy fees")) + (await figure("Residual cash")),
+      "cash plus sales after sell fees pays for purchases, buy fees and what is left",
+    );
+    assert.match(name, /sales after sell fees [1-9]\d*\.\d\d/);
+    assert.match(name, /residual cash [1-9]\d*\.\d\d/);
     assert.equal(await funding.locator(".seg").count(), 3, "one segment per funding source");
     assert.match(await totals.innerText(), /Residual cash\s+[1-9]\d*\.\d\d/);
     assert.ok((await overflow(page)) <= 0, "no horizontal overflow");
+    await context.close();
+  }
+
+  // Eight six-figure tickers fit at 320 and 360, and a 32px root font does not overflow the page.
+  for (const width of [320, 360]) {
+    const { context, page } = await openApp({ width, height: 700 }, wideHoldings, 0);
+    await analyse(page);
+    await assertTableFits(page, `${width} eight tickers`);
+    const rows = page.getByRole("region", { name: "Proposed trades (ZAR)" }).locator("tbody tr");
+    for (const tr of await rows.all()) {
+      const text = await tr.innerText();
+      const delta = text.match(/([+\u2212])(?:<)?[\d.]+ pt/)?.[1];
+      if (text.startsWith("Buy")) assert.equal(delta, "+", text);
+      if (text.startsWith("Sell")) assert.equal(delta, "\u2212", text);
+    }
+    if (shots) await page.screenshot({ path: `${shots}/${width}-eight.png`, fullPage: true });
+    await context.close();
+  }
+  // Six small tickers: fee flags stay fully visible inside the table at 320 and 360.
+  for (const width of [320, 360]) {
+    const { context, page } = await openApp({ width, height: 700 }, flagHoldings, 20, {
+      buyMinimum: 5,
+      sellMinimum: 5,
+    });
+    await analyse(page);
+    await assertTableFits(page, `${width} six tickers`);
+    const flags = page.locator("section[aria-labelledby='proposed-trades'] .flag");
+    assert.ok((await flags.count()) > 0, "the fixture draws at least one fee flag");
+    for (const flag of await flags.all()) await inView(flag, width);
+    if (shots) await page.screenshot({ path: `${shots}/${width}-six-flags.png`, fullPage: true });
+    await context.close();
+  }
+  {
+    const { context, page } = await openApp({ width: 320, height: 700 });
+    await page.addStyleTag({ content: "html{font-size:32px}" });
+    await analyse(page);
+    // Heading row, toolbar and notice wrap inside the viewport (the fixed header is not this component's).
+    const out = await page.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      const parts = document.querySelectorAll(
+        "section[aria-labelledby='proposed-trades'] > .head, section[aria-labelledby='proposed-trades'] .head > *, section[aria-labelledby='proposed-trades'] .bx--inline-notification",
+      );
+      return [...parts]
+        .filter((e) => e.getBoundingClientRect().right > width + 0.5)
+        .map((e) => e.className);
+    });
+    assert.deepEqual(
+      out,
+      [],
+      "trades heading, toolbar and notice stay in view at a 32px root font",
+    );
+    const h3 = await page.locator("#proposed-trades").boundingBox();
+    assert.ok(h3.height < 200, `heading wraps by words, not letters: ${h3.height}px tall`);
     await context.close();
   }
 

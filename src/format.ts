@@ -5,3 +5,6 @@ const grouped = new Intl.NumberFormat("en-GB", {
 
 /** Display amount: grouped thousands, two decimals. */
 export const formatGrouped = (amount: number) => grouped.format(amount);
+
+/** Display weight: percentage with two decimals, used for every weight on screen. */
+export const formatWeight = (weight: number) => `${(weight * 100).toFixed(2)}%`;

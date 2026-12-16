@@ -18,7 +18,7 @@
   import { defaultMarket } from "../market/default.ts";
   import { tradesCsv, tradesText } from "../trade-export.ts";
   import type { TradeReview } from "../trade-review.ts";
-  import { amountShare, signedAmount, weightBar, weightScale } from "../trade-visuals.ts";
+  import { amountShare, feeFlag, signedAmount, weightBar, weightScale } from "../trade-visuals.ts";
   import TradeSummary from "./TradeSummary.svelte";
   import TradeWeightBar from "./TradeWeightBar.svelte";
 
@@ -30,7 +30,7 @@
   $: scale = weightScale(allocation?.rows ?? []);
   const weightBarFor = (ticker: string) => {
     const row = allocation?.rows.find((r) => r.ticker === ticker);
-    return row ? weightBar(row.currentWeight, row.targetWeight, scale) : undefined;
+    return row ? weightBar(row, scale) : undefined;
   };
 </script>
 
@@ -87,7 +87,7 @@
     <Table size="short" class="trades" aria-label="Proposed trades">
       <TableHead>
         <TableRow>
-          <TableHeader>Action</TableHeader>
+          <TableHeader class="nowrap">Action</TableHeader>
           <TableHeader>Ticker</TableHeader>
           <TableHeader class="numeric">Amount</TableHeader>
           <TableHeader class="numeric">Fee</TableHeader>
@@ -96,6 +96,7 @@
       <TableBody>
         {#each review.rows as row (row.id)}
           {@const bar = weightBarFor(row.ticker)}
+          {@const flag = feeFlag(row)}
           <TableRow>
             <TableCell class="side {row.side}">{row.sideLabel}</TableCell>
             <TableCell>
@@ -116,7 +117,10 @@
                 aria-hidden="true"
               ></span>
             </TableCell>
-            <TableCell class="numeric fee">{formatGrouped(row.estimatedFeeAmount)}</TableCell>
+            <TableCell class="numeric fee">
+              {formatGrouped(row.estimatedFeeAmount)}
+              {#if flag}<span class="flag">{flag}</span>{/if}
+            </TableCell>
           </TableRow>
         {/each}
       </TableBody>
@@ -133,6 +137,8 @@
   }
   .head {
     display: flex;
+    flex-wrap: wrap;
+    min-inline-size: 0;
     align-items: center;
     justify-content: space-between;
     gap: var(--cds-spacing-03);
@@ -144,7 +150,7 @@
     gap: var(--cds-spacing-02);
   }
   h3 {
-    scroll-margin-block-start: 4rem;
+    scroll-margin-block-start: 8rem;
   }
   .ticker {
     display: block;
@@ -184,6 +190,15 @@
   section :global(.bx--data-table th.numeric) {
     text-align: end;
   }
+  .flag {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: end;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: #8a3800;
+  }
   section :global(td.fee) {
     color: var(--cds-text-secondary);
   }
@@ -193,6 +208,15 @@
   }
   section :global(.bx--data-table--short td) {
     block-size: auto;
+  }
+  section :global(.bx--data-table th.nowrap) {
+    white-space: nowrap;
+  }
+  section :global(.bx--data-table th) {
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: normal;
+    vertical-align: bottom;
   }
   @media (max-width: 41.99rem) {
     section :global(.bx--data-table td),
@@ -216,8 +240,31 @@
       inline-size: 0.75rem;
       block-size: 0.75rem;
     }
+    section :global(.bx--data-table td),
+    section :global(.bx--data-table th) {
+      letter-spacing: 0;
+    }
     .figure {
       gap: 0;
+    }
+  }
+  @media (max-width: 22.5rem) {
+    section :global(.bx--data-table td),
+    section :global(.bx--data-table th),
+    section :global(.bx--data-table td:first-child),
+    section :global(.bx--data-table th:first-child),
+    section :global(.bx--data-table td:last-child),
+    section :global(.bx--data-table th:last-child) {
+      padding-inline: 0.25rem;
+    }
+    .figure :global(svg) {
+      inline-size: 0.625rem;
+      block-size: 0.625rem;
+    }
+    section :global(td.amount),
+    section :global(td.fee),
+    section :global(.bx--data-table th) {
+      font-size: 0.6875rem;
     }
   }
 </style>
