@@ -6,6 +6,7 @@
     Content,
     FileUploaderButton,
     Header,
+    HeaderActionLink,
     HeaderUtilities,
     InlineLoading,
     InlineNotification,
@@ -40,6 +41,7 @@
     parseAmount,
   } from "./portfolio";
   import Help from "./components/Help.svelte";
+  import GithubIcon from "./components/GithubIcon.svelte";
   import AnalysisResults from "./components/AnalysisResults.svelte";
   import FeeAssumptions from "./components/FeeAssumptions.svelte";
   import HoldingsTable from "./components/HoldingsTable.svelte";
@@ -242,6 +244,12 @@
       href="#/help"
       aria-current={helpOpen ? "page" : undefined}>Help</a
     >
+    <HeaderActionLink
+      href="https://github.com/andrewboyley/mpt-optimiser"
+      aria-label="Source code on GitHub"
+      title="Source code on GitHub"
+      icon={GithubIcon}
+    />
   </HeaderUtilities>
 </Header>
 <Content>
@@ -420,4 +428,7 @@
       </fieldset>
     </Stack>
   </div>
+  <footer class="site-footer">
+    Made by <a href="https://andrewboyley.co.za">Andrew Boyley</a>
+  </footer>
 </Content>
