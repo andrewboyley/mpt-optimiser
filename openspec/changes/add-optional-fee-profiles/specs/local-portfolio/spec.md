@@ -1,15 +1,15 @@
 ## ADDED Requirements
 
-### Requirement: Browser-local fee profile selection
+### Requirement: Browser-local fee settings
 
-The application SHALL store each portfolio's selected fee profile and profile inputs locally. Standard SHALL remain the default for new and existing portfolios lacking these settings.
+The application SHALL store each portfolio's fee settings locally. Standard SHALL be the default for new and existing portfolios lacking these settings.
 
-#### Scenario: Switch profiles without losing inputs
+#### Scenario: Load a record with retired profile fields
 
-- **WHEN** a user switches from Standard to EasyEquities and then back, including across a reload
-- **THEN** the application SHALL restore the previous Standard rates and minimums and SHALL retain the selected fee profile across reloads
+- **WHEN** a saved portfolio contains a retired fee profile selection or broker inputs
+- **THEN** the application SHALL load it, ignore the retired fields and preserve the saved Standard fee settings
 
 #### Scenario: Load an existing portfolio
 
-- **WHEN** a saved portfolio predates fee profiles
+- **WHEN** a saved portfolio predates fee settings
 - **THEN** the application SHALL select Standard and preserve the saved fee settings

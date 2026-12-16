@@ -1,18 +1,18 @@
 ## ADDED Requirements
 
-### Requirement: Optional broker fee estimation
+### Requirement: Fee-aware trade planning behind a shared interface
 
-The planner SHALL use the selected fee profile for estimated fees, funding and trade recommendations while keeping the allocation target independent of fees. The EasyEquities profile SHALL use a reviewed, versioned tariff for standard market orders in one ZAR or TFSA wallet, assuming every holding is a qualifying ETF and stating that assumption briefly.
+The planner SHALL use the fee schedule for estimated fees, funding and trade recommendations while keeping the allocation target independent of fees. Fee estimation SHALL sit behind a shared interface so that another schedule can be added without changing the planner. The application SHALL ship no broker tariff that depends on external data.
 
-#### Scenario: Price a supported ETF order
+#### Scenario: Price an order with the user's rates
 
-- **WHEN** a user selects EasyEquities and chooses a ZAR or TFSA wallet
-- **THEN** the application SHALL estimate brokerage, settlement, investor-protection charges and applicable VAT, apply the brokerage minimum per applicable order, and show the source, version and review date
+- **WHEN** a user has entered a rate and minimum for each side
+- **THEN** the application SHALL estimate each order's fee from those values, apply the minimum per order, and show the estimate as an estimate
 
-#### Scenario: An order or tariff is unsupported
+#### Scenario: A schedule cannot price an order
 
-- **WHEN** the selected profile cannot load a valid tariff or cannot price an order
-- **THEN** the application SHALL explain why it cannot recommend a priced trade and SHALL offer an explicit switch to Standard without silently substituting rates
+- **WHEN** a registered schedule cannot price an order
+- **THEN** the application SHALL explain why it cannot recommend a priced trade and SHALL NOT substitute other rates silently
 
 ### Requirement: Review the cost and projected allocation
 
@@ -20,5 +20,5 @@ The application SHALL show estimated fees and residual cash for the recommended 
 
 #### Scenario: A change in fees affects purchasing power
 
-- **WHEN** a different fee profile changes which purchases can be funded for the same holdings, cash and targets
+- **WHEN** different fee settings change which purchases can be funded for the same holdings, cash and targets
 - **THEN** the planner SHALL size purchases using the applicable fees and available funding, and the application SHALL show the resulting costs and allocation gaps without changing the target weights
