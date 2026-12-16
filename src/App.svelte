@@ -6,6 +6,7 @@
     Content,
     FileUploaderButton,
     Header,
+    HeaderUtilities,
     InlineLoading,
     InlineNotification,
     Select,
@@ -38,6 +39,7 @@
     setCashToInvest,
     updateHolding,
   } from "./portfolio";
+  import Help from "./components/Help.svelte";
   import AnalysisResults from "./components/AnalysisResults.svelte";
   import FeeAssumptions from "./components/FeeAssumptions.svelte";
   import HoldingsTable from "./components/HoldingsTable.svelte";
@@ -81,13 +83,31 @@
     storageError = store.readOnlyReason;
     if (!storageError) publish();
   }
+  let helpOpen = false;
+  let helpHeading: HTMLElement | undefined;
+  async function syncRoute() {
+    helpOpen = location.hash === "#/help";
+    document.title = helpOpen ? "Help - MPT Optimiser" : "MPT Optimiser";
+    if (helpOpen) {
+      await tick();
+      await tick();
+      helpHeading?.focus();
+      window.scrollTo(0, 0);
+    }
+  }
   onMount(() => {
     initialize();
+    syncRoute();
+    const route = () => syncRoute();
+    window.addEventListener("hashchange", route);
     const warn = (event: BeforeUnloadEvent) => {
       if (unsaved) event.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      window.removeEventListener("hashchange", route);
+    };
   });
   function addHolding() {
     const added = addPortfolioHolding(portfolio, ticker, value);
@@ -227,9 +247,17 @@
 
 <Header platformName="MPT Optimiser" href="/" uiShellAriaLabel="MPT Optimiser">
   <svelte:fragment slot="skipToContent"><SkipToContent /></svelte:fragment>
+  <HeaderUtilities>
+    <a
+      class="bx--header__menu-item help-link"
+      href="#/help"
+      aria-current={helpOpen ? "page" : undefined}>Help</a
+    >
+  </HeaderUtilities>
 </Header>
 <Content>
-  <div class="workspace">
+  {#if helpOpen}<Help bind:h1={helpHeading} />{/if}
+  <div class="workspace" hidden={helpOpen}>
     <Stack gap={5}>
       <h1 class="bx--type-heading-05">Rebalance a {market.name} portfolio</h1>
       {#if storageError}

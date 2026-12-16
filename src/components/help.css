@@ -1,0 +1,199 @@
+.help-page {
+  max-inline-size: 82rem;
+  margin-inline: auto;
+}
+.help-back {
+  display: inline-block;
+}
+.help-grid {
+  display: grid;
+  gap: var(--cds-spacing-05);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 66rem) {
+  .help-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .help-wide {
+    grid-column: 1 / -1;
+  }
+}
+.help-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cds-spacing-05);
+  min-inline-size: 0;
+}
+.help-kicker,
+.help-caption {
+  margin: 0;
+  color: var(--cds-text-secondary);
+  font-size: var(--cds-body-01-font-size);
+  line-height: var(--cds-body-01-line-height);
+  letter-spacing: var(--cds-body-01-letter-spacing);
+}
+.help-kicker {
+  font-size: var(--cds-label-01-font-size);
+  line-height: var(--cds-label-01-line-height);
+  letter-spacing: var(--cds-label-01-letter-spacing);
+}
+.help-figures {
+  display: grid;
+  gap: var(--cds-spacing-06);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+}
+.help-fig {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 34rem;
+  block-size: auto;
+  margin-inline: auto;
+}
+.help-fig text {
+  fill: var(--cds-text-primary);
+  font-size: 12px;
+  font-family: inherit;
+}
+.help-fig text {
+  paint-order: stroke;
+  stroke: var(--cds-layer);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.help-fig-sm {
+  max-inline-size: 26rem;
+}
+.help-fig .muted {
+  fill: var(--cds-text-secondary);
+}
+.help-fig .strong {
+  font-weight: 600;
+}
+.help-fig .axis {
+  stroke: var(--cds-border-strong);
+  stroke-width: 1;
+  fill: none;
+}
+.help-fig .gridline {
+  stroke: var(--cds-border-subtle);
+  stroke-width: 1;
+}
+.help-fig .ink {
+  stroke: var(--cds-text-primary);
+  fill: none;
+}
+.help-fig .branch {
+  stroke: var(--cds-icon-secondary);
+  fill: none;
+}
+.help-fig .up {
+  stroke: var(--cds-support-success);
+  fill: var(--cds-support-success);
+}
+.help-fig .down {
+  stroke: var(--cds-support-error);
+  fill: var(--cds-support-error);
+}
+.help-fig .neutral {
+  stroke: var(--cds-icon-secondary);
+  fill: var(--cds-icon-secondary);
+}
+.help-fig .layer {
+  fill: var(--cds-layer);
+}
+.help-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cds-spacing-03) var(--cds-spacing-06);
+  margin: 0;
+}
+.help-stats div {
+  display: flex;
+  flex-direction: column;
+}
+.help-stats dt {
+  color: var(--cds-text-secondary);
+  font-size: var(--cds-label-01-font-size);
+  line-height: var(--cds-label-01-line-height);
+}
+.help-stats dd {
+  margin: 0;
+  font-size: var(--cds-heading-03-font-size);
+  line-height: var(--cds-heading-03-line-height);
+}
+.help-slider {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cds-spacing-03);
+}
+.help-slider label {
+  font-size: var(--cds-label-01-font-size);
+  line-height: var(--cds-label-01-line-height);
+  color: var(--cds-text-secondary);
+}
+.help-slider input {
+  inline-size: 100%;
+  min-block-size: 2rem;
+  accent-color: var(--cds-interactive);
+}
+.help-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.help-link {
+  inline-size: auto;
+  block-size: 100%;
+}
+.help-footer {
+  margin-block: var(--cds-spacing-05);
+}
+.workspace[hidden] {
+  display: none;
+}
+.help-page h1 {
+  margin-block: var(--cds-spacing-05);
+}
+.help-page .help-kicker {
+  margin-block-end: var(--cds-spacing-05);
+}
+.help-fig .plain {
+  stroke: none;
+}
+.help-fig text {
+  font-size: 13px;
+}
+.help-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cds-spacing-02) var(--cds-spacing-05);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--cds-label-01-font-size);
+  line-height: var(--cds-label-01-line-height);
+}
+.help-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--cds-spacing-03);
+}
+.help-legend svg {
+  inline-size: 1.5rem;
+  block-size: 0.75rem;
+  overflow: visible;
+}
+.help-legend .ink {
+  stroke: var(--cds-text-primary);
+  fill: none;
+}
+.help-legend .layer {
+  fill: var(--cds-layer);
+}
