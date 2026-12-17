@@ -128,94 +128,28 @@ components:
     typography: "{typography.body-01}"
 ---
 
-## Overview
+# Design
 
-MPT Optimiser is a product workspace for one person who holds JSE listings and wants a manual rebalance estimate. It is not a landing page: there is no hero, marketing copy, imagery or decoration. The interface should read as a calm, precise, dense tool in the register of a financial or analytics product, where the data and the next action are the content.
+<!-- impeccable:design-map -->
 
-The system follows IBM Carbon Design System v11 with the Gray 10 theme, implemented by `carbon-components-svelte`. Carbon's guidance is the authority and this file records the subset in use. Where Carbon defines a behaviour (focus ring, form validation, notification roles), the component's behaviour is kept and not restyled.
+Name: MPT Optimiser workspace
+Colors: primary #0f62fe, on-primary #ffffff, primary-hover #0353e9, secondary #393939, on-secondary #ffffff, neutral #f4f4f4, surface #ffffff, on-surface #161616, on-surface-muted #525252, error #da1e28, on-error #ffffff
+Fonts: IBM Plex Sans (heading-05, heading-03, heading-02, body-01, body-02, label-01, helper-text-01)
+Type sizes: heading-05 32px, heading-03 20px, heading-02 16px, body-01 14px, body-02 16px, label-01 12px, helper-text-01 12px
+Spacing: mini 8px, xs 4px, sm 8px, md 16px, lg 24px, xl 32px, control-height 40px, page-margin-sm 16px, page-margin-lg 32px
+Radius: none 0px
+Don't:
 
-References: [Carbon themes](https://carbondesignsystem.com/elements/themes/overview/), [type sets](https://carbondesignsystem.com/elements/typography/type-sets/), [2x grid](https://carbondesignsystem.com/elements/2x-grid/overview/), [motion](https://carbondesignsystem.com/elements/motion/overview/), [Carbon for Svelte](https://svelte.carbondesignsystem.com/).
-
-## Colors
-
-Gray 10 puts white layers on a light gray page. Contrast comes from layering and one interactive blue, not from many hues.
-
-- **Primary (#0f62fe):** the Carbon interactive blue. Used for the one primary action in view, links and the 2px focus ring.
-- **Neutral (#f4f4f4):** the Gray 10 page background and the fill of text fields, which sit on white tiles.
-- **Surface (#ffffff):** tile layers that hold forms and results, separated by subtle borders (#e0e0e0) and strong field borders (#8d8d8d).
-- **On-surface (#161616) and muted (#525252):** primary and secondary text. Muted text carries explanations and helper text only.
-- **Error (#da1e28), success (#24a148), warning (#f1c21b), info (#0043ce):** status colours, used only through Carbon notifications and field validation, always paired with a title and an icon so colour is never the only signal.
-
-## Typography
-
-IBM Plex Sans in the Carbon productive type set. Only the 400 and 600 weights of the Latin subset are bundled from `@fontsource/ibm-plex-sans`, so no font request leaves the app. Carbon's own CSS declares IBM Plex faces on IBM's CDN; the build removes those declarations and the fallback stack stays `Helvetica Neue, Arial, sans-serif`.
-
-- **Page title:** heading-05, one per page.
-- **Section headings:** heading-03 for sections, heading-02 for result groups.
-- **Body and controls:** body-01 at 14px. Explanations use body-01 in muted text.
-- **Labels and helper text:** label-01 and helper-text-01 at 12px.
-- **Numbers:** table figures use tabular numerals and are right-aligned.
-
-## Layout
-
-Carbon's 2x grid, 8px mini unit and 16px margins at small widths. The workspace is one column below 1056px and two equal tiles above it: holdings, cash and fees on the left, analysis and trades on the right. Order is Holdings, Cash, Fees (collapsed), Analyse. Content is capped at 1312px of workspace width.
-
-Spacing steps are 4, 8, 16, 24 and 32px. Fields in a group sit 16px apart; sections inside a tile sit 24px apart. The layout is verified at 320, 390 and 1440px with no horizontal scrolling.
-
-## Elevation & Depth
-
-Flat. Depth comes from the white tile on the gray page and from 1px subtle borders. There are no shadows except those Carbon uses for overlays.
-
-## Shapes
-
-Square. Carbon uses no corner radius on buttons, fields and tiles, and this product keeps that.
-
-## Motion & Micro-interaction
-
-Carbon productive motion: short, functional, entering with deceleration and leaving with acceleration. Motion confirms a state change and nothing else; nothing loops except the activity spinner while market history loads. Under `prefers-reduced-motion: reduce`, `src/style.css` shortens every transition and animation to 0.01ms, because Carbon's released CSS does not do this for every component. No other custom motion is added.
-
-## Voice & Content Strategy
-
-- **Tone of voice:** plain, neutral and cautious. State what the estimate is and is not. No promotional language and no exclamation marks.
-- **Capitalization:** sentence case for headings, labels and buttons.
-- **Terminology:** "holding", "ticker", "cash to invest", "fees", "analysis window", "target weights", "proposed trades", "sales", "sell fees", "purchases", "buy fees", "residual cash". Amounts are in ZAR, named once in a column header.
-- **Button and action labels:** a verb and its object, such as "Add holding", "Analyse portfolio", "Export holdings CSV".
-- **Empty, loading, and error states:** empty states say what is missing ("No holdings yet."). Loading states say what is being fetched. Errors say what failed, what is unchanged, and offer one next action; stale history is only used after an explicit opt-in.
-- **Numbers, dates, and units:** dates as `YYYY-MM-DD`; money to two decimals; weights as percentages to two decimals everywhere, from one shared function.
-
-## Components
-
-Carbon components from `carbon-components-svelte`, composed in small presentational Svelte modules (`src/components/`). Business logic stays out of them.
-
-- **Buttons:** one primary button per tile (Add holding, Analyse portfolio). Secondary actions use tertiary buttons; destructive actions use danger-tertiary and still confirm before acting.
-- **Text and number fields:** Carbon `TextInput` with a visible label, inline invalid text in an alert region, and no placeholder as label.
-- **Select:** Carbon `Select` for the analysis window.
-- **Fees:** an `Accordion` item titled "Fees", collapsed by default and opened when a fee is missing or invalid. It holds the four Standard fee fields: buy and sell rate and minimum, entered by the user. No broker rates are assumed.
-- **File upload:** `FileUploaderButton`, which keeps a real labelled file input.
-- **Holdings table:** a short `DataTable` of ticker and value, with an edit button and a remove button per row, each named for its ticker. Edit puts a `NumberInput` in the value cell: Enter saves, Escape cancels, and an invalid value errors at the row. Remove shows an info notification with Undo for eight seconds and no browser dialog. "Clear all holdings" sits in the toolbar menu behind a danger `Modal`.
-- **Trade review:** the first result group, in the Analyse tile. A summary strip shows sales, sell fees, purchases, buy fees and residual cash as text, says amounts are before fees and buy fees are paid on top, and shows one stacked bar of what pays for purchases plus buy fees (cash to invest, sales after sell fees, residual cash). One short `Table` follows, sells first: a plain Buy or Sell word, the ticker with a weight bar (now to after trades on one base, target as a marker, signed point change), the signed amount before fee with an arrow and a faint size bar, and the muted fee with a short text flag when it is over 1% of the trade. A single info notification says buys use sale proceeds and sales may not settle first. Copy trades and Download CSV are icon buttons beside the heading. After an analysis, focus and scroll move to the trades heading. The table stays a table at 320px with no sideways scroll. No-trade and unavailable states read differently.
-- **Help page:** inline SVG diagrams in Carbon tokens, short captions, no remote assets.
-- **Results status and weights:** a `Tag` states the price date and whether history is stale. Target weights sit in a collapsed `Accordion` item. Allocation columns are labelled Now, Target, After trades and Gap. Now and After trades share one base: holdings plus cash to invest, so a buy always raises a weight and a sell lowers it.
-- **Risk:** a collapsed `Accordion` item after Target weights: a table of target weight and risk share with paired bars (decorative, numbers in text), one sentence of historical volatility for current and target weights with the window dates, and a ranked list of pairs at or above 0.80 correlation. No gauge or forecast wording.
-- **Charts:** a collapsed `Accordion` item after Target weights with a `Select` for one chart at a time: price history rebased to 100, rolling 60-session volatility, weights now, target and after trades, a correlation heatmap with the HRP dendrogram (up to 12 tickers, else a ranked pair list), and risk share against weight. Hand-drawn SVG, a caption of two short sentences, arrow-key readouts and a hidden table for each. The Risk table stays the text alternative for risk share.
-- **Stale history:** a warning notification with the "Allow stale history for this analysis" button, not an error.
-- **Notifications:** `InlineNotification` for errors, stale-history and storage warnings. Errors use `role="alert"`. `InlineLoading` shows progress.
-
-## Data visuals
-
-Small functional bars and ticks may show weights, trade size and funding. They use Carbon layer, border and icon tokens, with `support-success` and `support-error` fills for increase and decrease. Text beside them uses the darker green and red (#0e6027, #a2191f; deltas #198038) for AA contrast. Bar parts keep 3:1 against their neighbours through a bordered track, a white-outlined tick and funding segments told apart by fill and border. Every visual has its value as text or an accessible name, and colour is never the only signal. The ban on decorative imagery, gradients and shadows stays.
-
-## Charts
-
-Charts are the one place that needs more than one hue to tell series apart. Use at most five (#0f62fe, #9f1853, #005d5d, #6929c4, #8a3800), each always paired with its own dash pattern or marker and a direct label or legend entry, so colour is never the only signal. Axis and value text is 12px or larger and uses Carbon text tokens. Lines are 2px, with no fills, gradients, shadows or animation. The heatmap is a diverging scale from -1 to +1: white at 0, Carbon blue above, magenta below with a diagonal hatch, so negatives differ by lightness and pattern. Every cell prints its value in black or white text, at least 4.5:1 on the tone, with a legend bar labelled -1, 0 and +1.
-
-## Do's and Don'ts
-
-- Do use one primary button per tile and keep tertiary for the rest.
-- Do keep every field labelled and every error beside its field.
-- Do keep focus indicators visible; never remove Carbon's focus outline.
-- Do keep body text at 14px or larger and meet WCAG AA contrast.
 - Don't add fonts, icons or scripts from a remote origin.
 - Don't use colour alone for status; always add text.
 - Don't add rounded corners, shadows, gradients or decorative imagery.
 - Don't use motion beyond Carbon's productive transitions.
+  Do:
+- Do use one primary button per tile and keep tertiary for the rest.
+- Do keep every field labelled and every error beside its field.
+- Do keep focus indicators visible; never remove Carbon's focus outline.
+- Do keep body text at 14px or larger and meet WCAG AA contrast.
+  Components (11): Buttons, Select, Fees, File upload, Holdings table, Trade review, Help page, Risk, Charts, Stale history, Notifications
+  Map: src/style.css
+  Map: src/components/
+  Full: .impeccable/design-full.md (read a section when you need its detail)
