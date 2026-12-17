@@ -82,6 +82,15 @@ try {
         `${name} is 44px at ${width}px: ${box.height}`,
       );
     }
+    const heights = await page.evaluate(() =>
+      ["Import holdings CSV", "Export holdings CSV"].map(
+        (t) =>
+          [...document.querySelectorAll(".button-row .bx--btn")]
+            .find((b) => b.textContent.includes(t))
+            .getBoundingClientRect().height,
+      ),
+    );
+    assert.deepEqual(heights, [48, 48], `Import and Export are 48px at ${width}px`);
     const margin = await page.evaluate(() => ({
       h1: document.querySelector("h1").getBoundingClientRect().left,
       tile: document.querySelector(".bx--tile").getBoundingClientRect().left,

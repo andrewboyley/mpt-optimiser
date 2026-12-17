@@ -341,7 +341,6 @@
                       labelText="Import holdings CSV"
                       accept={[".csv", "text/csv"]}
                       kind="tertiary"
-                      size="lg"
                       disableLabelChanges
                       bind:files={importFiles}
                       on:change={importCsv}
