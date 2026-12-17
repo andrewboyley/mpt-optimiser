@@ -67,6 +67,19 @@ try {
       "From weights to trades",
     ]);
 
+    const ring = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
+    assert.equal(ring, "none", "programmatic heading focus draws no ring");
+    const edge = await page
+      .getByRole("heading", { level: 1 })
+      .evaluate((h) => h.getBoundingClientRect().left);
+    if (width < 672) assert.equal(edge, 16, "Help page margin is 16px");
+    if (width === 1440) {
+      const [a, b] = await page
+        .locator(".help-grid > .bx--tile:not(.help-wide)")
+        .evaluateAll((tiles) => tiles.map((t) => Math.round(t.getBoundingClientRect().height)));
+      assert.equal(a, b, "paired Help tiles have equal height");
+    }
+
     // Next steps strip and the not-advice line.
     const steps = await page
       .getByRole("list", { name: "How to use the app" })
