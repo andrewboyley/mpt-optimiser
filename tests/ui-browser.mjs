@@ -70,6 +70,25 @@ try {
     const { context, page, external, release } = await openApp({ width, height });
     await shot(page, `${width}-empty`);
 
+    for (const name of ["Import holdings CSV", "Export holdings CSV", "Holdings actions"]) {
+      const box = await page
+        .locator("button, a, label.bx--btn")
+        .filter({ hasText: name })
+        .or(page.locator(`[aria-label="${name}"]`))
+        .first()
+        .boundingBox();
+      assert.ok(
+        box.height >= 44 && box.width >= 44,
+        `${name} is 44px at ${width}px: ${box.height}`,
+      );
+    }
+    const margin = await page.evaluate(() => ({
+      h1: document.querySelector("h1").getBoundingClientRect().left,
+      tile: document.querySelector(".bx--tile").getBoundingClientRect().left,
+    }));
+    if (width < 672) assert.deepEqual(margin, { h1: 16, tile: 16 }, "16px page margin");
+    assert.ok(await page.getByText("Add a holding to analyse.").isVisible());
+
     // Validation: invalid input shows an alert beside the field and keeps the stored value.
     const cash = page.getByLabel("Cash to invest (ZAR)");
     await cash.fill("-5");
