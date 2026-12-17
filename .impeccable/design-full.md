@@ -14,6 +14,11 @@ colors:
   on-surface-muted: "#525252"
   error: "#da1e28"
   on-error: "#ffffff"
+  increase-text: "#0e6027"
+  increase-delta: "#198038"
+  decrease-text: "#a2191f"
+  fee-flag: "#8a3800"
+  funding-fill: "#6f6f6f"
 typography:
   heading-05:
     fontFamily: IBM Plex Sans
@@ -122,6 +127,20 @@ components:
   helper-text:
     textColor: "{colors.on-surface-muted}"
     typography: "{typography.helper-text-01}"
+  delta-increase:
+    textColor: "{colors.increase-text}"
+    typography: "{typography.label-01}"
+  delta-increase-weight:
+    textColor: "{colors.increase-delta}"
+    typography: "{typography.label-01}"
+  delta-decrease:
+    textColor: "{colors.decrease-text}"
+    typography: "{typography.label-01}"
+  fee-flag:
+    textColor: "{colors.fee-flag}"
+    typography: "{typography.label-01}"
+  funding-bar:
+    backgroundColor: "{colors.funding-fill}"
   page:
     backgroundColor: "{colors.neutral}"
     textColor: "{colors.on-surface}"
@@ -144,6 +163,7 @@ Gray 10 puts white layers on a light gray page. Contrast comes from layering and
 - **Neutral (#f4f4f4):** the Gray 10 page background and the fill of text fields, which sit on white tiles.
 - **Surface (#ffffff):** tile layers that hold forms and results, separated by subtle borders (#e0e0e0) and strong field borders (#8d8d8d).
 - **On-surface (#161616) and muted (#525252):** primary and secondary text. Muted text carries explanations and helper text only.
+- **Data-visual tokens (Carbon palette, not theme colours):** #0e6027 and #a2191f are text for increases and decreases (about 8:1 and 7.6:1 on white), #198038 is the delta text and bar fill (about 5:1, AA but not AAA), #8a3800 is the fee-flag text and a chart series, and #6f6f6f is a funding-bar fill only, never text. Chart series colours live in `src/components/chart-style.ts`.
 - **Error (#da1e28), success (#24a148), warning (#f1c21b), info (#0043ce):** status colours, used only through Carbon notifications and field validation, always paired with a title and an icon so colour is never the only signal.
 
 ## Typography

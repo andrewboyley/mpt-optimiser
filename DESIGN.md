@@ -14,6 +14,11 @@ colors:
   on-surface-muted: "#525252"
   error: "#da1e28"
   on-error: "#ffffff"
+  increase-text: "#0e6027"
+  increase-delta: "#198038"
+  decrease-text: "#a2191f"
+  fee-flag: "#8a3800"
+  funding-fill: "#6f6f6f"
 typography:
   heading-05:
     fontFamily: IBM Plex Sans
@@ -122,6 +127,20 @@ components:
   helper-text:
     textColor: "{colors.on-surface-muted}"
     typography: "{typography.helper-text-01}"
+  delta-increase:
+    textColor: "{colors.increase-text}"
+    typography: "{typography.label-01}"
+  delta-increase-weight:
+    textColor: "{colors.increase-delta}"
+    typography: "{typography.label-01}"
+  delta-decrease:
+    textColor: "{colors.decrease-text}"
+    typography: "{typography.label-01}"
+  fee-flag:
+    textColor: "{colors.fee-flag}"
+    typography: "{typography.label-01}"
+  funding-bar:
+    backgroundColor: "{colors.funding-fill}"
   page:
     backgroundColor: "{colors.neutral}"
     textColor: "{colors.on-surface}"
@@ -133,7 +152,7 @@ components:
 <!-- impeccable:design-map -->
 
 Name: MPT Optimiser workspace
-Colors: primary #0f62fe, on-primary #ffffff, primary-hover #0353e9, secondary #393939, on-secondary #ffffff, neutral #f4f4f4, surface #ffffff, on-surface #161616, on-surface-muted #525252, error #da1e28, on-error #ffffff
+Colors: primary #0f62fe, on-primary #ffffff, primary-hover #0353e9, secondary #393939, on-secondary #ffffff, neutral #f4f4f4, surface #ffffff, on-surface #161616, on-surface-muted #525252, error #da1e28, on-error #ffffff, increase-text #0e6027, increase-delta #198038, decrease-text #a2191f, fee-flag #8a3800, funding-fill #6f6f6f
 Fonts: IBM Plex Sans (heading-05, heading-03, heading-02, body-01, body-02, label-01, helper-text-01)
 Type sizes: heading-05 32px, heading-03 20px, heading-02 16px, body-01 14px, body-02 16px, label-01 12px, helper-text-01 12px
 Spacing: mini 8px, xs 4px, sm 8px, md 16px, lg 24px, xl 32px, control-height 40px, page-margin-sm 16px, page-margin-lg 32px
