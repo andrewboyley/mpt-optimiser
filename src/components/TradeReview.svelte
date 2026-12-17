@@ -264,7 +264,7 @@
     section :global(td.amount),
     section :global(td.fee),
     section :global(.bx--data-table th) {
-      font-size: 0.6875rem;
+      font-size: 0.75rem;
     }
   }
 </style>
