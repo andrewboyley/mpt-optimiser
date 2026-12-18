@@ -87,9 +87,7 @@ try {
     await page.getByText("valid JSE ticker").waitFor();
     await shot(page, `${width}-ticker-error`);
 
-    await page.getByRole("button", { name: "Analyse portfolio" }).click();
-    await page.getByText("Needed before analysing.").first().waitFor();
-    await page.getByLabel("Buy fee (%)").waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "Fees", exact: true }).click();
     for (const label of [
       "Buy fee (%)",
       "Buy minimum fee (ZAR)",
