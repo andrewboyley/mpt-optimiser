@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { assertAAA } from "./contrast.mjs";
 import { chromium } from "playwright";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
 
@@ -118,6 +119,7 @@ try {
     for (const box of await main.locator(".risk .track").all()) {
       assert.equal(await box.getAttribute("aria-hidden"), "true", "bars are decorative");
     }
+    await assertAAA(page, `Risk ${width}px`);
     if (shots) await page.screenshot({ path: `${shots}/${width}-risk.png`, fullPage: true });
     assert.ok((await overflow(page)) <= 0, `no horizontal overflow at ${width}px`);
     const wide = await main

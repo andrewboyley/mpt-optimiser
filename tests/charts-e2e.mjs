@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { assertAAA } from "./contrast.mjs";
 import { chromium } from "playwright";
 import { realisticSeries } from "./fixtures/realistic-prices.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
@@ -161,6 +162,7 @@ try {
         .innerText()
         .then((t) => (t === "100.0" ? first : t)),
     );
+    await assertAAA(page, `${prefix} prices`);
     if (shots) await page.screenshot({ path: `${shots}/${prefix}-prices.png`, fullPage: true });
 
     // Volatility: current and target lines.
@@ -170,6 +172,7 @@ try {
     assert.equal(await vol.locator("path[stroke-width='2']").count(), 2);
     assert.match(await panel.innerText(), /would have been this high in this\s+window/);
     assert.doesNotMatch(await panel.innerText(), /forecast|expected return/i);
+    await assertAAA(page, `${prefix} volatility`);
     if (shots) await page.screenshot({ path: `${shots}/${prefix}-volatility.png`, fullPage: true });
 
     // Weights: three markers and a change arrow per ticker.
@@ -185,6 +188,7 @@ try {
     await rows.nth(1).focus();
     await page.keyboard.press("ArrowDown");
     assert.match(await panel.locator(".readout").innerText(), /^[A-Z]{3}: Now/);
+    await assertAAA(page, `${prefix} weights`);
     if (shots) await page.screenshot({ path: `${shots}/${prefix}-weights.png`, fullPage: true });
 
     // Correlation: values in cells, duplicate outlined, dendrogram.
@@ -250,6 +254,7 @@ try {
     await corr.focus();
     await page.keyboard.press("ArrowRight");
     assert.match(await panel.locator(".readout").innerText(), /correlation -?\d\.\d\d$/);
+    await assertAAA(page, `${prefix} correlation`);
     if (shots)
       await page.screenshot({ path: `${shots}/${prefix}-correlation.png`, fullPage: true });
 
@@ -260,6 +265,7 @@ try {
     });
     await share.waitFor();
     assert.equal(await share.getByRole("img").count(), count);
+    await assertAAA(page, `${prefix} risk-share`);
     if (shots) await page.screenshot({ path: `${shots}/${prefix}-risk-share.png`, fullPage: true });
     await main.getByRole("button", { name: "Risk", exact: true }).click();
     await main.getByRole("table", { name: /^Target weight and share of historical/ }).waitFor();
