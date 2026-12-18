@@ -87,7 +87,7 @@
     margin-inline-start: auto;
   }
   .delta.up {
-    color: #198038;
+    color: #0e6027;
   }
   .delta.down {
     color: #a2191f;

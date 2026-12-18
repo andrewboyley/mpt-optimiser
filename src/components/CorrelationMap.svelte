@@ -160,6 +160,15 @@
                   fill={tone.text === "#ffffff" ? "url(#hatch-light)" : "url(#hatch-dark)"}
                 />
               {/if}
+              {#if tone.chip}
+                <rect
+                  x={left + c * cell + cell / 2 - 16}
+                  y={top + r * cell + cell / 2 - 9}
+                  width="32"
+                  height="18"
+                  fill="#ffffff"
+                />
+              {/if}
               <text
                 class="val"
                 fill={tone.text}

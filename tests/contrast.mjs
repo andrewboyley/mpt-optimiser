@@ -4,9 +4,7 @@ export async function lowContrastText(page) {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400); // let Carbon's colour transitions settle
   return page.evaluate(() => {
-    const canvas = document
-      .createElement("canvas")
-      .getContext("2d", { willReadFrequently: true });
+    const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
     canvas.canvas.width = canvas.canvas.height = 1;
     const rgba = (css) => {
       canvas.clearRect(0, 0, 1, 1);
@@ -36,27 +34,18 @@ export async function lowContrastText(page) {
     const paint = (el) => {
       const s = getComputedStyle(el);
       const css = isSvg(el) ? s.fill : s.backgroundColor;
-      if (!css || css === "none") return null;
+      if (!css || css === "none" || css.startsWith("url(")) return null; // pattern overlays only add ink
       const c = rgba(css);
       c[3] *= isSvg(el) ? parseFloat(s.fillOpacity) : 1;
       return c.concat(parseFloat(s.opacity));
     };
     const offenders = [];
-    const walker = document.createTreeWalker(
-      document.body,
-      NodeFilter.SHOW_TEXT,
-    );
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node; (node = walker.nextNode());) {
       const el = node.parentElement;
-      if (
-        !node.textContent.trim() ||
-        el.closest("script, style, title, [hidden]")
-      )
-        continue;
-      if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))
-        continue;
-      if (el.closest("[disabled], [aria-disabled=true], .bx--btn--disabled"))
-        continue;
+      if (!node.textContent.trim() || el.closest("script, style, title, [hidden]")) continue;
+      if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      if (el.closest("[disabled], [aria-disabled=true], .bx--btn--disabled")) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
       const rect = range.getBoundingClientRect();
@@ -66,8 +55,7 @@ export async function lowContrastText(page) {
       const s = getComputedStyle(el);
       let fg = rgba(svg ? s.fill : s.color);
       let fgOpacity = 1;
-      for (let e = el; e; e = e.parentElement)
-        fgOpacity *= parseFloat(getComputedStyle(e).opacity);
+      for (let e = el; e; e = e.parentElement) fgOpacity *= parseFloat(getComputedStyle(e).opacity);
       fg[3] *= fgOpacity;
       let bg = [255, 255, 255];
       const behind = [];
@@ -84,8 +72,7 @@ export async function lowContrastText(page) {
             ),
         );
       }
-      for (let e = el; e; e = e.parentElement)
-        if (!svg || !isSvg(e)) behind.push(e);
+      for (let e = el; e; e = e.parentElement) if (!svg || !isSvg(e)) behind.push(e);
       const stack = [];
       for (const e of behind) {
         const p = paint(e);
@@ -93,11 +80,9 @@ export async function lowContrastText(page) {
         stack.push(p);
         if (p[3] * p[4] >= 1) break;
       }
-      for (const p of stack.reverse())
-        bg = over([p[0], p[1], p[2], p[3] * p[4]], bg);
+      for (const p of stack.reverse()) bg = over([p[0], p[1], p[2], p[3] * p[4]], bg);
       const size = parseFloat(s.fontSize) * (svg ? el.getScreenCTM().a : 1);
-      const large =
-        size >= 24 || (size >= 18.66 && parseInt(s.fontWeight) >= 700);
+      const large = size >= 24 || (size >= 18.66 && parseInt(s.fontWeight) >= 700);
       const need = large ? 4.5 : 7;
       const got = ratio(over(fg, bg), bg);
       if (got < need)
@@ -117,10 +102,6 @@ export async function lowContrastText(page) {
 export const assertAAA = async (page, label) => {
   const found = await lowContrastText(page);
   if (!found.length) return;
-  const rows = found.map(
-    (o) => `  ${o.got}<${o.need} "${o.text}" ${o.fg} on rgb(${o.bg}) ${o.el}`,
-  );
-  throw new Error(
-    `${found.length} text nodes below AAA at ${label}:\n${rows.join("\n")}`,
-  );
+  const rows = found.map((o) => `  ${o.got}<${o.need} "${o.text}" ${o.fg} on rgb(${o.bg}) ${o.el}`);
+  throw new Error(`${found.length} text nodes below AAA at ${label}:\n${rows.join("\n")}`);
 };

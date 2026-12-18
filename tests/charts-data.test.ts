@@ -149,12 +149,10 @@ test("correlation tones: white at zero, hue at the ends, lighter toward zero on 
   }
 });
 
-test("printed text keeps 4.5:1 on every tone, five steps each side", () => {
+test("printed text keeps 7:1 on its tone or white chip, every step each side", () => {
   for (let i = -20; i <= 20; i++) {
     const tone = correlationTone(i / 20);
-    assert.ok(
-      contrast(tone.fill, tone.text) >= 4.5,
-      `${i / 20}: ${contrast(tone.fill, tone.text)}`,
-    );
+    const ratio = contrast(tone.chip ? "#ffffff" : tone.fill, tone.text);
+    assert.ok(ratio >= 7, `${i / 20}: ${ratio}`);
   }
 });

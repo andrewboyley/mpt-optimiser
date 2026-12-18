@@ -81,3 +81,32 @@
     padding-inline: var(--cds-spacing-02);
   }
 }
+/* WCAG AAA (7:1) text: the next darker step of each Carbon g10 hue. */
+:root {
+  --cds-link-primary: #0043ce;
+  --cds-link-primary-hover: #002d9c;
+  --cds-link-visited: #6929c4;
+  --cds-text-error: #a2191f;
+  --cds-text-helper: #525252;
+  --cds-text-placeholder: #525252;
+  /* Gray 70 text is only 6.4:1 on Carbon's #e8e8e8 hover; Gray 10 keeps 7:1. */
+  --cds-layer-hover: #f4f4f4;
+}
+/* Carbon hardcodes button colours, so the tokens above do not reach them. */
+.bx--btn--primary {
+  background-color: #0043ce;
+}
+.bx--btn--primary:hover {
+  background-color: #002d9c;
+}
+.bx--btn--tertiary {
+  color: #0043ce;
+  border-color: #0043ce;
+}
+.bx--btn--tertiary:hover {
+  background-color: #002d9c;
+}
+.bx--form-requirement.bx--form-requirement.bx--form-requirement {
+  /* Beats Carbon's [data-invalid]~ selectors, which hardcode #da1e28. */
+  color: var(--cds-text-error);
+}
