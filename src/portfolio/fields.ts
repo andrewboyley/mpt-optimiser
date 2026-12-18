@@ -17,17 +17,15 @@ const LABELS: Record<EditableField, string> = {
 const UNCHANGED = "The previous saved value is unchanged.";
 const isRate = (field: EditableField) => field === "buyFee" || field === "sellFee";
 
-/** Applies one typed field edit using the same rules decode uses; an empty fee field clears it. */
+/** Applies one typed field edit using the same rules decode uses; an empty fee field resets to 0. */
 export function editField(
   portfolio: Portfolio,
   field: EditableField,
   { text }: TypedValue,
 ): Valid<Portfolio> {
   const label = LABELS[field];
-  if (text.trim() === "" && field !== "cashToInvest") {
-    const { [field]: _cleared, ...rest } = portfolio;
-    return { ok: true, value: rest };
-  }
+  if (text.trim() === "" && field !== "cashToInvest")
+    return { ok: true, value: { ...portfolio, [field]: 0 } };
   const amount = parseDecimal(text, isRate(field) ? 4 : 2);
   if (amount !== undefined && (isRate(field) ? isFeeRate(amount) : isAmount(amount)))
     return { ok: true, value: { ...portfolio, [field]: amount } };

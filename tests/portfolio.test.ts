@@ -21,8 +21,23 @@ const yes = () => true;
 const no = () => false;
 
 test("decode migrates v1 cash fields and keeps fee settings", () => {
-  const result = decodePortfolio({ holdings: [], cash: 250, addedCash: 30, buyFee: 0.25 });
-  assert.deepEqual(result, { ok: true, value: { holdings: [], buyFee: 0.25, cashToInvest: 280 } });
+  const result = decodePortfolio({
+    holdings: [],
+    cash: 250,
+    addedCash: 30,
+    buyFee: 0.25,
+  });
+  assert.deepEqual(result, {
+    ok: true,
+    value: {
+      holdings: [],
+      buyFee: 0.25,
+      buyMinimum: 0,
+      sellFee: 0,
+      sellMinimum: 0,
+      cashToInvest: 280,
+    },
+  });
 });
 
 test("decode rejects malformed records", () => {
@@ -70,7 +85,10 @@ test("update changes an existing holding's value; remove deletes it", () => {
   assert.equal(updateHolding(start, "BBB", 1).ok, false);
   assert.equal(updateHolding(start, "AAA", -1).ok, false);
   const removed = removeHolding(start, "AAA");
-  assert.deepEqual(removed.ok && removed.value, { holdings: [], cashToInvest: 5 });
+  assert.deepEqual(removed.ok && removed.value, {
+    holdings: [],
+    cashToInvest: 5,
+  });
   assert.equal(removeHolding(start, "BBB").ok, false);
   assert.equal(start.holdings.length, 1);
 });
@@ -116,31 +134,46 @@ test("csv export round-trips", () => {
   ];
   assert.equal(holdingsCsv(holdings), "ticker,value\nSTXNDQ,999\nAAA.B,1.5\n");
   assert.equal(holdingsCsv([]), "ticker,value\n");
-  assert.deepEqual(parseHoldingsCsv(holdingsCsv(holdings)), { ok: true, value: holdings });
+  assert.deepEqual(parseHoldingsCsv(holdingsCsv(holdings)), {
+    ok: true,
+    value: holdings,
+  });
 });
 
 test("storage loads an empty portfolio when nothing is saved, and round-trips saves", () => {
   const backing = memoryStorage();
   const store = new PortfolioStorage(backing);
   assert.deepEqual(store.load(no), emptyPortfolio());
-  const portfolio = { holdings: [{ ticker: "AAA", value: 2 }], cashToInvest: 3 };
+  const portfolio = {
+    holdings: [{ ticker: "AAA", value: 2 }],
+    cashToInvest: 3,
+    buyFee: 0.1,
+    buyMinimum: 1,
+    sellFee: 0.2,
+    sellMinimum: 2,
+  };
   assert.equal(store.save(portfolio), "saved");
   assert.deepEqual(new PortfolioStorage(backing).load(no), portfolio);
 });
 
 test("v1 record migrates on load and saves one cash value", () => {
-  const backing = memoryStorage({ portfolio: record({ holdings: [], cash: 250, addedCash: 30 }) });
+  const backing = memoryStorage({
+    portfolio: record({ holdings: [], cash: 250, addedCash: 30 }),
+  });
   const store = new PortfolioStorage(backing);
   const loaded = store.load(no);
   assert.equal(loaded.cashToInvest, 280);
   store.save(loaded);
   const saved = JSON.parse(backing.getItem("portfolio")!);
-  assert.deepEqual(saved, { holdings: [], cashToInvest: 280 });
+  assert.deepEqual(saved, { ...emptyPortfolio(), cashToInvest: 280 });
 });
 
 test("legacy records: declining keeps them, confirming removes them", () => {
   const legacy = {
-    "portfolio-ZAR": record({ holdings: [{ ticker: "ETF5IT", value: 1 }], cash: 2 }),
+    "portfolio-ZAR": record({
+      holdings: [{ ticker: "ETF5IT", value: 1 }],
+      cash: 2,
+    }),
     "portfolio-TFSA": record({ holdings: [], cash: 3 }),
   };
   const declined = memoryStorage({ ...legacy });
@@ -246,7 +279,10 @@ test("amounts above the market cap are rejected everywhere", () => {
 });
 
 test("a portfolio cannot exceed its holdings cap", () => {
-  const holdings = Array.from({ length: 501 }, (_, i) => ({ ticker: `A${i}`, value: 1 }));
+  const holdings = Array.from({ length: 501 }, (_, i) => ({
+    ticker: `A${i}`,
+    value: 1,
+  }));
   assert.equal(decodePortfolio({ holdings }).ok, false);
   let portfolio = emptyPortfolio();
   for (let i = 0; i < 500; i++) {
@@ -307,6 +343,24 @@ test("field edits refuse values that decode would reject, so a saved record alwa
   const store = new PortfolioStorage(backing);
   store.save(accepted.ok ? accepted.value : start);
   assert.equal(new PortfolioStorage(backing).load(no).buyFee, 100);
-  const cleared = editField(start, "buyFee", typed(""));
-  assert.deepEqual(cleared.ok && cleared.value, { holdings: [], cashToInvest: 5 });
+});
+
+test("a new portfolio and a record without fees have zero fees", () => {
+  const zero = { buyFee: 0, buyMinimum: 0, sellFee: 0, sellMinimum: 0 };
+  assert.deepEqual(emptyPortfolio(), {
+    holdings: [],
+    cashToInvest: 0,
+    ...zero,
+  });
+  assert.deepEqual(decodePortfolio({ holdings: [] }), {
+    ok: true,
+    value: { holdings: [], cashToInvest: 0, ...zero },
+  });
+});
+
+test("an empty fee field resets it to zero", () => {
+  const start = { ...emptyPortfolio(), buyFee: 0.4, sellMinimum: 7 };
+  const typed = (text: string) => ({ text });
+  const cleared = editField(start, "sellMinimum", typed(""));
+  assert.deepEqual(cleared.ok && cleared.value, { ...start, sellMinimum: 0 });
 });

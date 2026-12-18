@@ -32,9 +32,9 @@ test("Standard is the only profile and prices from the user's own rates", () => 
   const check = checkPricing(settings, ["ETF1"]);
   assert.ok(check.ok);
   assert.equal(feeOf(check.ok ? check.schedule : standard, 100_000), 250);
-  const missing = checkPricing({ buyFee: 1 }, ["ETF1"]);
-  assert.ok(!missing.ok);
-  assert.match(missing.ok ? "" : missing.message, /Enter your buy and sell fee rates/);
+  const free = checkPricing({ buyFee: 0, buyMinimum: 0, sellFee: 0, sellMinimum: 0 }, ["ETF1"]);
+  assert.ok(free.ok);
+  assert.equal(feeOf(free.ok ? free.schedule : standard, 100_000), 0);
 });
 
 test("legacy records with feeProfile/easyEquities load; those fields are ignored", () => {

@@ -1,6 +1,6 @@
 # Fee schedules
 
-Standard is the only shipped schedule. It prices each order from the rate and minimum the user enters, so it has no external data to go stale.
+Standard is the only shipped schedule. It prices each order from the rate and minimum the user enters, so it has no external data to go stale. Rates and minimums default to 0; enter your own to include costs.
 
 ## Adding a schedule
 

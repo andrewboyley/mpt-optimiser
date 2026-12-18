@@ -5,7 +5,7 @@
 
   type FeeField = "buyFee" | "buyMinimum" | "sellFee" | "sellMinimum";
 
-  export let fees: Partial<Record<FeeField, number>>;
+  export let fees: Record<FeeField, number>;
   export let errors: Record<string, string>;
   export let onInput: (input: HTMLInputElement, field: FeeField) => void;
 
@@ -31,7 +31,7 @@
       <NumberField
         {id}
         labelText={label}
-        value={fees[field] ?? ""}
+        value={fees[field]}
         invalidText={errors[field] ?? ""}
         onInput={(input) => onInput(input, field)}
       />

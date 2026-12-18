@@ -65,19 +65,7 @@
           await set("Value (ZAR)", "100");
           await click("Add holding");
           await set("Cash to invest (ZAR)", "25");
-          await click("Analyse portfolio");
-          await until(
-            () => doc().body.textContent.includes("Needed before analysing."),
-            "fee error must show",
-          );
-          assert(
-            doc().body.textContent.includes("Needed before analysing."),
-            "analysis must require explicit fee assumptions",
-          );
-          assert(
-            requestEntries().length === 0,
-            "fee validation must happen before network requests",
-          );
+          await click("Fees");
           await set("Buy fee (%)", "0.25");
           await set("Buy minimum fee (ZAR)", "0.50");
           await set("Sell fee (%)", "0.40");

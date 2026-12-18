@@ -46,7 +46,7 @@ async function openApp(viewport, { seed, status = {}, delay = 0 } = {}) {
         retrievedAt: "2026-12-04T10:00:00.000Z",
         observations: syntheticSessionDates.map((date, index) => ({
           date,
-          close: 100 + index / 10 + 3 * Math.sin(index / 7 + symbol.length),
+          close: 100 + index / 10 + 3 * Math.sin(index / 7 + symbol.charCodeAt(0)),
         })),
       }),
     });
@@ -92,22 +92,26 @@ try {
       await context.close();
     }
 
-    // A-1: Analyse with no fees opens Fees, marks each empty field and focuses the first; no fetch.
+    // A-1: a fresh app with no fee input shows 0 in Fees and analyses straight away with zero fees.
     {
       const { context, page, calls } = await openApp(
         { width, height: 900 },
         { seed: { holdings, cashToInvest: 100 } },
       );
-      await page.getByRole("button", { name: "Analyse portfolio" }).click();
-      await page.getByLabel("Buy fee (%)").waitFor({ state: "visible" });
-      assert.match(await active(page), /buy-fee-rate/);
+      await page.getByRole("button", { name: "Fees", exact: true }).click();
       for (const id of ["buy-fee-rate", "buy-fee-minimum", "sell-fee-rate", "sell-fee-minimum"])
-        assert.equal(await page.locator(`#${id}`).getAttribute("aria-invalid"), "true", id);
-      assert.equal(await page.getByText("Needed before analysing.").count(), 4);
-      assert.equal(calls.length, 0, "no market request without fees");
-      await shot(page, `${width}-missing-fees`);
+        assert.equal(await page.locator(`#${id}`).inputValue(), "0", id);
+      await page.getByRole("button", { name: "Analyse portfolio" }).click();
+      await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
+      const totals = page.getByRole("group", { name: "Trade totals" });
+      await totals.waitFor();
+      assert.match(await totals.innerText(), /Sell fees\s+0\.00/);
+      assert.match(await totals.innerText(), /Buy fees\s+0\.00/);
+      assert.ok(calls.length > 0, "analysis ran without any fee input");
+      await shot(page, `${width}-default-fees`);
+      await page.getByLabel("Buy fee (%)").fill("");
+      assert.equal((await saved(page)).buyFee, 0, "an empty fee field saves 0");
       await page.getByLabel("Buy fee (%)").fill("0,5");
-      assert.equal(await page.locator("#buy-fee-rate").getAttribute("aria-invalid"), null);
       assert.equal((await saved(page)).buyFee, 0.5);
       await context.close();
     }

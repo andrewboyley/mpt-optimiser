@@ -90,8 +90,8 @@ opt-in live-provider check.
    import a `ticker,value` CSV. The legacy ticker-indexed `amount` format is
    also accepted; exports use `ticker,value`.
 2. **Set cash and fees.** Enter the cash you plan to invest before any sale
-   proceeds, plus your buy and sell fee rates and per-trade minimums. Fee
-   fields start blank. Estimates use your inputs and may differ from
+   proceeds, plus your buy and sell fee rates and per-trade minimums. Fees
+   default to 0, so enter your own to include costs. Estimates use your inputs and may differ from
    transaction-level broker charges.
 3. **Review the rebalance.** The app calculates hierarchical risk parity
    (HRP) target weights in your browser and estimates buys, sells, fees and

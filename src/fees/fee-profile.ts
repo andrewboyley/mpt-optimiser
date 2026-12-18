@@ -5,20 +5,20 @@ import { StandardFeeSchedule } from "./standard-fee-schedule.ts";
 
 /** The fee fields of a saved portfolio: the user's own rates and minimums. */
 export type FeeProfileSettings = {
-  buyFee?: number;
-  buyMinimum?: number;
-  sellFee?: number;
-  sellMinimum?: number;
+  buyFee: number;
+  buyMinimum: number;
+  sellFee: number;
+  sellMinimum: number;
 };
 
 const amount = z.custom<number>(isAmount);
 const rate = z.custom<number>(isFeeRate);
 /** The one decoder for saved fee settings. */
 export const feeProfileSettingsShape = {
-  buyFee: rate.optional(),
-  buyMinimum: amount.optional(),
-  sellFee: rate.optional(),
-  sellMinimum: amount.optional(),
+  buyFee: rate.default(0),
+  buyMinimum: amount.default(0),
+  sellFee: rate.default(0),
+  sellMinimum: amount.default(0),
 };
 
 export type PricingCheck = { ok: true; schedule: FeeSchedule } | { ok: false; message: string };
@@ -27,19 +27,14 @@ type Built = { schedule: FeeSchedule } | { reason: string };
 
 /** Saved records carry no profile choice; every record uses the user's own Standard rates. */
 function buildStandard({ buyFee, buyMinimum, sellFee, sellMinimum }: FeeProfileSettings): Built {
-  if (![buyFee, buyMinimum, sellFee, sellMinimum].every((value) => value !== undefined))
-    return {
-      reason:
-        "Enter your buy and sell fee rates and minimums before analysing; no fee defaults are assumed.",
-    };
   if (!isFeeRate(buyFee) || !isFeeRate(sellFee) || !isAmount(buyMinimum) || !isAmount(sellMinimum))
     return {
       reason: `Fee rates must be between 0 and ${MAX_FEE_RATE_PERCENT}%, and fee minimums must be a non-negative amount within the supported limit.`,
     };
   return {
     schedule: new StandardFeeSchedule(
-      { ratePercent: buyFee!, minimumZar: buyMinimum! },
-      { ratePercent: sellFee!, minimumZar: sellMinimum! },
+      { ratePercent: buyFee, minimumZar: buyMinimum },
+      { ratePercent: sellFee, minimumZar: sellMinimum },
     ),
   };
 }
