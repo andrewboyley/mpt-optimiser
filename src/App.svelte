@@ -179,14 +179,6 @@
     return visible.find(([field]) => inputErrors[field])?.[1];
   }
   async function analyse(refresh = false, allowStale = false) {
-    const missing = Object.keys(feeFieldIds).filter(
-      (f) => portfolio[f as keyof typeof feeFieldIds] === undefined,
-    );
-    if (missing.length)
-      inputErrors = {
-        ...inputErrors,
-        ...Object.fromEntries(missing.map((f) => [f, "Needed before analysing."])),
-      };
     const invalid = firstInvalidVisibleInput();
     if (invalid) {
       feesOpen ||= invalid !== "cash-to-invest";

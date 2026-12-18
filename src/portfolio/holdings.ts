@@ -7,7 +7,14 @@ export type Valid<T> = { ok: true; value: T } | { ok: false; message: string };
 
 export const INVALID_HOLDING_MESSAGE = `Enter a valid ${defaultMarket.name} ticker and a non-negative value of at most ${defaultMarket.maxAmount.toLocaleString("en-US")} ${defaultMarket.currency}.`;
 
-export const emptyPortfolio = (): Portfolio => ({ holdings: [], cashToInvest: 0 });
+export const emptyPortfolio = (): Portfolio => ({
+  holdings: [],
+  cashToInvest: 0,
+  buyFee: 0,
+  buyMinimum: 0,
+  sellFee: 0,
+  sellMinimum: 0,
+});
 
 export const hasHolding = (portfolio: Portfolio, ticker: string) =>
   portfolio.holdings.some((h) => h.ticker === normaliseTicker(defaultMarket, ticker));
