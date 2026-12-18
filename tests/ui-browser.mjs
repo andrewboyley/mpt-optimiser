@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
+import { assertAAA } from "./contrast.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
 
 // Needs the Vite server from docs/browser-testing.md. SHOTS_DIR saves screenshots.
@@ -69,6 +70,35 @@ try {
   ]) {
     const { context, page, external, release } = await openApp({ width, height });
     await shot(page, `${width}-empty`);
+    await assertAAA(page, `${width}px empty`);
+
+    for (const name of ["Import holdings CSV", "Export holdings CSV", "Holdings actions"]) {
+      const box = await page
+        .locator("button, a, label.bx--btn")
+        .filter({ hasText: name })
+        .or(page.locator(`[aria-label="${name}"]`))
+        .first()
+        .boundingBox();
+      assert.ok(
+        box.height >= 44 && box.width >= 44,
+        `${name} is 44px at ${width}px: ${box.height}`,
+      );
+    }
+    const heights = await page.evaluate(() =>
+      ["Import holdings CSV", "Export holdings CSV"].map(
+        (t) =>
+          [...document.querySelectorAll(".button-row .bx--btn")]
+            .find((b) => b.textContent.includes(t))
+            .getBoundingClientRect().height,
+      ),
+    );
+    assert.deepEqual(heights, [48, 48], `Import and Export are 48px at ${width}px`);
+    const margin = await page.evaluate(() => ({
+      h1: document.querySelector("h1").getBoundingClientRect().left,
+      tile: document.querySelector(".bx--tile").getBoundingClientRect().left,
+    }));
+    if (width < 672) assert.deepEqual(margin, { h1: 16, tile: 16 }, "16px page margin");
+    assert.ok(await page.getByText("Add a holding to analyse.").isVisible());
 
     // Validation: invalid input shows an alert beside the field and keeps the stored value.
     const cash = page.getByLabel("Cash to invest (ZAR)");
@@ -76,6 +106,7 @@ try {
     await page.getByRole("alert").filter({ hasText: "non-negative" }).waitFor();
     assert.equal(await cash.getAttribute("aria-invalid"), "true");
     await shot(page, `${width}-validation`);
+    await assertAAA(page, `${width}px validation`);
     await cash.fill("100");
 
     await page.getByLabel("Ticker").fill("NPN");
@@ -86,6 +117,7 @@ try {
     await page.getByRole("button", { name: "Add holding" }).click();
     await page.getByText("valid JSE ticker").waitFor();
     await shot(page, `${width}-ticker-error`);
+    await assertAAA(page, `${width}px ticker-error`);
 
     await page.getByRole("button", { name: "Analyse portfolio" }).click();
     await page.getByText("Needed before analysing.").first().waitFor();
@@ -103,11 +135,13 @@ try {
     await page.getByText("Fetching market history").waitFor();
     assert.ok(await page.getByRole("button", { name: "Analyse portfolio" }).isDisabled());
     await shot(page, `${width}-loading`);
+    await assertAAA(page, `${width}px loading`);
     release();
 
     // Stale: the latest completed session is missing under the fixed clock.
     await page.getByText(/explicitly allow stale data/).waitFor();
     await shot(page, `${width}-stale-offer`);
+    await assertAAA(page, `${width}px stale-offer`);
     await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
     await page.getByText("Stale: prices to 2026-12-02").waitFor();
     await page.getByRole("heading", { name: "Proposed trades (ZAR)" }).waitFor();
@@ -117,6 +151,7 @@ try {
       "focus moves to the trades after analysis",
     );
     await shot(page, `${width}-results`);
+    await assertAAA(page, `${width}px results`);
 
     assert.ok(await noOverflow(page), `no horizontal overflow at ${width}px`);
     assert.deepEqual(external, [], "no external requests");

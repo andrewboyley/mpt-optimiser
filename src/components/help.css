@@ -9,7 +9,7 @@
   display: grid;
   gap: var(--cds-spacing-05);
   grid-template-columns: minmax(0, 1fr);
-  align-items: start;
+  align-items: stretch;
 }
 @media (min-width: 66rem) {
   .help-grid {
@@ -197,11 +197,9 @@
 .help-legend .layer {
   fill: var(--cds-layer);
 }
-h1.help-title:focus,
-h1.help-title:focus-visible {
-  outline: 2px solid var(--cds-focus);
-  outline-offset: 2px;
-  inline-size: fit-content;
+/* Focus lands here after a route change; the heading is not a control. */
+h1.help-title:focus {
+  outline: none;
 }
 .help-steps {
   display: grid;
@@ -231,4 +229,10 @@ h1.help-title:focus-visible {
   background: var(--cds-background-inverse);
   color: var(--cds-text-inverse);
   font-weight: 600;
+}
+/* At 320px a 16px page margin leaves the 272-unit diagrams under 12px text; trim tile padding. */
+@media (max-width: 41.99rem) {
+  .help-grid .bx--tile {
+    padding-inline: var(--cds-spacing-03);
+  }
 }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
+import { assertAAA } from "./contrast.mjs";
 import { hrpDetails } from "../src/hrp.ts";
 import { exampleReturns } from "../src/help-example.ts";
 
@@ -67,6 +68,19 @@ try {
       "From weights to trades",
     ]);
 
+    const ring = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
+    assert.equal(ring, "none", "programmatic heading focus draws no ring");
+    const edge = await page
+      .getByRole("heading", { level: 1 })
+      .evaluate((h) => h.getBoundingClientRect().left);
+    if (width < 672) assert.equal(edge, 16, "Help page margin is 16px");
+    if (width === 1440) {
+      const [a, b] = await page
+        .locator(".help-grid > .bx--tile:not(.help-wide)")
+        .evaluateAll((tiles) => tiles.map((t) => Math.round(t.getBoundingClientRect().height)));
+      assert.equal(a, b, "paired Help tiles have equal height");
+    }
+
     // Next steps strip and the not-advice line.
     const steps = await page
       .getByRole("list", { name: "How to use the app" })
@@ -117,6 +131,8 @@ try {
       ),
     );
     assert.ok(smallest >= 11.99, `smallest SVG text is ${smallest.toFixed(2)}px at ${width}px`);
+
+    await assertAAA(page, `Help ${width}px`);
 
     // Slider endpoints: -1 removes the most and mixes; 1 says mixing does not help.
     const removed = page.locator("#help-risk-removed");

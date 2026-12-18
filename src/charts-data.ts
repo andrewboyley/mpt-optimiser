@@ -18,7 +18,12 @@ export type ChartData = {
   /** Each ticker's price rebased to 100 on the first date. */
   rebased: Record<string, number[]>;
   /** Annualised volatility of a fixed-weight portfolio over the trailing window; current is null without holdings. */
-  rolling: { window: number; dates: string[]; current: number[] | null; target: number[] };
+  rolling: {
+    window: number;
+    dates: string[];
+    current: number[] | null;
+    target: number[];
+  };
   /** Pearson correlations with tickers in HRP leaf order. */
   correlation: { order: string[]; matrix: number[][]; merges: HrpMerge[] };
 };
@@ -93,7 +98,13 @@ export function buildChartData(
   };
 }
 
-export type DendrogramLink = { x1: number; h1: number; x2: number; h2: number; h: number };
+export type DendrogramLink = {
+  x1: number;
+  h1: number;
+  x2: number;
+  h2: number;
+  h: number;
+};
 
 /** U-shaped joins: x is the leaf position in `order`, heights are join distances. */
 export function dendrogramLinks(
@@ -163,11 +174,18 @@ export function contrast(a: string, b: string): number {
 /**
  * Diverging scale for a correlation in [-1, 1]: white at 0, blue above, magenta below.
  * Text is black or white, whichever reads better on the tone; negatives are also hatched.
+ * Mid tones where neither reaches 7:1 (AAA) print the value on a white chip instead.
  */
-export function correlationTone(value: number): { fill: string; text: string; negative: boolean } {
+export function correlationTone(value: number): {
+  fill: string;
+  text: string;
+  negative: boolean;
+  chip: boolean;
+} {
   const v = Math.max(-1, Math.min(1, value));
   const hue = v < 0 ? NEGATIVE_HUE : POSITIVE_HUE;
   const fill = hex(hue.map((c) => 255 + (c - 255) * Math.abs(v)));
   const text = contrast(fill, "#000000") >= contrast(fill, "#ffffff") ? "#000000" : "#ffffff";
-  return { fill, text, negative: v < 0 };
+  const chip = contrast(fill, text) < 7;
+  return { fill, text: chip ? "#161616" : text, negative: v < 0, chip };
 }

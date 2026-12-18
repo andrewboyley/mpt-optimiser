@@ -395,6 +395,9 @@
                     on:click={() => analyse(true)}>Refresh prices</Button
                   >
                 </div>
+                {#if !portfolio.holdings.length}
+                  <p class="bx--type-helper-text-01 secondary">Add a holding to analyse.</p>
+                {/if}
                 {#if $lifecycle.status === "running"}
                   <InlineLoading
                     description="Fetching market history and calculating local estimates…"

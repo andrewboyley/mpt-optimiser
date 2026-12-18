@@ -203,3 +203,6 @@ pyrightconfig.json
 .netlify
 
 .screenshots-*/
+
+# Impeccable local consent
+.impeccable/config.local.json
