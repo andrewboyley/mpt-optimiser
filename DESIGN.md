@@ -3,9 +3,9 @@ version: alpha
 name: MPT Optimiser workspace
 description: A calm, dense, single-page portfolio workspace built on IBM Carbon Design System v11 with the Gray 10 theme and locally bundled IBM Plex Sans.
 colors:
-  primary: "#0f62fe"
+  primary: "#0043ce"
   on-primary: "#ffffff"
-  primary-hover: "#0353e9"
+  primary-hover: "#002d9c"
   secondary: "#393939"
   on-secondary: "#ffffff"
   neutral: "#f4f4f4"
@@ -15,7 +15,7 @@ colors:
   error: "#da1e28"
   on-error: "#ffffff"
   increase-text: "#0e6027"
-  increase-delta: "#198038"
+  increase-delta: "#0e6027"
   decrease-text: "#a2191f"
   fee-flag: "#8a3800"
   funding-fill: "#6f6f6f"
@@ -152,7 +152,7 @@ components:
 <!-- impeccable:design-map -->
 
 Name: MPT Optimiser workspace
-Colors: primary #0f62fe, on-primary #ffffff, primary-hover #0353e9, secondary #393939, on-secondary #ffffff, neutral #f4f4f4, surface #ffffff, on-surface #161616, on-surface-muted #525252, error #da1e28, on-error #ffffff, increase-text #0e6027, increase-delta #198038, decrease-text #a2191f, fee-flag #8a3800, funding-fill #6f6f6f
+Colors: primary #0043ce, on-primary #ffffff, primary-hover #002d9c, secondary #393939, on-secondary #ffffff, neutral #f4f4f4, surface #ffffff, on-surface #161616, on-surface-muted #525252, error #da1e28, on-error #ffffff, increase-text #0e6027, increase-delta #0e6027, decrease-text #a2191f, fee-flag #8a3800, funding-fill #6f6f6f
 Fonts: IBM Plex Sans (heading-05, heading-03, heading-02, body-01, body-02, label-01, helper-text-01)
 Type sizes: heading-05 32px, heading-03 20px, heading-02 16px, body-01 14px, body-02 16px, label-01 12px, helper-text-01 12px
 Spacing: mini 8px, xs 4px, sm 8px, md 16px, lg 24px, xl 32px, control-height 40px, page-margin-sm 16px, page-margin-lg 32px
@@ -167,7 +167,7 @@ Don't:
 - Do use one primary button per tile and keep tertiary for the rest.
 - Do keep every field labelled and every error beside its field.
 - Do keep focus indicators visible; never remove Carbon's focus outline.
-- Do keep body text at 14px or larger and meet WCAG AA contrast.
+- Do keep body text at 14px or larger and meet WCAG AAA contrast (7:1 text, 4.5:1 large text).
   Components (11): Buttons, Select, Fees, File upload, Holdings table, Trade review, Help page, Risk, Charts, Stale history, Notifications
   Map: src/style.css
   Map: src/components/

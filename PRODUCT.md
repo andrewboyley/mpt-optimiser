@@ -49,4 +49,4 @@ README screenshots in `docs/images/` use synthetic prices. There are no testimon
 
 ## Accessibility & Inclusion
 
-WCAG 2.2 AA as the minimum, and AAA where practical. Charts are usable by keyboard and have a text table behind each one. Touch targets are 44px, layouts fit 320px wide, and colour is never the only signal.
+WCAG 2.2 AAA text contrast (7:1; 4.5:1 for large text), and AA for everything else. Charts are usable by keyboard and have a text table behind each one. Touch targets are 44px, layouts fit 320px wide, and colour is never the only signal.

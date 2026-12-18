@@ -3,9 +3,9 @@ version: alpha
 name: MPT Optimiser workspace
 description: A calm, dense, single-page portfolio workspace built on IBM Carbon Design System v11 with the Gray 10 theme and locally bundled IBM Plex Sans.
 colors:
-  primary: "#0f62fe"
+  primary: "#0043ce"
   on-primary: "#ffffff"
-  primary-hover: "#0353e9"
+  primary-hover: "#002d9c"
   secondary: "#393939"
   on-secondary: "#ffffff"
   neutral: "#f4f4f4"
@@ -15,7 +15,7 @@ colors:
   error: "#da1e28"
   on-error: "#ffffff"
   increase-text: "#0e6027"
-  increase-delta: "#198038"
+  increase-delta: "#0e6027"
   decrease-text: "#a2191f"
   fee-flag: "#8a3800"
   funding-fill: "#6f6f6f"
@@ -159,12 +159,12 @@ References: [Carbon themes](https://carbondesignsystem.com/elements/themes/overv
 
 Gray 10 puts white layers on a light gray page. Contrast comes from layering and one interactive blue, not from many hues.
 
-- **Primary (#0f62fe):** the Carbon interactive blue. Used for the one primary action in view, links and the 2px focus ring.
+- **Primary (#0043ce):** Carbon blue 70, the AAA step of the interactive blue. Used for the one primary action in view and for links (hover #002d9c, visited #6929c4). The 2px focus ring and chart series stay #0f62fe, as they are graphics (3:1).
 - **Neutral (#f4f4f4):** the Gray 10 page background and the fill of text fields, which sit on white tiles.
 - **Surface (#ffffff):** tile layers that hold forms and results, separated by subtle borders (#e0e0e0) and strong field borders (#8d8d8d).
 - **On-surface (#161616) and muted (#525252):** primary and secondary text. Muted text carries explanations and helper text only.
-- **Data-visual tokens (Carbon palette, not theme colours):** #0e6027 and #a2191f are text for increases and decreases (about 8:1 and 7.6:1 on white), #198038 is the delta text and bar fill (about 5:1, AA but not AAA), #8a3800 is the fee-flag text and a chart series, and #6f6f6f is a funding-bar fill only, never text. Chart series colours live in `src/components/chart-style.ts`.
-- **Error (#da1e28), success (#24a148), warning (#f1c21b), info (#0043ce):** status colours, used only through Carbon notifications and field validation, always paired with a title and an icon so colour is never the only signal.
+- **Data-visual tokens (Carbon palette, not theme colours):** #0e6027 and #a2191f are text for increases and decreases (about 8:1 and 7.6:1 on white), #0e6027 is also the delta text, #198038 stays the bar fill (graphic, 3:1), #8a3800 is the fee-flag text and a chart series, and #6f6f6f is a funding-bar fill only, never text. Chart series colours live in `src/components/chart-style.ts`.
+- **Error (#da1e28; field messages #a2191f for AAA text), success (#24a148), warning (#f1c21b), info (#0043ce):** status colours, used only through Carbon notifications and field validation, always paired with a title and an icon so colour is never the only signal.
 
 ## Typography
 
@@ -223,18 +223,18 @@ Carbon components from `carbon-components-svelte`, composed in small presentatio
 
 ## Data visuals
 
-Small functional bars and ticks may show weights, trade size and funding. They use Carbon layer, border and icon tokens, with `support-success` and `support-error` fills for increase and decrease. Text beside them uses the darker green and red (#0e6027, #a2191f; deltas #198038) for AA contrast. Bar parts keep 3:1 against their neighbours through a bordered track, a white-outlined tick and funding segments told apart by fill and border. Every visual has its value as text or an accessible name, and colour is never the only signal. The ban on decorative imagery, gradients and shadows stays.
+Small functional bars and ticks may show weights, trade size and funding. They use Carbon layer, border and icon tokens, with `support-success` and `support-error` fills for increase and decrease. Text beside them uses the darker green and red (#0e6027, #a2191f) for AAA contrast. Bar parts keep 3:1 against their neighbours through a bordered track, a white-outlined tick and funding segments told apart by fill and border. Every visual has its value as text or an accessible name, and colour is never the only signal. The ban on decorative imagery, gradients and shadows stays.
 
 ## Charts
 
-Charts are the one place that needs more than one hue to tell series apart. Use at most five (#0f62fe, #9f1853, #005d5d, #6929c4, #8a3800), each always paired with its own dash pattern or marker and a direct label or legend entry, so colour is never the only signal. Axis and value text is 12px or larger and uses Carbon text tokens. Lines are 2px, with no fills, gradients, shadows or animation. The heatmap is a diverging scale from -1 to +1: white at 0, Carbon blue above, magenta below with a diagonal hatch, so negatives differ by lightness and pattern. Every cell prints its value in black or white text, at least 4.5:1 on the tone, with a legend bar labelled -1, 0 and +1.
+Charts are the one place that needs more than one hue to tell series apart. Use at most five (#0f62fe, #9f1853, #005d5d, #6929c4, #8a3800), each always paired with its own dash pattern or marker and a direct label or legend entry, so colour is never the only signal. Axis and value text is 12px or larger and uses Carbon text tokens. Lines are 2px, with no fills, gradients, shadows or animation. The heatmap is a diverging scale from -1 to +1: white at 0, Carbon blue above, magenta below with a diagonal hatch, so negatives differ by lightness and pattern. Every cell prints its value in black or white text, at least 7:1 on the tone (mid tones print #161616 on a white chip), with a legend bar labelled -1, 0 and +1.
 
 ## Do's and Don'ts
 
 - Do use one primary button per tile and keep tertiary for the rest.
 - Do keep every field labelled and every error beside its field.
 - Do keep focus indicators visible; never remove Carbon's focus outline.
-- Do keep body text at 14px or larger and meet WCAG AA contrast.
+- Do keep body text at 14px or larger and meet WCAG AAA contrast (7:1 text, 4.5:1 large text).
 - Don't add fonts, icons or scripts from a remote origin.
 - Don't use colour alone for status; always add text.
 - Don't add rounded corners, shadows, gradients or decorative imagery.
