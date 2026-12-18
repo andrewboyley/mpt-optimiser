@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
+import { assertAAA } from "./contrast.mjs";
 import { hrpDetails } from "../src/hrp.ts";
 import { exampleReturns } from "../src/help-example.ts";
 
@@ -130,6 +131,8 @@ try {
       ),
     );
     assert.ok(smallest >= 11.99, `smallest SVG text is ${smallest.toFixed(2)}px at ${width}px`);
+
+    await assertAAA(page, `Help ${width}px`);
 
     // Slider endpoints: -1 removes the most and mixes; 1 says mixing does not help.
     const removed = page.locator("#help-risk-removed");
