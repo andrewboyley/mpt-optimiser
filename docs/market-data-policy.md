@@ -82,6 +82,15 @@ fallback. These checks establish instrument identity and data shape, not
 independent price accuracy. Yahoo usage rights and provider reliability remain
 separate release concerns.
 
+## Symbol search
+
+`/api/search?q=` proxies Yahoo symbol search (fuzzy, 8 rows, no news) and returns
+`symbol`, `name`, `exchange` and `type` per row; search rows carry no currency,
+which comes from history metadata when a holding is added. Queries are 1 to 40
+characters and carry no portfolio data. Responses are cached on the CDN for one
+day per query. If search fails or throttles, a typed symbol is still accepted
+and checked when it is added or analysed.
+
 ## Sources
 
 - JSE, [Trading Calendars](https://clientportal.jse.co.za/reports/trading-calendars)

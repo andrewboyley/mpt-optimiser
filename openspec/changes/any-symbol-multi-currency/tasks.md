@@ -1,14 +1,14 @@
 ## 1. Provider adapter
 
 - [ ] 1.1 `/api/history`: any symbol, metadata confirmation, sub-unit normalisation, close fallback, error mapping.
-- [ ] 1.2 `/api/search`: query to rows, one-day cache headers, errors.
+- [x] 1.2 `/api/search`: query to rows, one-day cache headers, errors.
 - [ ] 1.3 `/api/fx`: pair to series.
 
 ## 2. Browser data
 
 - [ ] 2.1 Symbol and series rules without a market profile.
 - [ ] 2.2 History and FX loading with a cache key per full symbol.
-- [ ] 2.3 Search client.
+- [x] 2.3 Search client.
 
 ## 3. Money and portfolio
 
@@ -23,7 +23,7 @@
 
 ## 5. UI
 
-- [ ] 5.1 Search-as-you-type ticker box; add loads metadata.
+- [x] 5.1 Search-as-you-type ticker box; add loads metadata. (box done here; metadata on add is the core worker)
 - [ ] 5.2 Wallets list, fees per currency, currency in tables and results.
 - [ ] 5.3 Generic wording in the page and README.
 

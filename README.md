@@ -130,6 +130,9 @@ flowchart TD
 
 ### Market data status
 
+Ticker search as you type uses `/api/search`, a cached Yahoo symbol search.
+Typing a symbol still works when search is unavailable.
+
 The Netlify endpoint validates JSE instrument identity, currency and timezone,
 then uses Yahoo Finance adjusted closes. A valid ticker does not guarantee
 broker eligibility. Complete session coverage alone does not verify returns.
