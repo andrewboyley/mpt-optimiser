@@ -89,7 +89,12 @@
     max-block-size: 21rem;
     inset-inline-start: 0;
     inset-inline-end: auto;
-    min-inline-size: max(100%, min(32rem, calc(100vw - 2rem)));
+  }
+  /* Narrow screens already give the field the full card width; widening there overflows the page. */
+  @media (min-width: 42rem) {
+    .symbol :global(.bx--list-box--expanded .bx--list-box__menu) {
+      min-inline-size: max(100%, min(32rem, calc(100vw - 6rem)));
+    }
   }
   .symbol :global(.bx--list-box__menu-item) {
     block-size: auto;
