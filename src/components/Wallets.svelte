@@ -3,7 +3,6 @@
   import Add from "carbon-components-svelte/src/icons/Add.svelte";
   import Close from "carbon-components-svelte/src/icons/Close.svelte";
   import type { Holding, Wallet } from "../portfolio";
-  import { isCurrency } from "../portfolio";
   import NumberField from "./NumberField.svelte";
 
   export let wallets: Wallet[];
@@ -27,8 +26,7 @@
   $: items = currencies.filter((c) => !wallets.some((w) => w.currency === c.id));
 
   function add() {
-    const currency = chosen || value.trim().toUpperCase();
-    message = isCurrency(currency) ? onAdd(currency) : `${value.trim() || "That"} is not a currency.`;
+    message = chosen ? onAdd(chosen) : "Pick a currency from the list.";
     if (!message) chosen = value = "";
   }
   const remove = (currency: string) => (message = onRemove(currency));
