@@ -1,3 +1,4 @@
+import { formatMoney } from "../src/format.ts";
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import {
@@ -134,6 +135,7 @@ test("every funding figure reconciles with a labelled summary figure", () => {
     feeSchedule: schedule,
   });
   const review = buildTradeReview(plan);
+  assert.equal(summaryFigures(review)[0].text, formatMoney(review.totalSalesAmount, "ZAR"));
   const figures = Object.fromEntries(summaryFigures(review).map((f) => [f.label, f.amount]));
   const [cash, sales, left] = fundingSegments(review.rows, review.residualCashAmount);
   const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.011, `${a} vs ${b}`);

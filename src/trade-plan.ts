@@ -36,6 +36,7 @@ export type SkippedTrade = {
 };
 
 export type TradePlan = {
+  currency: string;
   trades: Trade[];
   skipped: SkippedTrade[];
   totalFeesAmount: number;
@@ -178,6 +179,7 @@ export function planTrades(input: TradePlanInput): TradePlan {
   return {
     trades,
     skipped,
+    currency: input.currency,
     totalFeesAmount: amount(feesCents),
     cashToInvestAmount: amount(ownCashCents),
     residualCashAmount: amount(cashCents),

@@ -1,4 +1,4 @@
-import { formatGrouped } from "./format.ts";
+import { formatMoney } from "./format.ts";
 import { fromCents, toCents } from "./fees/money.ts";
 import type { TradePlan } from "./trade-plan.ts";
 
@@ -15,6 +15,7 @@ export type TradeReviewRow = {
 };
 
 export type PlannedTradeReview = {
+  currency: string;
   kind: "ready" | "none";
   rows: TradeReviewRow[];
   totalFeesAmount: number;
@@ -75,6 +76,7 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     : undefined;
   return {
     kind: rows.length ? "ready" : "none",
+    currency: plan.currency,
     rows,
     totalFeesAmount: plan.totalFeesAmount,
     totalBuyFeesAmount: feeTotal(rows, "buy"),
@@ -88,7 +90,7 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     skippedNote,
     noTradeMessage: rows.length ? undefined : noTradeMessage,
     settlementNote: dependsOnSales
-      ? `Buys use ${formatGrouped(plan.fundedBySalesAmount)} from sales; sales may not settle first.`
+      ? `Buys use ${formatMoney(plan.fundedBySalesAmount, plan.currency)} from sales; sales may not settle first.`
       : undefined,
   };
 }

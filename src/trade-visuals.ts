@@ -1,4 +1,4 @@
-import { formatGrouped, formatWeight } from "./format.ts";
+import { formatMoney, formatWeight } from "./format.ts";
 import type { PlannedTradeReview, TradeReviewRow } from "./trade-review.ts";
 
 const MINUS = "\u2212";
@@ -119,7 +119,7 @@ export function summaryFigures(review: PlannedTradeReview): SummaryFigure[] {
   const figure = (label: string, amount: number): SummaryFigure => ({
     label,
     amount,
-    text: formatGrouped(amount),
+    text: formatMoney(amount, review.currency),
   });
   return [
     figure("Sales", review.totalSalesAmount),
