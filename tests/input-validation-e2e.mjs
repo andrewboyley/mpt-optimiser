@@ -1,3 +1,4 @@
+import { openFees } from "./fixtures/cards.mjs";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
@@ -92,6 +93,7 @@ try {
 
     // An invalid fee is also first-in-order after cash is corrected.
     await cash.fill("250");
+    await openFees(page);
     await page.getByLabel("Sell fee (%)").fill("-2");
     await page.getByLabel("Buy fee (%)").fill("-3");
     await assertBlocked(page, historyRequests, "buyFee-wallet-ZAR", "Buy fee rate must be");
@@ -101,6 +103,7 @@ try {
 
     // A rate above 100% is refused at the field and never reaches storage, so reload still loads.
     const over = await openApp({ width, height });
+    await openFees(over.page);
     await over.page.getByLabel("Buy fee (%)").fill("150");
     const error = over.page.locator("#error-buyFee-wallet-ZAR");
     await error.getByText("Buy fee rate must be at most 100%").waitFor();

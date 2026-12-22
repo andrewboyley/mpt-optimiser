@@ -122,6 +122,7 @@
   }
   .actions {
     display: flex;
+    gap: var(--cds-spacing-03);
     justify-content: flex-end;
   }
   /* 44px hit area inside Carbon's 48px row. */

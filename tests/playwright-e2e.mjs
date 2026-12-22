@@ -1,3 +1,4 @@
+import { openFees } from "./fixtures/cards.mjs";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -50,6 +51,7 @@ try {
   await page.getByLabel("Symbol").fill("NPN");
   await page.getByLabel("Value", { exact: true }).fill("100");
   await page.getByRole("button", { name: "Add holding" }).click();
+  await openFees(page);
   for (const label of [
     "Buy fee (%)",
     "Buy minimum fee (ZAR)",

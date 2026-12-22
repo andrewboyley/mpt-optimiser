@@ -1,7 +1,16 @@
 <script lang="ts">
-  import { Button, FormGroup, InlineNotification, TextInput } from "carbon-components-svelte";
+  import {
+    AccordionItem,
+    Accordion,
+    Button,
+    FormGroup,
+    InlineNotification,
+    TextInput,
+  } from "carbon-components-svelte";
   import Add from "carbon-components-svelte/src/icons/Add.svelte";
   import Close from "carbon-components-svelte/src/icons/Close.svelte";
+  import Edit from "carbon-components-svelte/src/icons/Edit.svelte";
+  import { tick } from "svelte";
   import { walletLabel } from "../format";
   import { AMOUNT_HINT, parseAmount, type FeeField, type Wallet } from "../portfolio";
   import { isSymbol, normaliseSymbol } from "../market/symbol";
@@ -37,6 +46,9 @@
   let valueError = "";
   let nameText = wallet.name;
   let nameError = "";
+  let renaming = false;
+  let nameInput: HTMLInputElement | null = null;
+  let feesOpen = false;
   let removeError = "";
   $: if (ticker !== undefined) tickerError = "";
   // Follows the saved name unless the user is mid-edit with a refused one.
@@ -49,8 +61,40 @@
     { field: "sellMinimum", label: (c) => `Sell minimum fee (${c})` },
   ];
 
-  function rename() {
+  // A refused fee must be visible, so App can focus it.
+  $: if (fees.some(({ field }) => errors[`${field}-${wallet.id}`])) feesOpen = true;
+  const feeSummary = (w: Wallet) => {
+    const f = w.fees;
+    if (!f.buyFee && !f.buyMinimum && !f.sellFee && !f.sellMinimum) return "Fees: none";
+    const side = (rate: number, min: number) => `${rate}% (min ${w.currency} ${min})`;
+    return `Fees: buy ${side(f.buyFee, f.buyMinimum)}, sell ${side(f.sellFee, f.sellMinimum)}`;
+  };
+
+  async function startRename() {
+    renaming = true;
+    nameError = "";
+    await tick();
+    nameInput?.focus();
+  }
+  async function stopRename(restoreFocus: boolean) {
+    renaming = false;
+    nameError = "";
+    nameText = wallet.name;
+    if (!restoreFocus) return;
+    await tick();
+    document.getElementById(`rename-${wallet.id}`)?.focus();
+  }
+  function rename(viaKeyboard = false) {
+    if (!renaming) return;
+    if (nameText === wallet.name) return stopRename(viaKeyboard);
     nameError = onRename(wallet.id, nameText);
+    if (!nameError) stopRename(viaKeyboard);
+  }
+  function nameKey(event: KeyboardEvent) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      rename(true);
+    } else if (event.key === "Escape") stopRename(true);
   }
   function remove() {
     removeError = onRemove(wallet.id);
@@ -73,19 +117,49 @@
     <h3 id="card-heading-{wallet.id}" class="bx--type-heading-02" tabindex="-1">
       {walletLabel(wallet.name, wallet.currency)}
     </h3>
-    <Button
-      kind="ghost"
-      size="field"
-      class="wallet-remove"
-      icon={Close}
-      iconDescription={canRemove
-        ? `Remove ${wallet.name} wallet`
-        : `${wallet.name} wallet stays while it has holdings or is the last wallet`}
-      tooltipPosition="left"
-      disabled={!canRemove}
-      on:click={remove}
-    />
+    <div class="head-actions">
+      <Button
+        kind="ghost"
+        size="field"
+        class="head-action"
+        icon={Edit}
+        id="rename-{wallet.id}"
+        iconDescription="Edit name of {wallet.name} wallet"
+        tooltipPosition="bottom"
+        tooltipAlignment="end"
+        on:click={startRename}
+      />
+      <Button
+        kind="ghost"
+        size="field"
+        class="head-action"
+        icon={Close}
+        iconDescription={canRemove
+          ? `Remove ${wallet.name} wallet`
+          : `${wallet.name} wallet stays while it has holdings or is the last wallet`}
+        tooltipPosition="bottom"
+        tooltipAlignment="end"
+        disabled={!canRemove}
+        on:click={remove}
+      />
+    </div>
   </div>
+  {#if renaming}
+    <div class="rename">
+      <TextInput
+        id="name-{wallet.id}"
+        labelText="Wallet name"
+        autocomplete="off"
+        invalid={!!nameError}
+        invalidText={nameError}
+        bind:value={nameText}
+        bind:ref={nameInput}
+        on:input={() => (nameError = "")}
+        on:keydown={nameKey}
+        on:blur={() => rename()}
+      />
+    </div>
+  {/if}
   {#if removeError}
     <InlineNotification
       role="alert"
@@ -97,17 +171,7 @@
     />
   {/if}
   <FormGroup legendText="Cash and fees">
-    <div class="grid">
-      <TextInput
-        id="name-{wallet.id}"
-        labelText="Wallet name"
-        autocomplete="off"
-        invalid={!!nameError}
-        invalidText={nameError}
-        bind:value={nameText}
-        on:input={() => (nameError = "")}
-        on:change={rename}
-      />
+    <div class="cash">
       <NumberField
         id="walletAmount-{wallet.id}"
         labelText="Cash to invest ({wallet.currency})"
@@ -115,16 +179,22 @@
         invalidText={errors[`walletAmount-${wallet.id}`] ?? ""}
         onInput={(input) => onField(input, "walletAmount", wallet.id)}
       />
-      {#each fees as { field, label } (field)}
-        <NumberField
-          id="{field}-{wallet.id}"
-          labelText={label(wallet.currency)}
-          value={wallet.fees[field]}
-          invalidText={errors[`${field}-${wallet.id}`] ?? ""}
-          onInput={(input) => onField(input, field, wallet.id)}
-        />
-      {/each}
     </div>
+    <Accordion class="fees">
+      <AccordionItem lazy id="fees-{wallet.id}" title={feeSummary(wallet)} bind:open={feesOpen}>
+        <div class="grid">
+          {#each fees as { field, label } (field)}
+            <NumberField
+              id="{field}-{wallet.id}"
+              labelText={label(wallet.currency)}
+              value={wallet.fees[field]}
+              invalidText={errors[`${field}-${wallet.id}`] ?? ""}
+              onInput={(input) => onField(input, field, wallet.id)}
+            />
+          {/each}
+        </div>
+      </AccordionItem>
+    </Accordion>
   </FormGroup>
   <h4 class="bx--type-heading-01 holdings-heading">Holdings</h4>
   <HoldingsTable
@@ -194,7 +264,28 @@
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
-  .head :global(.wallet-remove.bx--btn--icon-only) {
+  .head-actions {
+    display: flex;
+    flex: none;
+  }
+  .rename {
+    margin-block-end: var(--cds-spacing-04);
+  }
+  .cash {
+    margin-block-end: var(--cds-spacing-03);
+  }
+  .card :global(.fees) {
+    inline-size: 100%;
+  }
+  .card :global(.fees .bx--accordion__heading) {
+    min-block-size: 2.75rem;
+    block-size: auto;
+    padding-block: var(--cds-spacing-03);
+  }
+  .card :global(.fees .bx--accordion__title) {
+    overflow-wrap: anywhere;
+  }
+  .head :global(.head-action.bx--btn--icon-only) {
     inline-size: 2.75rem;
     block-size: 2.75rem;
     min-block-size: 2.75rem;

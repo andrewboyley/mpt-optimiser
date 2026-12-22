@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
 import { assertAAA } from "./contrast.mjs";
-import { addInCard, card } from "./fixtures/cards.mjs";
+import { addInCard, card, openFees, startRename } from "./fixtures/cards.mjs";
 import { historyMeta } from "./fixtures/history-meta.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
 
@@ -90,7 +90,10 @@ try {
       const zar = card(page);
       await zar.waitFor();
       assert.equal(await zar.getByLabel("Cash to invest (ZAR)").inputValue(), "0");
-      assert.equal(await zar.getByLabel("Wallet name").inputValue(), "ZAR");
+      assert.equal(await zar.getByLabel("Wallet name").count(), 0, "the heading shows the name");
+      assert.equal(await zar.getByLabel("Buy fee (%)").count(), 0, "fees start collapsed");
+      await zar.getByRole("button", { name: "Fees: none" }).waitFor();
+      await openFees(page);
       assert.equal(await zar.getByLabel("Buy fee (%)").inputValue(), "0");
       assert.equal(
         await zar.getByRole("button", { name: /^ZAR wallet stays/ }).isDisabled(),
@@ -216,18 +219,21 @@ try {
       assert.equal(await main.getByRole("cell", { name: "STX40.JO" }).count(), 0);
       assert.equal(await tfsa.getByRole("cell", { name: "NPN.JO" }).count(), 0);
       // Own fees: editing one wallet's buy fee leaves the other's alone.
+      await openFees(page, "TFSA wallet (ZAR)");
       await tfsa.getByLabel("Buy fee (%)").fill("0.5");
       assert.deepEqual(
         (await saved(page)).wallets.map((w) => w.fees.buyFee),
         [0, 0.5],
       );
       // Duplicate names are refused whatever the case, and the saved name stays.
-      await tfsa.getByLabel("Wallet name").fill("zar");
-      await tfsa.getByLabel("Wallet name").blur();
+      const nameField = await startRename(page, "TFSA wallet (ZAR)");
+      await nameField.fill("zar");
+      await nameField.blur();
       await tfsa.getByText("There is already a wallet named zar.").waitFor();
       assert.equal((await saved(page)).wallets[1].name, "TFSA");
-      await tfsa.getByLabel("Wallet name").fill("TFSA");
-      await tfsa.getByLabel("Wallet name").blur();
+      await nameField.fill("TFSA");
+      await nameField.press("Enter");
+      await nameField.waitFor({ state: "detached" });
       await noOverflow(page, `two ZAR cards at ${width}`);
       await assertAAA(page, `${width}px two ZAR cards`);
 
@@ -291,6 +297,7 @@ try {
       });
       await card(page).getByRole("cell", { name: "NPN.JO", exact: true }).waitFor();
       assert.equal(await card(page).getByLabel("Cash to invest (ZAR)").inputValue(), "40");
+      await openFees(page);
       assert.equal(await card(page).getByLabel("Buy fee (%)").inputValue(), "0.25");
       await context.close();
     }
@@ -318,6 +325,8 @@ try {
         await card(page, "USD wallet").getByLabel("Cash to invest (USD)").inputValue(),
         "3",
       );
+      await openFees(page);
+      await openFees(page, "USD wallet");
       assert.equal(
         await card(page, "USD wallet").getByLabel("Buy minimum fee (USD)").inputValue(),
         "2",

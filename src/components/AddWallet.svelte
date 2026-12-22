@@ -33,7 +33,7 @@
   <TextInput
     id="new-wallet-name"
     labelText="New wallet name"
-    placeholder="Defaults to the currency, like TFSA"
+    placeholder="Optional, e.g. TFSA"
     autocomplete="off"
     bind:value={name}
     on:input={() => (error = "")}

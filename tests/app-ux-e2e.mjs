@@ -1,3 +1,4 @@
+import { openFees } from "./fixtures/cards.mjs";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -110,6 +111,7 @@ try {
         { width, height: 900 },
         { seed: savedRecord(holdings, { amount: 100, fees: zero }) },
       );
+      await openFees(page);
       for (const id of [
         "buyFee-wallet-ZAR",
         "buyMinimum-wallet-ZAR",

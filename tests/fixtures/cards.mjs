@@ -8,3 +8,19 @@ export async function addInCard(page, symbol, value, name = "ZAR wallet") {
   await inCard.getByLabel("Value", { exact: true }).fill(value);
   await inCard.getByRole("button", { name: "Add holding" }).click();
 }
+
+/** Opens a card's fee disclosure (collapsed by default) and returns the card. */
+export async function openFees(page, name = "ZAR wallet") {
+  const inCard = card(page, name);
+  const toggle = inCard.getByRole("button", { name: /^Fees:/ });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  return inCard;
+}
+
+/** Renames a wallet through its heading's Edit name button. */
+export async function startRename(page, name = "ZAR wallet") {
+  await card(page, name)
+    .getByRole("button", { name: /^Edit name of/ })
+    .click();
+  return card(page, name).getByLabel("Wallet name");
+}

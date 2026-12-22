@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
 import { assertAAA } from "./contrast.mjs";
+import { openFees } from "./fixtures/cards.mjs";
 import { historyMeta } from "./fixtures/history-meta.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
 
@@ -114,6 +115,7 @@ try {
     await page.getByText("Enter a symbol").waitFor();
     await shot(page, `${width}-ticker-error`);
     await assertAAA(page, `${width}px ticker-error`);
+    await openFees(page);
     for (const label of [
       "Buy fee (%)",
       "Buy minimum fee (ZAR)",
@@ -177,14 +179,14 @@ try {
       );
     }
     for (const name of [
-      "name-wallet-ZAR",
+      "rename-wallet-ZAR",
       "walletAmount-wallet-ZAR",
       "ticker-wallet-ZAR",
       "analysis-window",
     ])
       assert.ok(seen.has(name), `Tab reaches ${name}`);
     assert.ok(seen.has("Import holdings CSV"), "Tab reaches CSV import");
-    assert.ok(seen.has("buyFee-wallet-ZAR"), "Tab reaches the fees inside the card");
+    assert.ok(seen.has("fees-wallet-ZAR-button"), "Tab reaches the fee disclosure inside the card");
     assert.ok(seen.has("Add wallet"), "Tab reaches Add wallet");
     await page.getByLabel("Symbol").focus();
     const outline = await page
