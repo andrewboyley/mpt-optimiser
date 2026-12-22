@@ -1,5 +1,3 @@
-/** Sessions per year used to annualise daily volatility. */
-export const SESSIONS_PER_YEAR = 252;
 /** Pairs with a correlation at or above this are listed as near duplicates. */
 export const NEAR_DUPLICATE_CORRELATION = 0.8;
 
@@ -32,10 +30,14 @@ const variance = (matrix: number[][], weights: readonly number[]) =>
   times(matrix, weights).reduce((sum, value, i) => sum + value * weights[i], 0);
 
 /** Annualised portfolio volatility; weights are renormalised to sum to one. */
-export function portfolioVolatility(matrix: number[][], weights: readonly number[]): number {
+export function portfolioVolatility(
+  matrix: number[][],
+  weights: readonly number[],
+  periodsPerYear: number,
+): number {
   const total = weights.reduce((sum, weight) => sum + weight, 0);
   const scaled = weights.map((weight) => weight / total);
-  return Math.sqrt(Math.max(0, variance(matrix, scaled)) * SESSIONS_PER_YEAR);
+  return Math.sqrt(Math.max(0, variance(matrix, scaled)) * periodsPerYear);
 }
 
 /** Each asset's share of portfolio variance (w_i (Σw)_i / w'Σw); zeros when the variance is zero. */
@@ -66,6 +68,7 @@ export function buildRisk(
   returns: Record<string, readonly number[]>,
   targetWeights: Record<string, number>,
   holdings: Record<string, number>,
+  periodsPerYear: number,
 ): Risk {
   const names = Object.keys(returns);
   const matrix = covariance(names.map((name) => returns[name]));
@@ -77,8 +80,8 @@ export function buildRisk(
       .map((ticker, i) => ({ ticker, weight: target[i], riskShare: shares[i] }))
       .sort((x, y) => y.riskShare - x.riskShare),
     volatility: {
-      current: values.some((value) => value > 0) ? portfolioVolatility(matrix, values) : null,
-      target: portfolioVolatility(matrix, target),
+      current: values.some((value) => value > 0) ? portfolioVolatility(matrix, values, periodsPerYear) : null,
+      target: portfolioVolatility(matrix, target, periodsPerYear),
     },
     pairs: correlatedPairs(names, matrix),
   };

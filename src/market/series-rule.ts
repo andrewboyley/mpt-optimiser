@@ -10,6 +10,8 @@ export type HistorySeries = {
   sourceCurrency: string;
   timezone: string;
   adjustment: string;
+  /** True when the provider had no adjusted close and close was used. */
+  unadjusted?: boolean;
   retrievedAt: string;
   observations: HistoryObservation[];
 };
@@ -32,6 +34,7 @@ const historySeriesSchema = (market: MarketProfile, ticker: string) =>
     sourceCurrency: z.string().refine((value) => Object.hasOwn(market.sourceCurrencies, value)),
     timezone: z.literal(market.calendar.timezone),
     adjustment: z.literal(market.adjustment),
+    unadjusted: z.boolean().optional(),
     retrievedAt: z.string().refine((value) => Number.isFinite(Date.parse(value))),
     observations: observationsSchema.min(1),
   });

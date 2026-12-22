@@ -1,5 +1,5 @@
 import { alignHistory, type LookbackYears } from "./alignment.ts";
-import { defaultMarket } from "./market/default.ts";
+import { convertToHome } from "./home-currency.ts";
 import { reviewAllocation, type AllocationReview } from "./allocation-review.ts";
 import { checkPricing, type FeeProfileSettings } from "./fees/fee-profile.ts";
 import type { HistoryResult } from "./history.ts";
@@ -10,16 +10,27 @@ import { StaleHistoryError } from "./stale-history-error.ts";
 import { planTrades, type TradePlanInput } from "./trade-plan.ts";
 import { buildTradeReview, unavailableTradeReview, type TradeReview } from "./trade-review.ts";
 
-export type Holding = { ticker: string; value: number };
+export type Holding = {
+  ticker: string;
+  value: number;
+  /** Quote currency; the home currency is assumed when absent. */
+  currency?: string;
+  exchange?: string;
+  type?: string;
+};
+export type Wallet = { currency: string; amount: number };
 export type Portfolio = FeeProfileSettings & {
   holdings: Holding[];
   cashToInvest: number;
+  wallets?: Wallet[];
 };
 
 export type AnalysisOptions = {
   lookbackYears: LookbackYears;
   refresh: boolean;
   allowStale: boolean;
+  /** Defaults to the first wallet's currency. */
+  homeCurrency?: string;
 };
 /** Everything a run reads; the lifecycle copies the portfolio before the first await. */
 export type AnalysisInput = { portfolio: Portfolio } & AnalysisOptions;
@@ -38,6 +49,10 @@ export type Analysis = {
   startDate: string;
   endDate: string;
   stale: boolean;
+  homeCurrency: string;
+  /** Symbols whose history is close, not adjusted close. */
+  unadjusted: string[];
+  periodsPerYear: number;
   storageAvailable: boolean;
 };
 
@@ -47,6 +62,12 @@ export type AnalysisOutcome =
 
 export type HistoryLoader = (
   ticker: string,
+  options: { refresh: boolean; allowStale: boolean; signal: AbortSignal },
+) => Promise<HistoryResult>;
+
+export type FxLoader = (
+  base: string,
+  quote: string,
   options: { refresh: boolean; allowStale: boolean; signal: AbortSignal },
 ) => Promise<HistoryResult>;
 
@@ -72,9 +93,10 @@ function tryPlanTrades(input: TradePlanInput) {
 }
 
 export async function runAnalysis(
-  { portfolio, lookbackYears, refresh, allowStale }: AnalysisInput,
+  { portfolio, lookbackYears, refresh, allowStale, homeCurrency }: AnalysisInput,
   loadHistory: HistoryLoader,
   signal: AbortSignal,
+  loadFx?: FxLoader,
 ): Promise<AnalysisOutcome> {
   if (!portfolio.holdings.length)
     return failure("Add at least one supported holding before analysing.");
@@ -93,11 +115,43 @@ export async function runAnalysis(
         result: await loadHistory(ticker, { refresh, allowStale, signal }),
       })),
     );
-    const aligned = alignHistory(
-      Object.fromEntries(fetched.map(({ ticker, result }) => [ticker, result.series])),
-      lookbackYears,
-      { market: defaultMarket, allowStale },
+    const home =
+      homeCurrency ?? portfolio.wallets?.[0]?.currency ?? fetched[0].result.series.currency;
+    const currencies = [...new Set(fetched.map(({ result }) => result.series.currency))].filter(
+      (currency) => currency !== home,
     );
+    const rates = new Map(
+      await Promise.all(
+        currencies.map(async (currency) => {
+          if (!loadFx) throw new Error(`No exchange rates are available for ${currency}/${home}.`);
+          const { series } = await loadFx(currency, home, { refresh, allowStale, signal });
+          return [currency, series] as const;
+        }),
+      ),
+    );
+    const converted = Object.fromEntries(
+      fetched.map(({ ticker, result }) => {
+        const rate = rates.get(result.series.currency);
+        return [ticker, rate ? convertToHome(result.series, rate) : result.series];
+      }),
+    );
+    const aligned = alignHistory(
+      { ...converted, ...Object.fromEntries([...rates].map(([c, s]) => [`${c}${home}=X`, s])) },
+      lookbackYears,
+      { allowStale },
+    );
+    const homeValues = Object.fromEntries(
+      fetched.map(({ ticker, result }) => {
+        const rate = rates.get(result.series.currency)?.observations.find(
+          (row) => row.date === aligned.endDate,
+        );
+        return [ticker, holdings[ticker] * (rate?.close ?? 1)];
+      }),
+    );
+    for (const [, key] of [...rates].map(([c]) => [c, `${c}${home}=X`]) as [string, string][]) {
+      delete aligned.returns[key];
+      delete aligned.prices[key];
+    }
     const hrp = hrpDetails(aligned.returns);
     const weights = hrp.weights;
     const planned = tryPlanTrades({
@@ -112,12 +166,17 @@ export async function runAnalysis(
         weights,
         tradeReview: planned.review,
         ...(planned.plan ? { review: reviewAllocation(holdings, weights, planned.plan) } : {}),
-        risk: buildRisk(aligned.returns, weights, holdings),
-        charts: buildChartData(aligned, weights, holdings, hrp),
+        risk: buildRisk(aligned.returns, weights, homeValues, aligned.periodsPerYear),
+        charts: buildChartData(aligned, weights, homeValues, hrp),
         lookbackYears,
         startDate: aligned.startDate,
         endDate: aligned.endDate,
         stale: aligned.stale || fetched.some(({ result }) => result.stale),
+        homeCurrency: home,
+        unadjusted: fetched
+          .filter(({ result }) => result.series.unadjusted)
+          .map(({ ticker }) => ticker),
+        periodsPerYear: aligned.periodsPerYear,
         storageAvailable: fetched.every(({ result }) => result.storageAvailable),
       },
     };

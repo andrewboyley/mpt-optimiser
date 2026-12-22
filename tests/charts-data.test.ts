@@ -14,7 +14,6 @@ import {
   rollingVolatility,
 } from "../src/charts-data.ts";
 import { hrpDetails } from "../src/hrp.ts";
-import { SESSIONS_PER_YEAR } from "../src/risk.ts";
 
 const close = (a: number, b: number, eps = 1e-9) =>
   assert.ok(Math.abs(a - b) < eps, `${a} vs ${b}`);
@@ -27,11 +26,11 @@ test("rebase starts at 100 and scales proportionally", () => {
 });
 
 test("rolling volatility has n - window + 1 points and matches a known case", () => {
-  const out = rollingVolatility([0.01, -0.01, 0.01, -0.01], 2);
+  const out = rollingVolatility([0.01, -0.01, 0.01, -0.01], 2, 365);
   assert.equal(out.length, 3);
   // Two values +-0.01: sample variance 2 * 0.01^2.
-  close(out[0], Math.sqrt(0.0002 * SESSIONS_PER_YEAR));
-  assert.deepEqual(rollingVolatility([0.01], 2), []);
+  close(out[0], Math.sqrt(0.0002 * 365));
+  assert.deepEqual(rollingVolatility([0.01], 2, 365), []);
 });
 
 test("portfolio returns renormalise weights", () => {
@@ -70,7 +69,7 @@ const dates = Array.from({ length: days + 1 }, (_, i) => `d${i}`);
 test("chart data is aligned to the window and ordered by HRP leaves", () => {
   const hrp = hrpDetails(returns);
   const data = buildChartData(
-    { dates, prices, returns, returnDates: dates.slice(1) },
+    { dates, prices, returns, returnDates: dates.slice(1), periodsPerYear: 365 },
     hrp.weights,
     { A: 100, B: 0, C: 50 },
     hrp,
@@ -92,7 +91,7 @@ test("chart data is aligned to the window and ordered by HRP leaves", () => {
 test("no holdings gives no current line", () => {
   const hrp = hrpDetails(returns);
   const data = buildChartData(
-    { dates, prices, returns, returnDates: dates.slice(1) },
+    { dates, prices, returns, returnDates: dates.slice(1), periodsPerYear: 365 },
     hrp.weights,
     {},
     hrp,
