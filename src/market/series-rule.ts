@@ -1,15 +1,19 @@
 import { z } from "zod";
 import { isIsoDate } from "./dates.ts";
-import { isTicker, type MarketProfile } from "./profile.ts";
+import { isSymbol } from "./symbol.ts";
 
 export type HistoryObservation = { date: string; close: number };
 export type HistorySeries = {
   provider: string;
+  /** The full provider symbol the series was confirmed for. */
   symbol: string;
+  /** Major currency the closes are in. */
   currency: string;
-  sourceCurrency: string;
+  exchange: string;
+  type: string;
   timezone: string;
-  adjustment: string;
+  /** True when no adjusted close existed and plain closes are used. */
+  unadjusted: boolean;
   retrievedAt: string;
   observations: HistoryObservation[];
 };
@@ -24,26 +28,23 @@ export const observationsSchema = z
     "Dates must be strictly ascending.",
   );
 
-const historySeriesSchema = (market: MarketProfile, ticker: string) =>
+const historySeriesSchema = (symbol: string) =>
   z.object({
-    provider: z.literal(market.provider),
-    symbol: z.literal(market.symbolFor(ticker)),
-    currency: z.literal(market.currency),
-    sourceCurrency: z.string().refine((value) => Object.hasOwn(market.sourceCurrencies, value)),
-    timezone: z.literal(market.calendar.timezone),
-    adjustment: z.literal(market.adjustment),
+    provider: z.string().min(1),
+    symbol: z.literal(symbol),
+    currency: z.string().min(1),
+    exchange: z.string(),
+    type: z.string().min(1),
+    timezone: z.string().min(1),
+    unadjusted: z.boolean(),
     retrievedAt: z.string().refine((value) => Number.isFinite(Date.parse(value))),
     observations: observationsSchema.min(1),
   });
 
-/** Validates a history series for one ticker of a market; throws on any violation. */
-export function parseHistorySeries(
-  market: MarketProfile,
-  ticker: string,
-  value: unknown,
-): HistorySeries {
-  if (!isTicker(market, ticker)) throw new Error(`Invalid ${market.name} ticker: ${ticker}`);
-  const result = historySeriesSchema(market, ticker).safeParse(value);
+/** Validates a history series for one symbol; throws on any violation. */
+export function parseHistorySeries(symbol: string, value: unknown): HistorySeries {
+  if (!isSymbol(symbol)) throw new Error(`Invalid symbol: ${symbol}`);
+  const result = historySeriesSchema(symbol).safeParse(value);
   if (result.success) return result.data;
   const issue = result.error.issues[0];
   throw new Error(

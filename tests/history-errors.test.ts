@@ -5,7 +5,6 @@ import { IDBFactory } from "fake-indexeddb";
 import { getHistory } from "../src/history.ts";
 import { StaleHistoryError } from "../src/stale-history-error.ts";
 import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
-import { defaultMarket } from "../src/market/default.ts";
 
 const respond =
   (body: unknown, status = 200) =>
@@ -23,9 +22,9 @@ const message = async (fetcher: typeof fetch, ticker = "STX40") => {
   throw new Error("expected a failure");
 };
 
-test("every failure names the ticker, says nothing changed and gives one next action", async () => {
+test("every failure names the symbol, says nothing changed and gives one next action", async () => {
   const cases: [string, typeof fetch, RegExp][] = [
-    ["404", respond({}, 404), /STX40 was not found on the JSE\..*Check the ticker/s],
+    ["404", respond({}, 404), /STX40 was not found\..*Check the symbol/s],
     ["500", respond({}, 500), /price service failed \(500\) for STX40.*Try again/s],
     ["502", respond({}, 502), /price service failed \(502\) for STX40.*Try again/s],
     ["429", respond({}, 429), /busy.*STX40.*Try again/s],
@@ -37,10 +36,10 @@ test("every failure names the ticker, says nothing changed and gives one next ac
     [
       "empty",
       respond({
-        ...syntheticSeries(defaultMarket, "STX40", { today: "2026-12-04" }),
+        ...syntheticSeries("STX40", { today: "2026-12-04" }),
         observations: [],
       }),
-      /no price history for STX40.*Check the ticker/s,
+      /no price history for STX40.*Check the symbol/s,
     ],
     ["garbage", respond({ bad: true }), /no usable price history for STX40/s],
   ];
@@ -76,7 +75,7 @@ test("aborts stay aborts and a cached series still raises the stale error type",
     { name: "AbortError" },
   );
   const database = new IDBFactory();
-  const good = syntheticSeries(defaultMarket, "STX40", {
+  const good = syntheticSeries("STX40", {
     today: "2026-12-04",
     retrievedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
   });

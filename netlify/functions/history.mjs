@@ -5,7 +5,7 @@ import { localDate } from "../../src/market/dates.ts";
 // Yahoo quotes some lines in a minor unit; the adapter divides them into the major currency.
 const SUB_UNITS = { GBp: ["GBP", 100], ZAc: ["ZAR", 100], ILA: ["ILS", 100] };
 
-const json = (status, body) =>
+export const json = (status, body) =>
   new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -162,6 +162,26 @@ export async function fetchYahooHistory(symbol, fetchImpl = fetch) {
   }
 }
 
+export function failureResponse(error) {
+    if (error?.name === "AbortError") {
+      return json(504, {
+        error: "upstream_timeout",
+        message: "Yahoo history request timed out. Try again later.",
+      });
+    }
+    if (error?.code === "unknown_instrument")
+      return json(404, { error: error.code, message: error.message });
+    if (error instanceof TypeError) {
+      return json(502, {
+        error: "upstream_unavailable",
+        message: "Yahoo history is temporarily unavailable.",
+      });
+    }
+    if (error?.code === "upstream_throttled")
+      return json(503, { error: error.code, message: error.message });
+    return json(502, { error: error?.code ?? "invalid_response", message: error.message });
+}
+
 export default async function handler(request) {
   if (request.method !== "GET")
     return json(405, { error: "method_not_allowed", message: "Use GET." });
@@ -186,22 +206,6 @@ export default async function handler(request) {
   try {
     return json(200, await fetchYahooHistory(symbol));
   } catch (error) {
-    if (error?.name === "AbortError") {
-      return json(504, {
-        error: "upstream_timeout",
-        message: "Yahoo history request timed out. Try again later.",
-      });
-    }
-    if (error?.code === "unknown_instrument")
-      return json(404, { error: error.code, message: error.message });
-    if (error instanceof TypeError) {
-      return json(502, {
-        error: "upstream_unavailable",
-        message: "Yahoo history is temporarily unavailable.",
-      });
-    }
-    if (error?.code === "upstream_throttled")
-      return json(503, { error: error.code, message: error.message });
-    return json(502, { error: error?.code ?? "invalid_response", message: error.message });
+    return failureResponse(error);
   }
 }
