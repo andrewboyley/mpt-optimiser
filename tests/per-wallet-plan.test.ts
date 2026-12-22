@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { planTrades } from "../src/trade-plan.ts";
+import { planByCurrency as planTrades } from "./fixtures/currency-wallets.ts";
 import { StandardFeeSchedule } from "../src/fees/standard-fee-schedule.ts";
 
 const fee = (ratePercent: number, minimum: number) => ({ ratePercent, minimum });
@@ -211,8 +211,8 @@ test("rows follow the step order: closest to target at every step, never by name
 test("a currency whose money cannot reach target says so, in its own currency", () => {
   // At R360 the ZAR targets need R381.60; at R400 they fit.
   const short = planTrades({ ...stranded, wallets: [{ currency: "ZAR", amount: 360 }] });
-  assert.deepEqual(short.limited, [{ currency: "ZAR", availableAmount: 360 }]);
+  assert.deepEqual(short.limited, [{ walletId: "ZAR", currency: "ZAR", availableAmount: 360 }]);
   const fits = planTrades({ ...stranded, wallets: [{ currency: "ZAR", amount: 400 }] });
   // USD still needs US$0.40 of CCC and has no wallet; ZAR is no longer limited.
-  assert.deepEqual(fits.limited, [{ currency: "USD", availableAmount: 0 }]);
+  assert.deepEqual(fits.limited, [{ walletId: "USD", currency: "USD", availableAmount: 0 }]);
 });

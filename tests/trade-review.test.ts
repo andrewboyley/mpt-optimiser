@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { planSingle as planTrades } from "./fixtures/single-wallet-plan.ts";
-import { planTrades as planWallets } from "../src/trade-plan.ts";
+import { planByCurrency as planWallets } from "./fixtures/currency-wallets.ts";
 import { buildTradeReview, unavailableTradeReview } from "../src/trade-review.ts";
 import { StandardFeeSchedule, type FeeAssumption } from "../src/fees/standard-fee-schedule.ts";
 

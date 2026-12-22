@@ -1,4 +1,4 @@
-import { planTrades } from "../../src/trade-plan.ts";
+import { planByCurrency as planTrades } from "./currency-wallets.ts";
 import type { FeeSchedule } from "../../src/fees/fee-schedule.ts";
 
 /** One-currency plan for tests that predate wallets: values in `XTS`, one wallet. */

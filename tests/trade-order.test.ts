@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { planTrades } from "../src/trade-plan.ts";
+import { planByCurrency as planTrades } from "./fixtures/currency-wallets.ts";
 import { StandardFeeSchedule } from "../src/fees/standard-fee-schedule.ts";
 
 const free = new StandardFeeSchedule(

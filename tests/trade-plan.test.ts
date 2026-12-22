@@ -101,6 +101,7 @@ test("a sell whose fee exceeds its value is skipped with a reason and the rest o
   assert.deepEqual(plan.trades, []);
   assert.deepEqual(plan.skipped, [
     {
+      walletId: "XTS",
       ticker: "A",
       currency: "XTS",
       side: "sell",

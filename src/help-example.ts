@@ -107,9 +107,17 @@ export function buildHelpExample(): HelpExample {
         ticker,
         value,
         currency: EXAMPLE_CURRENCY,
+        walletId: EXAMPLE_CURRENCY,
       })),
       targetWeights: hrp.weights,
-      wallets: [{ currency: EXAMPLE_CURRENCY, amount: EXAMPLE_CASH }],
+      wallets: [
+        {
+          id: EXAMPLE_CURRENCY,
+          name: EXAMPLE_CURRENCY,
+          currency: EXAMPLE_CURRENCY,
+          amount: EXAMPLE_CASH,
+        },
+      ],
       feeSchedules: { [EXAMPLE_CURRENCY]: pricing.schedule },
       fxRates: {},
       homeCurrency: EXAMPLE_CURRENCY,

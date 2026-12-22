@@ -1,15 +1,18 @@
 import { FeeUnavailableError, type FeeOrder, type FeeSchedule } from "./fees/fee-schedule.ts";
 import { fromMinor, toMinor } from "./fees/money.ts";
 
-export type PlanHolding = { ticker: string; value: number; currency: string };
-export type PlanWallet = { currency: string; amount: number };
+export type PlanHolding = { ticker: string; value: number; currency: string; walletId: string };
+/** One wallet account: its cash in its own currency; `id` is what trades and fee schedules key on. */
+export type PlanWallet = { id: string; name: string; currency: string; amount: number };
 
 export type TradePlanInput = {
-  /** Current marked values, each in the holding's own currency. */
+  /** Current marked values, each in its wallet's currency. A symbol may sit in several wallets. */
   holdings: PlanHolding[];
+  /** Global target weights over distinct symbols, as computed across every wallet. */
   targetWeights: Record<string, number>;
-  /** Planned investment per currency before net proceeds from recommended sales. */
+  /** Planned investment per wallet before net proceeds from recommended sales. */
   wallets: PlanWallet[];
+  /** Fee schedule of each wallet, keyed by wallet id. */
   feeSchedules: Record<string, FeeSchedule>;
   /** Home-currency value of one unit of each currency; the home currency itself is 1. */
   fxRates: Record<string, number>;
@@ -17,12 +20,14 @@ export type TradePlanInput = {
 };
 
 export type Trade = {
+  /** The wallet this trade belongs to; trades are grouped by it. */
+  walletId: string;
   /** 1-based position in the order of placing this wallet's trades; restarts in each wallet. */
   step: number;
   ticker: string;
   currency: string;
   side: "buy" | "sell";
-  /** Gross value of the recommended trade, in the holding's currency. */
+  /** Gross value of the recommended trade, in the wallet's currency. */
   grossAmount: number;
   estimatedFeeAmount: number;
   /** Buys are negative cash impact; sells are net proceeds. */
@@ -35,6 +40,7 @@ export type Trade = {
 
 /** A rebalancing order left out of the plan, with the reason. */
 export type SkippedTrade = {
+  walletId: string;
   ticker: string;
   currency: string;
   side: "sell";
@@ -46,6 +52,8 @@ export type SkippedTrade = {
 
 /** One wallet's money through the plan, in its own currency. */
 export type WalletTotals = {
+  id: string;
+  name: string;
   currency: string;
   startAmount: number;
   salesAmount: number;
@@ -55,10 +63,11 @@ export type WalletTotals = {
   residualAmount: number;
 };
 
-/** A currency whose money cannot take every holding to target. */
-export type LimitedCurrency = {
+/** A wallet whose money cannot take its holdings to target. */
+export type LimitedWallet = {
+  walletId: string;
   currency: string;
-  /** Wallet plus net sale proceeds, in `currency`, available to its buys. */
+  /** Wallet plus net sale proceeds, in the wallet's currency, available to its buys. */
   availableAmount: number;
 };
 
@@ -66,7 +75,7 @@ export type LimitedCurrency = {
 export type TradePlan = {
   trades: Trade[];
   skipped: SkippedTrade[];
-  limited: LimitedCurrency[];
+  limited: LimitedWallet[];
   walletTotals: WalletTotals[];
   homeCurrency: string;
   totalFeesAmount: number;
@@ -87,8 +96,9 @@ function validateMoney(value: number, label: string) {
 }
 
 type Book = {
+  id: string;
+  name: string;
   currency: string;
-  rate: number;
   start: number;
   cash: number;
   ownCash: number;
@@ -97,11 +107,16 @@ type Book = {
   purchases: number;
   buyFees: number;
   fundedBySales: number;
+  /** Minor-unit value of each symbol this wallet holds. */
+  holds: Map<string, number>;
   needs: { ticker: string; amount: number }[];
 };
 
 /**
- * Rebalances current marked values toward HRP weights, one wallet per currency.
+ * Rebalances toward one set of global HRP weights, planning each wallet on its own: a wallet spends
+ * only its cash and its own sales, on its own holdings. Wallets are planned largest total value
+ * first (then id, never name), each toward a symbol's global target counting what is held and what
+ * earlier wallets plan, so a symbol held in two wallets is one asset and is not bought past target.
  * Fees are charged only on generated trades, never on the historical return series.
  */
 export function planTrades(input: TradePlanInput): TradePlan {
@@ -115,38 +130,46 @@ export function planTrades(input: TradePlanInput): TradePlan {
   const homeRounded = (amount: number) => fromMinor(toMinor(amount, homeCurrency), homeCurrency);
 
   const books = new Map<string, Book>();
-  const book = (currency: string) => {
-    if (!books.has(currency))
-      books.set(currency, {
-        currency,
-        rate: rateOf(currency),
-        start: 0,
-        cash: 0,
-        ownCash: 0,
-        sales: 0,
-        sellFees: 0,
-        purchases: 0,
-        buyFees: 0,
-        fundedBySales: 0,
-        needs: [],
-      });
-    return books.get(currency)!;
-  };
   for (const wallet of input.wallets) {
-    validateMoney(wallet.amount, `Wallet ${wallet.currency}`);
-    book(wallet.currency).start += toMinor(wallet.amount, wallet.currency);
+    validateMoney(wallet.amount, `Wallet ${wallet.name}`);
+    if (books.has(wallet.id)) throw new Error(`Wallet ${wallet.id} is listed twice`);
+    rateOf(wallet.currency);
+    const start = toMinor(wallet.amount, wallet.currency);
+    books.set(wallet.id, {
+      id: wallet.id,
+      name: wallet.name,
+      currency: wallet.currency,
+      start,
+      cash: start,
+      ownCash: start,
+      sales: 0,
+      sellFees: 0,
+      purchases: 0,
+      buyFees: 0,
+      fundedBySales: 0,
+      holds: new Map(),
+      needs: [],
+    });
   }
-  const holdingOf = new Map<string, PlanHolding>();
+  const currencyOf = new Map<string, string>();
+  const currentMinor: Record<string, number> = Object.create(null);
   for (const holding of input.holdings) {
     validateMoney(holding.value, `Holding ${holding.ticker}`);
-    holdingOf.set(holding.ticker, holding);
-    book(holding.currency);
+    const b = books.get(holding.walletId);
+    if (!b) throw new Error(`No wallet ${holding.walletId} for ${holding.ticker}`);
+    if (holding.currency !== b.currency)
+      throw new Error(`${holding.ticker} is in ${holding.currency}, not ${b.currency}`);
+    if (b.holds.has(holding.ticker))
+      throw new Error(`${holding.ticker} is listed twice in one wallet`);
+    const minor = toMinor(holding.value, holding.currency);
+    b.holds.set(holding.ticker, minor);
+    currencyOf.set(holding.ticker, holding.currency);
+    currentMinor[holding.ticker] = (currentMinor[holding.ticker] ?? 0) + minor;
   }
-  for (const b of books.values()) b.cash = b.ownCash = b.start;
 
-  const tickers = [...new Set([...holdingOf.keys(), ...Object.keys(input.targetWeights)])].sort();
+  const tickers = [...new Set([...currencyOf.keys(), ...Object.keys(input.targetWeights)])].sort();
   for (const ticker of tickers)
-    if (!holdingOf.has(ticker)) throw new Error(`No currency known for ${ticker}`);
+    if (!currencyOf.has(ticker)) throw new Error(`No currency known for ${ticker}`);
   const weights = Object.values(input.targetWeights);
   const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
   if (
@@ -161,55 +184,54 @@ export function planTrades(input: TradePlanInput): TradePlan {
 
   let totalHome = 0;
   for (const b of books.values()) totalHome += home(b.start, b.currency);
-  for (const h of holdingOf.values()) totalHome += h.value * rateOf(h.currency);
+  for (const ticker of tickers)
+    totalHome += home(currentMinor[ticker] ?? 0, currencyOf.get(ticker)!);
 
-  const feeMinor = (currency: string, order: Omit<FeeOrder, "currency">) => {
-    const schedule = input.feeSchedules[currency];
-    if (!schedule) throw new FeeUnavailableError([`No fee schedule for ${currency}`]);
-    const quote = schedule.quote({ ...order, currency });
+  const feeMinor = (b: Book, order: Omit<FeeOrder, "currency">) => {
+    const schedule = input.feeSchedules[b.id];
+    if (!schedule) throw new FeeUnavailableError([`No fee schedule for ${b.name}`]);
+    const quote = schedule.quote({ ...order, currency: b.currency });
     if (quote.status === "unavailable") throw new FeeUnavailableError([quote.reason]);
     return quote.feeCents;
   };
 
   const targetMinor: Record<string, number> = Object.create(null);
   for (const ticker of tickers) {
-    const { currency } = holdingOf.get(ticker)!;
+    const currency = currencyOf.get(ticker)!;
     targetMinor[ticker] = toMinor(
       ((input.targetWeights[ticker] ?? 0) * totalHome) / rateOf(currency),
       currency,
     );
   }
+  /** Global shortfall per symbol in its own minor units; positive means underweight. */
+  const shortfall: Record<string, number> = Object.create(null);
+  for (const ticker of tickers)
+    shortfall[ticker] = targetMinor[ticker] - (currentMinor[ticker] ?? 0);
+  const startingGap = new Map(
+    tickers.map((t) => [t, home(-shortfall[t], currencyOf.get(t)!)] as const),
+  );
 
   const skipped: SkippedTrade[] = [];
-  const sells: { ticker: string; currency: string; gross: number; fee: number }[] = [];
-  for (const ticker of tickers) {
-    const { currency, value } = holdingOf.get(ticker)!;
-    const b = book(currency);
-    const current = toMinor(value, currency);
-    const difference = targetMinor[ticker] - current;
-    if (difference < 0) {
-      const gross = Math.min(-difference, current);
-      const fee = feeMinor(currency, { side: "sell", ticker, grossCents: gross });
-      if (fee >= gross) {
-        skipped.push({
-          ticker,
-          currency,
-          side: "sell",
-          grossAmount: fromMinor(gross, currency),
-          estimatedFeeAmount: fromMinor(fee, currency),
-          reason: "fee-not-below-value",
-        });
-        continue;
-      }
-      sells.push({ ticker, currency, gross, fee });
-      b.cash += gross - fee;
-      b.sales += gross;
-      b.sellFees += fee;
-    } else if (difference > 0) b.needs.push({ ticker, amount: difference });
-  }
+  const limited: LimitedWallet[] = [];
+  type Pending = {
+    ticker: string;
+    walletId: string;
+    currency: string;
+    side: "buy" | "sell";
+    gross: number;
+    fee: number;
+  };
+  const pending: Pending[] = [];
 
-  const buyCost = (b: Book, ticker: string, gross: number) =>
-    gross + feeMinor(b.currency, { side: "buy", ticker, grossCents: gross });
+  const walletHome = (b: Book) => {
+    let total = home(b.start, b.currency);
+    for (const [ticker, minor] of b.holds) total += home(minor, currencyOf.get(ticker)!);
+    return total;
+  };
+  const planned = [...books.values()].sort(
+    (x, y) => walletHome(y) - walletHome(x) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0),
+  );
+
   /**
    * Spends one wallet on its most underweight holdings first: every buy takes a holding down to the
    * same remaining shortfall (`level`), the smallest one the money allows, which minimises the sum of
@@ -222,7 +244,7 @@ export function planTrades(input: TradePlanInput): TradePlan {
       for (const { ticker, amount } of b.needs) {
         const gross = amount - level;
         if (gross <= 0) continue;
-        const fee = feeMinor(b.currency, { side: "buy", ticker, grossCents: gross });
+        const fee = feeMinor(b, { side: "buy", ticker, grossCents: gross });
         if (fee >= gross) continue;
         amounts.set(ticker, gross);
         cost += gross + fee;
@@ -238,31 +260,60 @@ export function planTrades(input: TradePlanInput): TradePlan {
     }
     return { level: low, amounts: amountsAt(low).amounts };
   }
-  type Pending = {
-    ticker: string;
-    currency: string;
-    side: "buy" | "sell";
-    gross: number;
-    fee: number;
-  };
+
+  for (const b of planned) {
+    for (const ticker of tickers) {
+      if (!b.holds.has(ticker)) continue;
+      const current = b.holds.get(ticker)!;
+      const difference = shortfall[ticker];
+      if (difference < 0) {
+        const gross = Math.min(-difference, current);
+        if (gross <= 0) continue;
+        const fee = feeMinor(b, { side: "sell", ticker, grossCents: gross });
+        if (fee >= gross) {
+          skipped.push({
+            walletId: b.id,
+            ticker,
+            currency: b.currency,
+            side: "sell",
+            grossAmount: fromMinor(gross, b.currency),
+            estimatedFeeAmount: fromMinor(fee, b.currency),
+            reason: "fee-not-below-value",
+          });
+          continue;
+        }
+        pending.push({ ticker, walletId: b.id, currency: b.currency, side: "sell", gross, fee });
+        b.cash += gross - fee;
+        b.sales += gross;
+        b.sellFees += fee;
+        shortfall[ticker] += gross;
+      } else if (difference > 0) b.needs.push({ ticker, amount: difference });
+    }
+    const { level, amounts } = waterFill(b);
+    if (level > 0)
+      limited.push({
+        walletId: b.id,
+        currency: b.currency,
+        availableAmount: fromMinor(b.cash, b.currency),
+      });
+    for (const [ticker, gross] of amounts) {
+      const fee = feeMinor(b, { side: "buy", ticker, grossCents: gross });
+      pending.push({ ticker, walletId: b.id, currency: b.currency, side: "buy", gross, fee });
+      shortfall[ticker] -= gross;
+    }
+  }
+
   /**
    * Trades are grouped by wallet, because money cannot move between wallets. The wallet whose
    * trades together close the most distance to target comes first; ties go to the larger home total,
-   * then the currency code. Within a wallet each step places the eligible trade that most reduces
-   * the squared distance (holdings in home value). A buy is eligible once the wallet's start amount
-   * plus sales already placed covers gross plus fee; sells always are. Ties: larger amount, sells
-   * before buys, then ticker (only between otherwise identical trades, so the sequence of amounts
-   * never depends on names or input order).
+   * then the wallet id. Within a wallet each step places the eligible trade that most reduces the
+   * squared distance (holdings in home value). A buy is eligible once the wallet's start amount plus
+   * sales already placed covers gross plus fee; sells always are. Ties: larger amount, sells before
+   * buys, then ticker (only between otherwise identical trades, so the sequence of amounts never
+   * depends on names or input order).
    */
   function orderTrades(all: Pending[]): Pending[] {
-    const gap = new Map<string, number>();
-    for (const ticker of tickers) {
-      const { currency, value } = holdingOf.get(ticker)!;
-      gap.set(
-        ticker,
-        home(toMinor(value, currency), currency) - home(targetMinor[ticker], currency),
-      );
-    }
+    const gap = new Map(startingGap);
     const homeGross = (t: Pending) => home(t.gross, t.currency);
     const reduction = (t: Pending) => {
       const before = gap.get(t.ticker)!;
@@ -280,9 +331,9 @@ export function planTrades(input: TradePlanInput): TradePlan {
       return ((x.side === y.side ? 0 : x.side === "sell" ? -1 : 1) || text(x.ticker, y.ticker)) < 0;
     };
     const groups = [...books.values()].map((b) => {
-      const mine = all.filter((t) => t.currency === b.currency);
+      const mine = all.filter((t) => t.walletId === b.id);
       return {
-        currency: b.currency,
+        id: b.id,
         mine,
         closes: mine.reduce((sum, t) => sum + reduction(t), 0),
         homeTotal: mine.reduce((sum, t) => sum + homeGross(t), 0),
@@ -292,11 +343,11 @@ export function planTrades(input: TradePlanInput): TradePlan {
       (x, y) =>
         (near(x.closes, y.closes) ? 0 : y.closes - x.closes) ||
         (near(x.homeTotal, y.homeTotal) ? 0 : y.homeTotal - x.homeTotal) ||
-        text(x.currency, y.currency),
+        text(x.id, y.id),
     );
     const ordered: Pending[] = [];
     for (const group of groups) {
-      let balance = book(group.currency).start;
+      let balance = books.get(group.id)!.start;
       const left = [...group.mine];
       while (left.length) {
         let pick = -1;
@@ -316,30 +367,17 @@ export function planTrades(input: TradePlanInput): TradePlan {
   return finish();
 
   function finish(): TradePlan {
-    const limited: LimitedCurrency[] = [];
-    const buys = [...books.values()].flatMap((b) => {
-      const { level, amounts } = waterFill(b);
-      if (level > 0)
-        limited.push({ currency: b.currency, availableAmount: fromMinor(b.cash, b.currency) });
-      return [...amounts].map(([ticker, gross]) => ({
-        b,
-        ticker,
-        gross,
-        fee: buyCost(b, ticker, gross) - gross,
-      }));
-    });
     const trades: Trade[] = [];
     const stepIn = new Map<string, number>();
-    for (const order of orderTrades([
-      ...sells.map((s) => ({ ...s, side: "sell" as const })),
-      ...buys.map(({ b, ...rest }) => ({ ...rest, currency: b.currency, side: "buy" as const })),
-    ])) {
-      stepIn.set(order.currency, (stepIn.get(order.currency) ?? 0) + 1);
-      const b = book(order.currency);
+    for (const order of orderTrades(pending)) {
+      stepIn.set(order.walletId, (stepIn.get(order.walletId) ?? 0) + 1);
+      const b = books.get(order.walletId)!;
       const { ticker, gross, fee, side } = order;
+      const step = stepIn.get(order.walletId)!;
       if (side === "sell") {
         trades.push({
-          step: stepIn.get(order.currency)!,
+          walletId: b.id,
+          step,
           ticker,
           currency: b.currency,
           side,
@@ -359,7 +397,8 @@ export function planTrades(input: TradePlanInput): TradePlan {
       b.purchases += gross;
       b.buyFees += fee;
       trades.push({
-        step: stepIn.get(order.currency)!,
+        walletId: b.id,
+        step,
         ticker,
         currency: b.currency,
         side,
@@ -376,7 +415,8 @@ export function planTrades(input: TradePlanInput): TradePlan {
       residual = 0,
       netSales = 0,
       bySales = 0;
-    const walletTotals = [...books.values()].map((b): WalletTotals => {
+    const walletTotals = input.wallets.map((w): WalletTotals => {
+      const b = books.get(w.id)!;
       const m = (minor: number) => fromMinor(minor, b.currency);
       fees += home(b.sellFees + b.buyFees, b.currency);
       cashIn += home(b.start, b.currency);
@@ -384,6 +424,8 @@ export function planTrades(input: TradePlanInput): TradePlan {
       netSales += home(b.sales - b.sellFees, b.currency);
       bySales += home(b.fundedBySales, b.currency);
       return {
+        id: b.id,
+        name: b.name,
         currency: b.currency,
         startAmount: m(b.start),
         salesAmount: m(b.sales),
@@ -407,7 +449,7 @@ export function planTrades(input: TradePlanInput): TradePlan {
       targetValuesAmount: Object.fromEntries(
         tickers.map((ticker) => [
           ticker,
-          homeRounded(home(targetMinor[ticker], holdingOf.get(ticker)!.currency)),
+          homeRounded(home(targetMinor[ticker], currencyOf.get(ticker)!)),
         ]),
       ),
       estimateOnly: true,
