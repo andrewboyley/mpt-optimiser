@@ -2,6 +2,7 @@ import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { runAnalysis } from "../src/analysis.ts";
 import { StandardFeeSchedule } from "../src/fees/standard-fee-schedule.ts";
+import { account, portfolioOf } from "./fixtures/accounts.ts";
 import { planSingle as planTrades } from "./fixtures/single-wallet-plan.ts";
 
 const fees = (rate: number, min: number) =>
@@ -10,11 +11,12 @@ const fees = (rate: number, min: number) =>
 test("a huge fee minimum yields a failure outcome, not a rejection", async () => {
   const outcome = await runAnalysis(
     {
-      portfolio: {
-        holdings: [{ ticker: "AAA", value: 1000, currency: "ZAR" }],
-        wallets: [{ currency: "ZAR", amount: 100 }],
-        fees: { ZAR: { buyFee: 0.25, buyMinimum: 1e17, sellFee: 0.25, sellMinimum: 1 } },
-      },
+      portfolio: portfolioOf([
+        account("ZAR", [{ ticker: "AAA", value: 1000 }], {
+          amount: 100,
+          fees: { buyFee: 0.25, buyMinimum: 1e17, sellFee: 0.25, sellMinimum: 1 },
+        }),
+      ]),
       lookbackYears: 1,
       refresh: false,
       allowStale: false,

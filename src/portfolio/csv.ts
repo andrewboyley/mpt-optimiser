@@ -1,28 +1,46 @@
 import Papa from "papaparse";
-import type { Valid } from "./holdings.ts";
+import type { ImportRow, Valid } from "./holdings.ts";
 import { LEGACY_CURRENCY, legacySymbol } from "./legacy-migration.ts";
 import {
   AMOUNT_HINT,
   MAX_AMOUNT,
   MAX_CSV_CHARS,
   MAX_HOLDINGS,
+  MAX_WALLET_NAME,
   isCurrency,
   parseAmount,
 } from "./rules.ts";
-import type { Holding } from "./types.ts";
+import type { Portfolio } from "./types.ts";
 import { isSymbol, normaliseSymbol } from "../market/symbol.ts";
 
-type CsvHolding = Pick<Holding, "ticker" | "value" | "currency">;
+type Format = "wallet" | "symbol" | "ticker";
 
 // Prefix match so a unit suffix or longer header still matches; the first cell may be empty for ticker-indexed files.
-const isCurrentHeader = ([first, second, third]: string[]) =>
+const walletHeader = ([a, b, c, d]: string[]) =>
+  a.startsWith("wallet") &&
+  b.startsWith("symbol") &&
+  c.startsWith("currency") &&
+  d?.startsWith("value");
+const symbolHeader = ([first, second, third]: string[]) =>
   first.startsWith("symbol") && second.startsWith("currency") && third?.startsWith("value");
-const isEarlierHeader = ([first, second]: string[]) =>
+const earlierHeader = ([first, second]: string[]) =>
   (first.startsWith("ticker") && (second.startsWith("value") || second.startsWith("amount"))) ||
   (first === "" && second.startsWith("amount"));
 
+function formatOf(header: string[] | undefined): Format | undefined {
+  if (!header) return undefined;
+  if (header.length === 4 && walletHeader(header)) return "wallet";
+  if (header.length === 3 && symbolHeader(header)) return "symbol";
+  if (header.length === 2 && earlierHeader(header)) return "ticker";
+}
+const SHAPE: Record<Format, string> = {
+  wallet: "a wallet, a symbol, a currency and a value",
+  symbol: "a symbol, a currency and a value",
+  ticker: "a ticker and a value",
+};
+
 /** Parses the whole file before any holding is returned, so a bad row never leaves a partial import. */
-export function parseHoldingsCsv(text: string): Valid<CsvHolding[]> {
+export function parseHoldingsCsv(text: string): Valid<ImportRow[]> {
   if (text.length > MAX_CSV_CHARS)
     return {
       ok: false,
@@ -38,49 +56,73 @@ export function parseHoldingsCsv(text: string): Valid<CsvHolding[]> {
     .map((cells, index) => ({ cells, line: index + 1 }))
     .filter(({ cells }) => !(cells.length === 1 && cells[0].trim() === ""));
   const header = numbered.shift()?.cells.map((cell) => cell.trim().toLowerCase());
-  const width = header?.length;
-  const current = width === 3 && isCurrentHeader(header!);
-  if (!header || !(current || (width === 2 && isEarlierHeader(header))))
-    return { ok: false, message: "Expected symbol,currency,value (or the earlier ticker,value)." };
+  const format = formatOf(header);
+  if (!header || !format)
+    return {
+      ok: false,
+      message:
+        "Expected wallet,symbol,currency,value (or the earlier symbol,currency,value or ticker,value).",
+    };
   if (numbered.length > MAX_HOLDINGS)
     return {
       ok: false,
       message: `The CSV has too many rows; the limit is ${MAX_HOLDINGS} holdings.`,
     };
+  const offset = format === "wallet" ? 1 : 0;
   const seen = new Set<string>();
-  const holdings: CsvHolding[] = [];
+  const currencyOfWallet = new Map<string, string>();
+  const rows: ImportRow[] = [];
   for (const { cells, line } of numbered) {
-    const fail = (reason: string): Valid<CsvHolding[]> => ({
+    const fail = (reason: string): Valid<ImportRow[]> => ({
       ok: false,
       message: `Row ${line}: ${reason} Nothing was imported.`,
     });
-    if (cells.length !== width)
+    if (cells.length !== header.length)
       return fail(
-        `expected ${current ? "a symbol, a currency and a value" : "a ticker and a value"}. Put a decimal comma in quotes, like "1234,50", or use semicolons.`,
+        `expected ${SHAPE[format]}. Put a decimal comma in quotes, like "1234,50", or use semicolons.`,
       );
-    const bare = normaliseSymbol(cells[0]);
-    if (!isSymbol(bare)) return fail(`"${cells[0].trim()}" is not a valid symbol.`);
-    const ticker = current ? bare : legacySymbol(bare);
-    const currency = current ? cells[1].trim().toUpperCase() : LEGACY_CURRENCY;
+    const walletName = format === "wallet" ? cells[0].trim() : undefined;
+    if (walletName !== undefined && (!walletName || walletName.length > MAX_WALLET_NAME))
+      return fail(`the wallet name must be 1 to ${MAX_WALLET_NAME} characters.`);
+    const bare = normaliseSymbol(cells[offset]);
+    if (!isSymbol(bare)) return fail(`"${cells[offset].trim()}" is not a valid symbol.`);
+    const ticker = format === "ticker" ? legacySymbol(bare) : bare;
+    const currency = format === "ticker" ? LEGACY_CURRENCY : cells[offset + 1].trim().toUpperCase();
     if (!isCurrency(currency)) return fail(`"${currency}" is not a supported currency.`);
-    if (seen.has(ticker)) return fail(`${ticker} is listed twice.`);
-    const raw = cells[current ? 2 : 1].trim();
+    if (walletName !== undefined) {
+      const key = walletName.toLowerCase();
+      const known = currencyOfWallet.get(key);
+      if (known && known !== currency)
+        return fail(`wallet ${walletName} has ${known} and ${currency} rows.`);
+      currencyOfWallet.set(key, currency);
+    }
+    const key = `${walletName?.toLowerCase() ?? ""}\n${ticker}`;
+    if (seen.has(key))
+      return fail(`${ticker} is listed twice${walletName ? ` in ${walletName}` : ""}.`);
+    const raw = cells[format === "ticker" ? 1 : offset + 2].trim();
     const value = parseAmount(raw, currency);
     if (value === undefined)
       return fail(
         `"${raw}" is not a valid value. ${AMOUNT_HINT} At most ${MAX_AMOUNT.toLocaleString("en-US")} ${currency}, with ${currency}'s decimals.`,
       );
-    seen.add(ticker);
-    holdings.push({ ticker, value, currency });
+    seen.add(key);
+    rows.push(
+      walletName === undefined
+        ? { ticker, currency, value }
+        : { wallet: walletName, ticker, currency, value },
+    );
   }
-  return { ok: true, value: holdings };
+  return { ok: true, value: rows };
 }
 
-export const holdingsCsv = (holdings: CsvHolding[]): string =>
+/** One line per holding, grouped by wallet name in wallet order. */
+export const holdingsCsv = (portfolio: Portfolio): string =>
   Papa.unparse(
     {
-      fields: ["symbol", "currency", "value"],
-      data: holdings.map((h) => [h.ticker, h.currency, h.value]),
+      fields: ["wallet", "symbol", "currency", "value"],
+      data: portfolio.wallets.flatMap((w) =>
+        w.holdings.map((h) => [w.name, h.ticker, h.currency, h.value]),
+      ),
     },
     // OWASP CSV injection: a leading = + - @ tab CR or LF makes Papa prefix the cell with a quote.
     { newline: "\n", escapeFormulae: /^[=+\-@\t\r\n][\s\S]*$/ },

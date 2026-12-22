@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
+import { account, portfolioOf } from "./fixtures/accounts.ts";
 import { runAnalysis, type Portfolio } from "../src/analysis.ts";
 import { addDays } from "../src/market/dates.ts";
 import type { HistoryResult, HistorySeries } from "../src/history.ts";
@@ -37,17 +38,10 @@ const fixture = (
 };
 
 const noFees = { buyFee: 0, buyMinimum: 0, sellFee: 0, sellMinimum: 0 };
-const portfolio: Portfolio = {
-  holdings: [
-    { ticker: "BTC-USD", value: 1000, currency: "USD" },
-    { ticker: "SAP.DE", value: 0, currency: "EUR" },
-  ],
-  wallets: [
-    { currency: "USD", amount: 0 },
-    { currency: "EUR", amount: 0 },
-  ],
-  fees: { USD: noFees, EUR: noFees },
-};
+const portfolio: Portfolio = portfolioOf([
+  account("USD", [{ ticker: "BTC-USD", value: 1000 }], { fees: noFees }),
+  account("EUR", [{ ticker: "SAP.DE", value: 0 }], { fees: noFees }),
+]);
 const histories: Record<string, HistoryResult> = {
   "BTC-USD": fixture("BTC-USD", "USD", {
     weekdaysOnly: false,

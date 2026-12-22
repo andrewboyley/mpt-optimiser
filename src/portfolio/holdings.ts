@@ -2,120 +2,245 @@ import { DEFAULT_WALLET } from "../defaults.ts";
 import { zeroFees } from "../fees/fee-profile.ts";
 import { isSymbol, normaliseSymbol } from "../market/symbol.ts";
 import type { Holding, Portfolio, Wallet } from "./types.ts";
-import { MAX_AMOUNT, MAX_HOLDINGS, isAmountIn, isCurrency } from "./rules.ts";
+import {
+  MAX_AMOUNT,
+  MAX_HOLDINGS,
+  MAX_WALLET_NAME,
+  isAmountIn,
+  isCurrency,
+  sameName,
+} from "./rules.ts";
 
-export type Valid<T> = { ok: true; value: T } | { ok: false; message: string };
+export type Valid<T> =
+  | { ok: true; value: T }
+  | {
+      ok: false;
+      message: string;
+      /** Set when a symbol was refused because its provider currency is not the wallet's. */
+      mismatch?: { symbol: string; currency: string };
+    };
 
 export const INVALID_HOLDING_MESSAGE = `Enter a valid symbol and a non-negative value of at most ${MAX_AMOUNT.toLocaleString("en-US")}, using the currency's decimals.`;
+const NO_WALLET = "There is no such wallet.";
 
-export const emptyPortfolio = (): Portfolio => ({
+const fail = (message: string): { ok: false; message: string } => ({ ok: false, message });
+const newId = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
+
+export const walletIdFor = (currency: string) => `wallet-${currency}`;
+export const newWallet = (id: string, name: string, currency: string): Wallet => ({
+  id,
+  name,
+  currency,
+  amount: 0,
+  fees: zeroFees(),
   holdings: [],
-  wallets: [{ ...DEFAULT_WALLET }],
-  fees: { [DEFAULT_WALLET.currency]: zeroFees() },
 });
 
-/** Adds an empty wallet and zero fees for every currency in use that lacks them. */
-export function settle(portfolio: Portfolio): Portfolio {
-  const wallets: Wallet[] = [...portfolio.wallets];
-  const fees = { ...portfolio.fees };
-  for (const { currency } of [...portfolio.wallets, ...portfolio.holdings]) {
-    if (!wallets.some((w) => w.currency === currency)) wallets.push({ currency, amount: 0 });
-    fees[currency] ??= zeroFees();
-  }
-  return { ...portfolio, wallets, fees };
+export const emptyPortfolio = (): Portfolio => {
+  const { currency } = DEFAULT_WALLET;
+  return {
+    homeCurrency: currency,
+    wallets: [
+      { ...newWallet(walletIdFor(currency), currency, currency), amount: DEFAULT_WALLET.amount },
+    ],
+  };
+};
+
+export const holdingCount = (portfolio: Portfolio) =>
+  portfolio.wallets.reduce((count, w) => count + w.holdings.length, 0);
+
+export const findWallet = (portfolio: Portfolio, id: string) =>
+  portfolio.wallets.find((w) => w.id === id);
+
+/** The first wallet in a currency, which is where a refused symbol is offered a home. */
+export const walletForCurrency = (portfolio: Portfolio, currency: string) =>
+  portfolio.wallets.find((w) => w.currency === currency);
+
+/** A name for a new wallet in `currency`: the code, or "CODE 2", "CODE 3" while taken. */
+export function freeWalletName(portfolio: Portfolio, currency: string) {
+  let name = currency;
+  for (let n = 2; portfolio.wallets.some((w) => sameName(w.name, name)); n++)
+    name = `${currency} ${n}`;
+  return name;
 }
 
-export const hasHolding = (portfolio: Portfolio, symbol: string) =>
-  portfolio.holdings.some((h) => h.ticker === normaliseSymbol(symbol));
+const withWallet = (portfolio: Portfolio, id: string, change: (wallet: Wallet) => Wallet) => ({
+  ...portfolio,
+  wallets: portfolio.wallets.map((w) => (w.id === id ? change(w) : w)),
+});
 
-const withHoldings = (portfolio: Portfolio, holdings: Holding[]): Portfolio =>
-  settle({ ...portfolio, holdings });
+export const hasHolding = (wallet: Wallet, symbol: string) =>
+  wallet.holdings.some((h) => h.ticker === normaliseSymbol(symbol));
 
-/** Adds a holding, or replaces the value of one with the same symbol. `meta` is what the provider confirmed. */
+/** Adds a holding to a wallet, or replaces the value of one with the same symbol there. `meta` is what the provider confirmed. */
 export function addHolding(
   portfolio: Portfolio,
+  walletId: string,
   symbolInput: string,
   amount: number | null | undefined,
   meta: { currency: string; exchange?: string; type?: string },
 ): Valid<Portfolio> {
+  const wallet = findWallet(portfolio, walletId);
+  if (!wallet) return fail(NO_WALLET);
   const ticker = normaliseSymbol(symbolInput);
   if (!isSymbol(ticker) || !isCurrency(meta.currency) || !isAmountIn(amount, meta.currency))
-    return { ok: false, message: INVALID_HOLDING_MESSAGE };
-  if (!hasHolding(portfolio, ticker) && portfolio.holdings.length >= MAX_HOLDINGS)
-    return { ok: false, message: `A portfolio holds at most ${MAX_HOLDINGS} holdings.` };
+    return fail(INVALID_HOLDING_MESSAGE);
+  if (meta.currency !== wallet.currency)
+    return {
+      ok: false,
+      message: `${ticker} trades in ${meta.currency}. Add it to a ${meta.currency} wallet.`,
+      mismatch: { symbol: ticker, currency: meta.currency },
+    };
+  if (!hasHolding(wallet, ticker) && holdingCount(portfolio) >= MAX_HOLDINGS)
+    return fail(`A portfolio holds at most ${MAX_HOLDINGS} holdings.`);
   const holding: Holding = { ticker, value: amount, currency: meta.currency };
   if (meta.exchange) holding.exchange = meta.exchange;
   if (meta.type) holding.type = meta.type;
   return {
     ok: true,
-    value: withHoldings(
-      portfolio,
-      hasHolding(portfolio, ticker)
-        ? portfolio.holdings.map((h) => (h.ticker === ticker ? holding : h))
-        : [...portfolio.holdings, holding],
-    ),
+    value: withWallet(portfolio, walletId, (w) => ({
+      ...w,
+      holdings: hasHolding(w, ticker)
+        ? w.holdings.map((h) => (h.ticker === ticker ? holding : h))
+        : [...w.holdings, holding],
+    })),
   };
 }
 
-/** Changes the value of an existing holding. */
+/** Changes the value of an existing holding in one wallet. */
 export function updateHolding(
   portfolio: Portfolio,
+  walletId: string,
   symbolInput: string,
   amount: number | null | undefined,
 ): Valid<Portfolio> {
+  const wallet = findWallet(portfolio, walletId);
+  if (!wallet) return fail(NO_WALLET);
   const ticker = normaliseSymbol(symbolInput);
-  const current = portfolio.holdings.find((h) => h.ticker === ticker);
-  if (!current) return { ok: false, message: `${ticker} is not in this portfolio.` };
-  return addHolding(portfolio, ticker, amount, current);
+  const current = wallet.holdings.find((h) => h.ticker === ticker);
+  if (!current) return fail(`${ticker} is not in ${wallet.name}.`);
+  return addHolding(portfolio, walletId, ticker, amount, current);
 }
 
-export function removeHolding(portfolio: Portfolio, symbolInput: string): Valid<Portfolio> {
+export function removeHolding(
+  portfolio: Portfolio,
+  walletId: string,
+  symbolInput: string,
+): Valid<Portfolio> {
+  const wallet = findWallet(portfolio, walletId);
+  if (!wallet) return fail(NO_WALLET);
   const ticker = normaliseSymbol(symbolInput);
-  if (!hasHolding(portfolio, ticker))
-    return { ok: false, message: `${ticker} is not in this portfolio.` };
+  if (!hasHolding(wallet, ticker)) return fail(`${ticker} is not in ${wallet.name}.`);
   return {
     ok: true,
-    value: withHoldings(
-      portfolio,
-      portfolio.holdings.filter((h) => h.ticker !== ticker),
-    ),
+    value: withWallet(portfolio, walletId, (w) => ({
+      ...w,
+      holdings: w.holdings.filter((h) => h.ticker !== ticker),
+    })),
   };
 }
 
-/** Puts a removed holding back at its old position (clamped), or replaces one added since. */
-export function restoreHolding(portfolio: Portfolio, holding: Holding, index: number): Portfolio {
-  const others = portfolio.holdings.filter((h) => h.ticker !== holding.ticker);
-  others.splice(Math.min(Math.max(index, 0), others.length), 0, holding);
-  return withHoldings(portfolio, others);
+/** Puts a removed holding back at its old position (clamped) in its wallet, or replaces one added since. */
+export function restoreHolding(
+  portfolio: Portfolio,
+  walletId: string,
+  holding: Holding,
+  index: number,
+): Portfolio {
+  return withWallet(portfolio, walletId, (w) => {
+    const others = w.holdings.filter((h) => h.ticker !== holding.ticker);
+    others.splice(Math.min(Math.max(index, 0), others.length), 0, holding);
+    return { ...w, holdings: others };
+  });
 }
 
-export const replaceHoldings = (portfolio: Portfolio, holdings: Holding[]): Portfolio =>
-  withHoldings(portfolio, holdings);
+export const clearHoldings = (portfolio: Portfolio): Portfolio => ({
+  ...portfolio,
+  wallets: portfolio.wallets.map((w) => ({ ...w, holdings: [] })),
+});
 
-export function addWallet(portfolio: Portfolio, currency: string): Valid<Portfolio> {
-  if (!isCurrency(currency)) return { ok: false, message: `${currency} is not a currency wallet.` };
-  if (portfolio.wallets.some((w) => w.currency === currency))
-    return { ok: false, message: `There is already a ${currency} wallet.` };
-  return {
-    ok: true,
-    value: settle({ ...portfolio, wallets: [...portfolio.wallets, { currency, amount: 0 }] }),
-  };
+/** A blank name falls back to the currency code; the rest is trimmed and checked against the other wallets. */
+function checkName(portfolio: Portfolio, input: string, fallback: string, ignoreId?: string) {
+  const name = input.trim() || fallback;
+  if (!name) return fail("Enter a wallet name.");
+  if (name.length > MAX_WALLET_NAME)
+    return fail(`A wallet name has at most ${MAX_WALLET_NAME} characters.`);
+  if (portfolio.wallets.some((w) => w.id !== ignoreId && sameName(w.name, name)))
+    return fail(`There is already a wallet named ${name}.`);
+  return { ok: true as const, value: name };
 }
 
-export function removeWallet(portfolio: Portfolio, currency: string): Valid<Portfolio> {
-  if (!portfolio.wallets.some((w) => w.currency === currency))
-    return { ok: false, message: `There is no ${currency} wallet.` };
-  if (portfolio.holdings.some((h) => h.currency === currency))
-    return { ok: false, message: `${currency} is still held, so its wallet stays.` };
-  if (portfolio.wallets.length === 1)
-    return { ok: false, message: "The last wallet cannot be removed." };
-  const { [currency]: _gone, ...fees } = portfolio.fees;
+export function addWallet(
+  portfolio: Portfolio,
+  nameInput: string,
+  currency: string,
+  makeId: () => string = newId,
+): Valid<Portfolio> {
+  if (!isCurrency(currency)) return fail(`${currency} is not a currency wallet.`);
+  const name = checkName(portfolio, nameInput, currency);
+  if (!name.ok) return name;
   return {
     ok: true,
     value: {
       ...portfolio,
-      wallets: portfolio.wallets.filter((w) => w.currency !== currency),
-      fees,
+      wallets: [...portfolio.wallets, newWallet(makeId(), name.value, currency)],
     },
   };
+}
+
+export function renameWallet(
+  portfolio: Portfolio,
+  id: string,
+  nameInput: string,
+): Valid<Portfolio> {
+  if (!findWallet(portfolio, id)) return fail(NO_WALLET);
+  const name = checkName(portfolio, nameInput, "", id);
+  if (!name.ok) return name;
+  return { ok: true, value: withWallet(portfolio, id, (w) => ({ ...w, name: name.value })) };
+}
+
+export function removeWallet(portfolio: Portfolio, id: string): Valid<Portfolio> {
+  const wallet = findWallet(portfolio, id);
+  if (!wallet) return fail(NO_WALLET);
+  if (wallet.holdings.length) return fail(`${wallet.name} still has holdings, so it stays.`);
+  if (portfolio.wallets.length === 1) return fail("The last wallet cannot be removed.");
+  return {
+    ok: true,
+    value: { ...portfolio, wallets: portfolio.wallets.filter((w) => w.id !== id) },
+  };
+}
+
+export type ImportRow = { wallet?: string; ticker: string; currency: string; value: number };
+
+/**
+ * Replaces every wallet's holdings with the rows. A row names its wallet (ignoring case) or, in the
+ * earlier formats, takes the first wallet in its currency. A wallet that does not exist is created
+ * with that name (or the currency code) and the row's currency. Cash and fees are kept.
+ */
+export function importHoldings(
+  portfolio: Portfolio,
+  rows: ImportRow[],
+  makeId: () => string = newId,
+): Valid<Portfolio> {
+  const wallets: Wallet[] = portfolio.wallets.map((w) => ({ ...w, holdings: [] }));
+  for (const { wallet: named, ticker, currency, value } of rows) {
+    let target = named
+      ? wallets.find((w) => sameName(w.name, named))
+      : wallets.find((w) => w.currency === currency);
+    if (target && target.currency !== currency)
+      return fail(
+        `${ticker}: wallet ${target.name} is a ${target.currency} wallet, not ${currency}. Nothing was imported.`,
+      );
+    if (!target) {
+      const name = named ?? currency;
+      if (wallets.some((w) => sameName(w.name, name)))
+        return fail(
+          `A wallet named ${name} already exists in another currency. Nothing was imported.`,
+        );
+      target = newWallet(makeId(), name, currency);
+      wallets.push(target);
+    }
+    target.holdings.push({ ticker, value, currency });
+  }
+  return { ok: true, value: { ...portfolio, wallets } };
 }

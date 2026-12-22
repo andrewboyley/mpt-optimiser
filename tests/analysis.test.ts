@@ -1,15 +1,13 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
+import { account, portfolioOf } from "./fixtures/accounts.ts";
 import { runAnalysis, type Portfolio } from "../src/analysis.ts";
 import { StaleHistoryError } from "../src/stale-history-error.ts";
 import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
 
 const fees = { buyFee: 0.4, buyMinimum: 5, sellFee: 0.3, sellMinimum: 4 };
-const portfolio = (): Portfolio => ({
-  holdings: [{ ticker: "AAA", value: 100, currency: "ZAR" }],
-  wallets: [{ currency: "ZAR", amount: 0 }],
-  fees: { ZAR: fees },
-});
+const portfolio = (): Portfolio =>
+  portfolioOf([account("ZAR", [{ ticker: "AAA", value: 100 }], { fees })]);
 const options = { lookbackYears: 3 as const, refresh: false, allowStale: false };
 
 test("a stale-history failure offers a retry by type, whatever its wording", async () => {
@@ -75,7 +73,12 @@ test("out-of-range fee settings fail the analysis with a message instead of reje
     { sellMinimum: Number.POSITIVE_INFINITY },
   ]) {
     const outcome = await runAnalysis(
-      { portfolio: { ...portfolio(), fees: { ZAR: { ...fees, ...bad } } }, ...options },
+      {
+        portfolio: portfolioOf([
+          account("ZAR", [{ ticker: "AAA", value: 100 }], { fees: { ...fees, ...bad } }),
+        ]),
+        ...options,
+      },
       never,
       new AbortController().signal,
     );
@@ -102,17 +105,10 @@ test("mixed currencies analyse in the home currency and plan each wallet with th
   });
   const outcome = await runAnalysis(
     {
-      portfolio: {
-        holdings: [
-          { ticker: "AAA", value: 1000, currency: "ZAR" },
-          { ticker: "BB", value: 100, currency: "USD" },
-        ],
-        wallets: [
-          { currency: "ZAR", amount: 500 },
-          { currency: "USD", amount: 50 },
-        ],
-        fees: { ZAR: fees, USD: fees },
-      },
+      portfolio: portfolioOf([
+        account("ZAR", [{ ticker: "AAA", value: 1000 }], { amount: 500, fees }),
+        account("USD", [{ ticker: "BB", value: 100 }], { amount: 50, fees }),
+      ]),
       ...options,
       allowStale: true,
     },
@@ -132,14 +128,16 @@ test("mixed currencies analyse in the home currency and plan each wallet with th
 });
 
 test("an all-USD portfolio with a USD wallet analyses and plans in USD", async () => {
-  const usd = {
-    holdings: [
-      { ticker: "AAA", value: 700, currency: "USD" },
-      { ticker: "BB", value: 300, currency: "USD" },
-    ],
-    wallets: [{ currency: "USD", amount: 50 }],
-    fees: { USD: { buyFee: 0, buyMinimum: 0, sellFee: 0, sellMinimum: 0 } },
-  };
+  const usd = portfolioOf([
+    account(
+      "USD",
+      [
+        { ticker: "AAA", value: 700 },
+        { ticker: "BB", value: 300 },
+      ],
+      { amount: 50 },
+    ),
+  ]);
   const outcome = await runAnalysis(
     { portfolio: usd, ...options },
     async (symbol) => ({

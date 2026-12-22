@@ -56,9 +56,9 @@ test("legacy records with feeProfile/easyEquities load; those fields are ignored
   if (!decoded.ok) return;
   assert.equal("feeProfile" in decoded.value, false);
   assert.equal("easyEquities" in decoded.value, false);
-  assert.equal(decoded.value.fees.ZAR.buyFee, 0.25);
-  assert.equal(decoded.value.fees.ZAR.sellMinimum, 2);
-  assert.ok(checkPricing(decoded.value.fees.ZAR, ["ETF1"], "ZAR").ok);
+  assert.equal(decoded.value.wallets[0].fees.buyFee, 0.25);
+  assert.equal(decoded.value.wallets[0].fees.sellMinimum, 2);
+  assert.ok(checkPricing(decoded.value.wallets[0].fees, ["ETF1"], "ZAR").ok);
 });
 
 test("a plan keeps cash conservation under Standard fees", () => {

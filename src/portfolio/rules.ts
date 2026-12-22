@@ -2,6 +2,7 @@ import { minorDigits, toMinor, fromMinor } from "../fees/money.ts";
 
 export const MAX_HOLDINGS = 500;
 export const MAX_CSV_CHARS = 100_000;
+export const MAX_WALLET_NAME = 40;
 /** A percentage fee rate cannot exceed the whole trade. */
 export const MAX_FEE_RATE_PERCENT = 100;
 /** One sanity cap for every currency, in major units. */
@@ -53,3 +54,11 @@ export const parseAmount = (text: string, currency?: string): number | undefined
   const value = parseDecimal(text, currency ? minorDigits(currency) : 3);
   return isAmount(value) ? value : undefined;
 };
+
+/** A stored or typed wallet name: already trimmed, 1 to 40 characters. */
+export const isWalletName = (value: unknown): value is string =>
+  typeof value === "string" &&
+  value === value.trim() &&
+  value.length > 0 &&
+  value.length <= MAX_WALLET_NAME;
+export const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

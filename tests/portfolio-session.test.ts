@@ -32,81 +32,111 @@ const fresh = () => {
 const yes = () => true;
 const no = () => false;
 
-test("add looks the symbol up, stores its confirmed metadata and a wallet, and saves", async () => {
+const ZAR = "wallet-ZAR";
+const holdingsOf = (portfolio: { wallets: { id: string; holdings: unknown[] }[] }, id: string) =>
+  portfolio.wallets.find((w) => w.id === id)!.holdings;
+
+test("add looks the symbol up and stores its confirmed metadata in the wallet it was added in", async () => {
   const { session, reload } = fresh();
-  assert.deepEqual(await session.add("aaa", 10, no), { status: "saved" });
-  assert.deepEqual(reload().holdings, [
+  assert.deepEqual(session.addWallet("US", "USD"), { status: "saved" });
+  const usd = session.portfolio.wallets[1].id;
+  assert.deepEqual(await session.add(usd, "aaa", 10, no), { status: "saved" });
+  assert.deepEqual(holdingsOf(reload(), usd), [
     { ticker: "AAA", value: 10, currency: "USD", exchange: "NasdaqGS", type: "EQUITY" },
   ]);
+  assert.deepEqual(holdingsOf(reload(), ZAR), []);
   assert.deepEqual(
     reload().wallets.map((w) => w.currency),
     ["ZAR", "USD"],
   );
 });
 
+test("a symbol in another currency is refused with the mismatch, creating no wallet", async () => {
+  const { session, reload } = fresh();
+  assert.deepEqual(await session.add(ZAR, "AAA", 10, yes), {
+    status: "invalid",
+    message: "AAA trades in USD. Add it to a USD wallet.",
+    mismatch: { symbol: "AAA", currency: "USD" },
+  });
+  assert.equal(reload().wallets.length, 1);
+  assert.equal(holdingsOf(reload(), ZAR).length, 0);
+});
+
 test("add replaces only after confirmation and refuses invalid input without saving", async () => {
   const { session, reload } = fresh();
-  await session.add("AAA", 10, no);
-  assert.deepEqual(await session.add("AAA", 20, no), { status: "declined" });
-  assert.equal(reload().holdings[0].value, 10);
-  assert.deepEqual(await session.add("AAA", 20, yes), { status: "saved" });
-  assert.equal(reload().holdings[0].value, 20);
-  assert.equal((await session.add("AAA", -1, yes)).status, "invalid");
-  assert.equal(reload().holdings[0].value, 20);
+  session.addWallet("US", "USD");
+  const usd = session.portfolio.wallets[1].id;
+  await session.add(usd, "AAA", 10, no);
+  assert.deepEqual(await session.add(usd, "AAA", 20, no), { status: "declined" });
+  assert.equal((holdingsOf(reload(), usd)[0] as { value: number }).value, 10);
+  assert.deepEqual(await session.add(usd, "AAA", 20, yes), { status: "saved" });
+  assert.equal((holdingsOf(reload(), usd)[0] as { value: number }).value, 20);
+  assert.equal((await session.add(usd, "AAA", -1, yes)).status, "invalid");
+  assert.equal((holdingsOf(reload(), usd)[0] as { value: number }).value, 20);
 });
 
 test("an unconfirmed symbol fails with a message and changes nothing", async () => {
   const { session, reload } = fresh();
-  const result = await session.add("NOPE", 1, yes);
+  const result = await session.add(ZAR, "NOPE", 1, yes);
   assert.equal(result.status, "invalid");
   assert.match((result as { message: string }).message, /NOPE was not found/);
-  assert.deepEqual(reload().holdings, []);
+  assert.deepEqual(holdingsOf(reload(), ZAR), []);
 });
 
-test("remove then undo restores the holding at its position and saves", async () => {
+test("remove then undo restores the holding to its wallet and position, and saves", async () => {
   const { session, reload } = fresh();
-  for (const symbol of ["AAA", "BBB", "CCC"]) await session.add(symbol, 1, yes);
-  session.remove("BBB");
-  assert.deepEqual(
-    reload().holdings.map((h) => h.ticker),
-    ["AAA", "CCC"],
-  );
+  session.addWallet("US", "USD");
+  const usd = session.portfolio.wallets[1].id;
+  for (const symbol of ["AAA", "CCC"]) await session.add(usd, symbol, 1, yes);
+  await session.add(usd, "AAA", 1, yes);
+  const tickers = () => holdingsOf(reload(), usd).map((h) => (h as { ticker: string }).ticker);
+  session.remove(usd, "AAA");
+  assert.deepEqual(tickers(), ["CCC"]);
   assert.deepEqual(session.undo(), { status: "saved" });
-  assert.deepEqual(
-    reload().holdings.map((h) => h.ticker),
-    ["AAA", "BBB", "CCC"],
-  );
+  assert.deepEqual(tickers(), ["AAA", "CCC"]);
   assert.equal(session.undo(), undefined);
 });
 
-test("clear and replaceAll save and drop the undo; replaceAll adds wallets for new currencies", async () => {
+test("clear and import save and drop the undo; import creates the wallets the rows name", async () => {
   const { session, reload } = fresh();
-  await session.add("AAA", 1, yes);
-  session.remove("AAA");
+  session.addWallet("US", "USD");
+  const usd = session.portfolio.wallets[1].id;
+  await session.add(usd, "AAA", 1, yes);
+  session.remove(usd, "AAA");
   session.clear();
   assert.equal(session.removed, undefined);
-  session.replaceAll([{ ticker: "ZZZ", value: 5, currency: "EUR" }]);
-  assert.equal(reload().holdings[0].ticker, "ZZZ");
-  assert.ok(reload().wallets.some((w) => w.currency === "EUR"));
+  session.importRows([{ wallet: "Retirement", ticker: "ZZZ", value: 5, currency: "EUR" }]);
+  assert.deepEqual(
+    reload().wallets.map((w) => [w.name, w.currency, w.holdings.length]),
+    [
+      ["ZAR", "ZAR", 0],
+      ["US", "USD", 0],
+      ["Retirement", "EUR", 1],
+    ],
+  );
 });
 
-test("field edits save valid values per currency and leave the record untouched when refused", () => {
+test("field edits save valid values per wallet and leave the record untouched when refused", () => {
   const { session, reload } = fresh();
-  assert.deepEqual(session.edit("buyFee", { text: "0.4" }, "ZAR"), { status: "saved" });
-  const refused = session.edit("buyFee", { text: "150" }, "ZAR");
+  assert.deepEqual(session.edit("buyFee", { text: "0.4" }, ZAR), { status: "saved" });
+  const refused = session.edit("buyFee", { text: "150" }, ZAR);
   assert.equal(refused.status, "invalid");
-  assert.equal(session.portfolio.fees.ZAR.buyFee, 0.4);
-  assert.equal(reload().fees.ZAR.buyFee, 0.4);
-  assert.deepEqual(session.edit("walletAmount", { text: "100" }, "ZAR"), { status: "saved" });
+  assert.equal(session.portfolio.wallets[0].fees.buyFee, 0.4);
+  assert.equal(reload().wallets[0].fees.buyFee, 0.4);
+  assert.deepEqual(session.edit("walletAmount", { text: "100" }, ZAR), { status: "saved" });
   assert.equal(reload().wallets[0].amount, 100);
 });
 
-test("wallets can be added and removed, with the rules refusing the rest", async () => {
+test("wallets can be added, renamed and removed, with the rules refusing the rest", async () => {
   const { session, reload } = fresh();
-  assert.deepEqual(session.addWallet("EUR"), { status: "saved" });
-  assert.equal(session.addWallet("EUR").status, "invalid");
-  assert.deepEqual(session.removeWallet("EUR"), { status: "saved" });
-  assert.equal(session.removeWallet("ZAR").status, "invalid");
+  assert.deepEqual(session.addWallet("TFSA", "ZAR"), { status: "saved" });
+  const tfsa = session.portfolio.wallets[1].id;
+  assert.equal(session.addWallet("tfsa", "ZAR").status, "invalid");
+  assert.deepEqual(session.renameWallet(tfsa, "Tax free"), { status: "saved" });
+  assert.equal(reload().wallets[1].name, "Tax free");
+  assert.equal(reload().wallets[1].id, tfsa);
+  assert.deepEqual(session.removeWallet(tfsa), { status: "saved" });
+  assert.equal(session.removeWallet(ZAR).status, "invalid");
   assert.equal(reload().wallets.length, 1);
 });
 
@@ -121,12 +151,15 @@ test("a failing store reports failed and a read-only store reports read-only", a
   const options = { fetcher, database: new IDBFactory() };
   const session = new PortfolioSession(new PortfolioStorage(failing), options);
   session.load(() => false);
-  assert.deepEqual(await session.add("AAA", 1, yes), { status: "failed" });
+  session.addWallet("US", "USD");
+  assert.deepEqual(await session.add(session.portfolio.wallets[1].id, "AAA", 1, yes), {
+    status: "failed",
+  });
   const broken = new PortfolioSession(
     new PortfolioStorage(memoryStorage({ portfolio: "{" })),
     options,
   );
   broken.load(() => false);
   assert.ok(broken.readOnlyReason);
-  assert.deepEqual(await broken.add("AAA", 1, yes), { status: "read-only" });
+  assert.deepEqual(await broken.add(ZAR, "STX40.JO", 1, yes), { status: "read-only" });
 });

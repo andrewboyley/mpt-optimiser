@@ -1,14 +1,16 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
+import { account, portfolioOf } from "./fixtures/accounts.ts";
 import { createAnalysisLifecycle, type AnalysisState } from "../src/analysis-lifecycle.ts";
 import type { Portfolio } from "../src/analysis.ts";
 import { StaleHistoryError } from "../src/stale-history-error.ts";
 
-const portfolio = (): Portfolio => ({
-  holdings: [{ ticker: "AAA", value: 100, currency: "ZAR" }],
-  wallets: [{ currency: "ZAR", amount: 0 }],
-  fees: { ZAR: { buyFee: 0.4, buyMinimum: 5, sellFee: 0.3, sellMinimum: 4 } },
-});
+const portfolio = (): Portfolio =>
+  portfolioOf([
+    account("ZAR", [{ ticker: "AAA", value: 100 }], {
+      fees: { buyFee: 0.4, buyMinimum: 5, sellFee: 0.3, sellMinimum: 4 },
+    }),
+  ]);
 const options = { lookbackYears: 3 as const, refresh: false, allowStale: false };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const track = (lifecycle: ReturnType<typeof createAnalysisLifecycle>) => {
@@ -66,7 +68,7 @@ test("the run reads a copy of the portfolio taken when it started", async () => 
     () => new Promise((_, reject) => (release = () => reject(new Error("stop")))),
   );
   lifecycle.analyse(live, options);
-  live.holdings.length = 0;
+  live.wallets[0].holdings.length = 0;
   release();
   await settle();
   let last: AnalysisState | undefined;

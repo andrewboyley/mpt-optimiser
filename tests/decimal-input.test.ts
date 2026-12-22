@@ -66,15 +66,15 @@ test("parseAmount applies the cap and the currency's decimals on top of the deci
 
 test("field edits read a typed decimal comma as cents, never as thousands", () => {
   const start = emptyPortfolio();
-  const cash = editField(start, "walletAmount", { text: "1234,50" }, "ZAR");
+  const cash = editField(start, "walletAmount", { text: "1234,50" }, "wallet-ZAR");
   assert.deepEqual(cash.ok && cash.value.wallets[0].amount, 1234.5);
-  const rate = editField(start, "buyFee", { text: "0,25" }, "ZAR");
-  assert.deepEqual(rate.ok && rate.value.fees.ZAR.buyFee, 0.25);
-  const ambiguous = editField(start, "walletAmount", { text: "1,234.50" }, "ZAR");
+  const rate = editField(start, "buyFee", { text: "0,25" }, "wallet-ZAR");
+  assert.deepEqual(rate.ok && rate.value.wallets[0].fees.buyFee, 0.25);
+  const ambiguous = editField(start, "walletAmount", { text: "1,234.50" }, "wallet-ZAR");
   assert.equal(ambiguous.ok, false);
   assert.match(ambiguous.ok ? "" : ambiguous.message, /like 1234\.50/);
   assert.match(ambiguous.ok ? "" : ambiguous.message, /previous saved value is unchanged/);
-  const negative = editField(start, "walletAmount", { text: "-5" }, "ZAR");
+  const negative = editField(start, "walletAmount", { text: "-5" }, "wallet-ZAR");
   assert.match(negative.ok ? "" : negative.message, /non-negative/);
 });
 
@@ -119,8 +119,8 @@ test("csv tolerates semicolons, unit headers, blank lines and names the real pro
 });
 
 test("the full symbol is kept on entry, and an earlier ticker,value file gets .JO once", () => {
-  const added = addHolding(emptyPortfolio(), "stx40.jo", 5, { currency: "ZAR" });
-  assert.deepEqual(added.ok && added.value.holdings, [
+  const added = addHolding(emptyPortfolio(), "wallet-ZAR", "stx40.jo", 5, { currency: "ZAR" });
+  assert.deepEqual(added.ok && added.value.wallets[0].holdings, [
     { ticker: "STX40.JO", value: 5, currency: "ZAR" },
   ]);
   const csv = parseHoldingsCsv("ticker,value\nSTX40.JO,5\nNPN,6\n");
@@ -128,5 +128,5 @@ test("the full symbol is kept on entry, and an earlier ticker,value file gets .J
     { ticker: "STX40.JO", value: 5, currency: "ZAR" },
     { ticker: "NPN.JO", value: 6, currency: "ZAR" },
   ]);
-  assert.equal(addHolding(emptyPortfolio(), ".JO", 5, { currency: "ZAR" }).ok, false);
+  assert.equal(addHolding(emptyPortfolio(), "wallet-ZAR", ".JO", 5, { currency: "ZAR" }).ok, false);
 });

@@ -18,7 +18,7 @@ export type AnalysisOptions = {
   lookbackYears: LookbackYears;
   refresh: boolean;
   allowStale: boolean;
-  /** Defaults to the first wallet's currency. */
+  /** Defaults to the portfolio's home currency. */
   homeCurrency?: string;
 };
 /** Everything a run reads; the lifecycle copies the portfolio before the first await. */
@@ -87,31 +87,31 @@ export async function runAnalysis(
   signal: AbortSignal,
   loadFx?: FxLoader,
 ): Promise<AnalysisOutcome> {
-  if (!portfolio.holdings.length)
-    return failure("Add at least one supported holding before analysing.");
+  const allHoldings = portfolio.wallets.flatMap((w) =>
+    w.holdings.map((h) => ({ ...h, walletId: w.id })),
+  );
+  if (!allHoldings.length) return failure("Add at least one supported holding before analysing.");
   try {
     const schedules: Record<string, FeeSchedule> = {};
-    for (const currency of new Set(
-      [...portfolio.holdings, ...portfolio.wallets].map((x) => x.currency),
-    )) {
+    for (const wallet of portfolio.wallets) {
       const pricing = checkPricing(
-        portfolio.fees[currency],
-        portfolio.holdings.filter((h) => h.currency === currency).map((holding) => holding.ticker),
-        currency,
+        wallet.fees,
+        wallet.holdings.map((holding) => holding.ticker),
+        wallet.currency,
       );
       if (!pricing.ok) return failure(pricing.message);
-      schedules[currency] = pricing.schedule;
+      schedules[wallet.id] = pricing.schedule;
     }
-    const holdings = Object.fromEntries(
-      portfolio.holdings.map(({ ticker, value }) => [ticker, value]),
-    );
+    // One asset per symbol: the same symbol in two wallets counts once, at the sum of its values.
+    const holdings: Record<string, number> = {};
+    for (const { ticker, value } of allHoldings) holdings[ticker] = (holdings[ticker] ?? 0) + value;
     const fetched = await Promise.all(
-      portfolio.holdings.map(async ({ ticker }) => ({
+      Object.keys(holdings).map(async (ticker) => ({
         ticker,
         result: await loadHistory(ticker, { refresh, allowStale, signal }),
       })),
     );
-    const home = homeCurrency ?? portfolio.wallets[0].currency;
+    const home = homeCurrency ?? portfolio.homeCurrency;
     const foreign = [
       ...new Set([
         ...fetched.map(({ result }) => result.series.currency),
@@ -156,14 +156,19 @@ export async function runAnalysis(
     for (const [currency, series] of rates)
       fxRates[currency] = series.observations.find((row) => row.date === aligned.endDate)!.close;
     const planned = tryPlanTrades({
-      holdings: portfolio.holdings.map(({ ticker, value, currency }) => ({
+      holdings: allHoldings.map(({ ticker, value, currency, walletId }) => ({
         ticker,
         value,
         currency,
-        walletId: currency,
+        walletId,
       })),
       targetWeights: weights,
-      wallets: portfolio.wallets.map((w) => ({ ...w, id: w.currency, name: w.currency })),
+      wallets: portfolio.wallets.map(({ id, name, currency, amount }) => ({
+        id,
+        name,
+        currency,
+        amount,
+      })),
       feeSchedules: schedules,
       fxRates,
       homeCurrency: home,
