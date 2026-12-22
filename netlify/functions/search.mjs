@@ -69,10 +69,14 @@ export default async function handler(request) {
     });
   }
   try {
-    return json(200, { results: await searchYahoo(query) }, {
-      "cache-control": "public, max-age=0, must-revalidate",
-      "netlify-cdn-cache-control": "public, s-maxage=86400, stale-while-revalidate=604800",
-    });
+    return json(
+      200,
+      { results: await searchYahoo(query) },
+      {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "netlify-cdn-cache-control": "public, s-maxage=86400, stale-while-revalidate=604800",
+      },
+    );
   } catch (error) {
     if (error?.name === "AbortError")
       return json(504, { error: "upstream_timeout", message: "Symbol search timed out." });

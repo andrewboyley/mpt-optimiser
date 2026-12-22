@@ -107,7 +107,7 @@ try {
     }
 
     // Every graphic has the expected name and description.
-    const svgs = page.locator("main svg[role=img]");
+    const svgs = page.locator("main svg[role=img]:not(.workspace *)");
     assert.equal(await svgs.count(), graphics.length);
     for (const [i, [nameRe, descRe]] of graphics.entries()) {
       const { name, desc } = await svgs.nth(i).evaluate((el) => {

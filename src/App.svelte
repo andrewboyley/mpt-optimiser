@@ -24,6 +24,7 @@
   import { getHistory } from "./history";
   import { defaultMarket as market } from "./market/default";
   import { isTicker, normaliseTicker } from "./market/profile";
+  import TickerSearch from "./components/TickerSearch.svelte";
   import type { Portfolio } from "./analysis";
   import { createAnalysisLifecycle } from "./analysis-lifecycle";
   import {
@@ -56,6 +57,7 @@
   let valueText = "";
   let valueError = "";
   let tickerError = "";
+  $: if (ticker !== undefined) tickerError = "";
   let unsaved = false;
   const lifecycle = createAnalysisLifecycle(getHistory);
   let lookbackYears: LookbackYears = 3;
@@ -286,13 +288,10 @@
                       addHolding();
                     }}
                   >
-                    <TextInput
-                      id="holding-ticker"
-                      labelText="Ticker"
+                    <TickerSearch
                       invalid={!!tickerError}
                       invalidText={tickerError}
                       bind:value={ticker}
-                      on:input={() => (tickerError = "")}
                     />
                     <TextInput
                       id="holding-value"

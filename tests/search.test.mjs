@@ -104,6 +104,8 @@ test("maps upstream failures to 504, 503 and 502 without caching", async () => {
 });
 
 test("rejects methods other than GET", async () => {
-  const response = await handler(new Request("https://site.test/api/search?q=a", { method: "POST" }));
+  const response = await handler(
+    new Request("https://site.test/api/search?q=a", { method: "POST" }),
+  );
   assert.equal(response.status, 405);
 });
