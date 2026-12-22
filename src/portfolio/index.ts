@@ -14,7 +14,14 @@ export {
   type Valid,
 } from "./holdings.ts";
 export { editField, type EditableField, type FeeField, type TypedValue } from "./fields.ts";
-export { AMOUNT_HINT, MAX_AMOUNT, isAmount, isCurrency, parseAmount, parseDecimal } from "./rules.ts";
+export {
+  AMOUNT_HINT,
+  MAX_AMOUNT,
+  isAmount,
+  isCurrency,
+  parseAmount,
+  parseDecimal,
+} from "./rules.ts";
 export { browserStorage, memoryStorage, type KeyValueStore } from "./storage.ts";
 export { LEGACY_RESET_PROMPT } from "./legacy-migration.ts";
 export { PortfolioSession, type EditResult } from "./session.ts";

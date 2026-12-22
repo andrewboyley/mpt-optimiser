@@ -47,11 +47,10 @@ test("a one-year window has its own boundary but the same end", () => {
 });
 
 test("a completed Friday stays the end over a weekend", () => {
-  const aligned = alignHistory(
-    { A: syntheticSeries("A", { today: "2026-12-05" }) },
-    3,
-    { calendar: interimCalendar, today: "2026-12-05" },
-  );
+  const aligned = alignHistory({ A: syntheticSeries("A", { today: "2026-12-05" }) }, 3, {
+    calendar: interimCalendar,
+    today: "2026-12-05",
+  });
   assert.equal(aligned.endDate, "2026-12-04");
 });
 
@@ -100,7 +99,10 @@ test("a price on a non-session date inside the window is ignored and reported, n
 
 test("the day before a closure is fresh, not stale", () => {
   const series = syntheticSeries("A", { today: "2024-12-17" });
-  const aligned = alignHistory({ A: series }, 1, { calendar: interimCalendar, today: "2024-12-17" });
+  const aligned = alignHistory({ A: series }, 1, {
+    calendar: interimCalendar,
+    today: "2024-12-17",
+  });
   assert.equal(aligned.endDate, "2024-12-13");
   assert.equal(aligned.stale, false);
 });
@@ -144,5 +146,8 @@ test("a second market aligns through the same code with its own calendar and zon
     StaleHistoryError,
   );
   const shortHistory = syntheticSeries("ABC", { calendar, today: day, from: "2025-01-01" });
-  assert.throws(() => alignHistory({ ABC: shortHistory }, 3, { calendar, today: day }), /too short/);
+  assert.throws(
+    () => alignHistory({ ABC: shortHistory }, 3, { calendar, today: day }),
+    /too short/,
+  );
 });

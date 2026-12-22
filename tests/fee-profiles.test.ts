@@ -32,7 +32,11 @@ test("Standard is the only profile and prices from the user's own rates", () => 
   const check = checkPricing(settings, ["ETF1"], "ZAR");
   assert.ok(check.ok);
   assert.equal(feeOf(check.ok ? check.schedule : standard, 100_000), 250);
-  const free = checkPricing({ buyFee: 0, buyMinimum: 0, sellFee: 0, sellMinimum: 0 }, ["ETF1"], "ZAR");
+  const free = checkPricing(
+    { buyFee: 0, buyMinimum: 0, sellFee: 0, sellMinimum: 0 },
+    ["ETF1"],
+    "ZAR",
+  );
   assert.ok(free.ok);
   assert.equal(feeOf(free.ok ? free.schedule : standard, 100_000), 0);
 });

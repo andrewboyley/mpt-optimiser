@@ -96,7 +96,10 @@ export function addWallet(portfolio: Portfolio, currency: string): Valid<Portfol
   if (!isCurrency(currency)) return { ok: false, message: `${currency} is not a currency wallet.` };
   if (portfolio.wallets.some((w) => w.currency === currency))
     return { ok: false, message: `There is already a ${currency} wallet.` };
-  return { ok: true, value: settle({ ...portfolio, wallets: [...portfolio.wallets, { currency, amount: 0 }] }) };
+  return {
+    ok: true,
+    value: settle({ ...portfolio, wallets: [...portfolio.wallets, { currency, amount: 0 }] }),
+  };
 }
 
 export function removeWallet(portfolio: Portfolio, currency: string): Valid<Portfolio> {
@@ -109,6 +112,10 @@ export function removeWallet(portfolio: Portfolio, currency: string): Valid<Port
   const { [currency]: _gone, ...fees } = portfolio.fees;
   return {
     ok: true,
-    value: { ...portfolio, wallets: portfolio.wallets.filter((w) => w.currency !== currency), fees },
+    value: {
+      ...portfolio,
+      wallets: portfolio.wallets.filter((w) => w.currency !== currency),
+      fees,
+    },
   };
 }

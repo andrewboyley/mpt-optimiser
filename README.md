@@ -1,6 +1,6 @@
 <h1 align="center">MPT Optimiser</h1>
 
-<p align="center">A browser-based portfolio optimiser for South African investors. See how to rebalance your JSE holdings and what the trades could cost.</p>
+<p align="center">A browser-based portfolio optimiser. See how to rebalance a portfolio across markets and currencies, and what the trades could cost.</p>
 
 <p align="center">
   <a href="https://github.com/andrewboyley/mpt-optimiser/actions/workflows/ci.yml"><img src="https://github.com/andrewboyley/mpt-optimiser/actions/workflows/ci.yml/badge.svg?branch=main" alt="GitHub Actions CI status on main"></a>
@@ -29,18 +29,18 @@
 
 ## Features
 
-| Feature                       | What you get                                                                                                                                        |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Holdings in your browser**  | Add JSE tickers and rand values, or import a `ticker,value` CSV. Decimal commas such as `1234,50` work. Nothing but the ticker leaves your browser. |
-| **Risk-based target weights** | Hierarchical risk parity (HRP) spreads money so calmer, less related holdings get more. No return forecasts.                                        |
-| **Fee-aware trades**          | Buys and sells to reach the target, using your own fee rates and minimums. Rows flag a fee above 1% of the trade.                                   |
-| **Readable trade table**      | Each row shows weight now → after trades with a target marker, and a signed amount with an arrow. Totals reconcile on screen.                       |
-| **Charts**                    | Price history rebased to 100, rolling volatility, weights before and after, a correlation heatmap with its grouping tree, and risk share.           |
-| **Risk review**               | Each holding's share of risk and pairs that move almost together (correlation 0.80 or more).                                                        |
-| **Visual help page**          | Interactive graphics explain diversification, correlation and how HRP splits weight, using a made-up example.                                       |
-| **Offline-friendly history**  | Price history is cached in IndexedDB; refresh only when you ask.                                                                                    |
-| **Copy and export**           | Copy the trade list or download it as CSV to place orders yourself at your broker.                                                                  |
-| **Accessible**                | Keyboard readouts on charts, a text table behind every graphic, 44px touch targets, and layouts that fit 320px.                                     |
+| Feature                       | What you get                                                                                                                                                                                                                             |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Holdings in your browser**  | Add any symbol Yahoo Finance prices daily (a share, ETF, fund, crypto pair, index or future) with its value, or import a `symbol,currency,value` CSV. Decimal commas such as `1234,50` work. Nothing but the symbol leaves your browser. |
+| **Risk-based target weights** | Hierarchical risk parity (HRP) spreads money so calmer, less related holdings get more. No return forecasts.                                                                                                                             |
+| **Fee-aware trades**          | Buys and sells to reach the target, using your own fee rates and minimums. Rows flag a fee above 1% of the trade.                                                                                                                        |
+| **Readable trade table**      | Each row shows weight now → after trades with a target marker, and a signed amount with an arrow. Totals reconcile on screen.                                                                                                            |
+| **Charts**                    | Price history rebased to 100, rolling volatility, weights before and after, a correlation heatmap with its grouping tree, and risk share.                                                                                                |
+| **Risk review**               | Each holding's share of risk and pairs that move almost together (correlation 0.80 or more).                                                                                                                                             |
+| **Visual help page**          | Interactive graphics explain diversification, correlation and how HRP splits weight, using a made-up example.                                                                                                                            |
+| **Offline-friendly history**  | Price history is cached in IndexedDB; refresh only when you ask.                                                                                                                                                                         |
+| **Copy and export**           | Copy the trade list or download it as CSV to place orders yourself at your broker.                                                                                                                                                       |
+| **Accessible**                | Keyboard readouts on charts, a text table behind every graphic, 44px touch targets, and layouts that fit 320px.                                                                                                                          |
 
 ## Screenshots
 
@@ -86,32 +86,37 @@ opt-in live-provider check.
 
 ## Portfolio workflow
 
-1. **Add your JSE holdings.** Enter a ticker and its current value in ZAR, or
-   import a `ticker,value` CSV. The legacy ticker-indexed `amount` format is
-   also accepted; exports use `ticker,value`.
-2. **Set cash and fees.** Enter the cash you plan to invest before any sale
-   proceeds, plus your buy and sell fee rates and per-trade minimums. Fees
-   default to 0, so enter your own to include costs. Estimates use your inputs and may differ from
+1. **Add your holdings.** Enter a symbol and its current value. The app
+   looks the symbol up and keeps the currency, exchange and type the provider
+   reports. Or import a `symbol,currency,value` CSV (the earlier `ticker,value`
+   format is read as JSE data, for example `NPN` becomes `NPN.JO` in ZAR).
+   Exports use `symbol,currency,value`; wallets and fees are not in the CSV.
+2. **Set wallets and fees.** Each wallet holds the cash you plan to invest in
+   one currency, before any sale proceeds. A wallet appears automatically for
+   every currency you hold. Each currency in use has its own buy and sell fee
+   rates and per-trade minimums. Fees default to 0, so enter your own to
+   include costs. Estimates use your inputs and may differ from
    transaction-level broker charges.
 3. **Review the rebalance.** The app calculates hierarchical risk parity
    (HRP) target weights in your browser and estimates buys, sells, fees and
    remaining cash. Trades are for manual review; the app never places orders.
 
-The app keeps one ZAR portfolio in your browser. Only the ticker is sent in a
-market-history request; holding values, available cash, and fees stay in your
+The app keeps one portfolio in your browser. Only the symbol is sent in a
+market-history request; holding values, wallets, and fees stay in your
 browser. History is cached in IndexedDB. Refresh is user-initiated, and a
-one-year analysis window requires explicit opt-in. The app does not model
-broker accounts, withdrawals or FX.
+one-year analysis window requires explicit opt-in. For now analysis needs
+every holding and wallet in one currency; mixed currencies are blocked until
+the FX update. The app does not model broker accounts or withdrawals.
 
 ### How data flows
 
 ```mermaid
 flowchart TD
     accTitle: Portfolio rebalance data flow
-    accDescr: The browser sends only the ticker to Netlify for Yahoo Finance price history. Holdings, cash, fees, the history cache and the rebalance calculations stay in the browser.
+    accDescr: The browser sends only the symbol to Netlify for Yahoo Finance price history. Holdings, wallets, fees, the history cache and the rebalance calculations stay in the browser.
 
     subgraph browser["Browser"]
-        portfolio["Holdings, cash and fees"]
+        portfolio["Holdings, wallets and fees"]
         history["Price history"]
         cache[("IndexedDB cache")]
         optimise["HRP and fee-aware trade estimates"]
@@ -123,16 +128,17 @@ flowchart TD
         optimise --> trades
     end
 
-    history -->|Ticker only| netlify["Netlify /api/history"]
+    history -->|Symbol only| netlify["Netlify /api/history"]
     netlify -->|Price history| history
     yahoo["Yahoo Finance"] -->|Adjusted closes| netlify
 ```
 
 ### Market data status
 
-The Netlify endpoint validates JSE instrument identity, currency and timezone,
-then uses Yahoo Finance adjusted closes. A valid ticker does not guarantee
-broker eligibility. Complete session coverage alone does not verify returns.
+The Netlify endpoint confirms the symbol, currency and instrument type in
+Yahoo's chart metadata, converts pence-style sub-unit quotes to the major
+currency, and uses adjusted closes (plain closes, labelled unadjusted, when a
+symbol has none). A valid symbol does not guarantee broker eligibility. Complete session coverage alone does not verify returns.
 The [verification report](docs/market-data-verification.md) records an NPN
 dividend-adjustment discrepancy and the independent evidence needed before a
 private pilot. Yahoo usage rights and separate approval for publication remain

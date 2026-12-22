@@ -172,7 +172,10 @@ test("requests the symbol url and rejects lower-case symbols", async () => {
   }) as unknown as typeof fetch;
   await getHistory("BTC-USD", { fetcher, database: new IDBFactory() });
   assert.equal(requested, "/api/history?symbol=BTC-USD");
-  await assert.rejects(getHistory("btc-usd", { fetcher, database: new IDBFactory() }), /Invalid symbol/);
+  await assert.rejects(
+    getHistory("btc-usd", { fetcher, database: new IDBFactory() }),
+    /Invalid symbol/,
+  );
 });
 
 test("an FX pair is loaded once, cached under its own key and answers for its pair", async () => {

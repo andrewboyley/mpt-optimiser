@@ -15,7 +15,9 @@ for (const iso of ["2031-03-05T10:00:00Z", "2040-09-14T10:00:00Z"]) {
     mock.timers.enable({ apis: ["Date"], now: Date.parse(iso) });
     t.after(() => mock.timers.reset());
     const series = (ticker: string) => syntheticSeries(ticker);
-    const aligned = alignHistory({ A: series("A"), B: series("B") }, 3, { calendar: interimCalendar });
+    const aligned = alignHistory({ A: series("A"), B: series("B") }, 3, {
+      calendar: interimCalendar,
+    });
     assert.ok(aligned.returnDates.length > 700);
     assert.ok(aligned.endDate < iso.slice(0, 10) && aligned.endDate > "2031-02-20");
     assert.equal(aligned.stale, false);

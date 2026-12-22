@@ -5,10 +5,7 @@ import { StandardFeeSchedule } from "../src/fees/standard-fee-schedule.ts";
 import { planTrades } from "../src/trade-plan.ts";
 
 const fees = (rate: number, min: number) =>
-  new StandardFeeSchedule(
-    { ratePercent: rate, minimum: min },
-    { ratePercent: rate, minimum: min },
-  );
+  new StandardFeeSchedule({ ratePercent: rate, minimum: min }, { ratePercent: rate, minimum: min });
 
 test("a huge fee minimum yields a failure outcome, not a rejection", async () => {
   const outcome = await runAnalysis(

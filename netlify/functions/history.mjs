@@ -164,23 +164,23 @@ export async function fetchYahooHistory(symbol, fetchImpl = fetch) {
 }
 
 export function failureResponse(error) {
-    if (error?.name === "AbortError") {
-      return json(504, {
-        error: "upstream_timeout",
-        message: "Yahoo history request timed out. Try again later.",
-      });
-    }
-    if (error?.code === "unknown_instrument")
-      return json(404, { error: error.code, message: error.message });
-    if (error instanceof TypeError) {
-      return json(502, {
-        error: "upstream_unavailable",
-        message: "Yahoo history is temporarily unavailable.",
-      });
-    }
-    if (error?.code === "upstream_throttled")
-      return json(503, { error: error.code, message: error.message });
-    return json(502, { error: error?.code ?? "invalid_response", message: error.message });
+  if (error?.name === "AbortError") {
+    return json(504, {
+      error: "upstream_timeout",
+      message: "Yahoo history request timed out. Try again later.",
+    });
+  }
+  if (error?.code === "unknown_instrument")
+    return json(404, { error: error.code, message: error.message });
+  if (error instanceof TypeError) {
+    return json(502, {
+      error: "upstream_unavailable",
+      message: "Yahoo history is temporarily unavailable.",
+    });
+  }
+  if (error?.code === "upstream_throttled")
+    return json(503, { error: error.code, message: error.message });
+  return json(502, { error: error?.code ?? "invalid_response", message: error.message });
 }
 
 export default async function handler(request) {

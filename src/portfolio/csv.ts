@@ -1,7 +1,14 @@
 import Papa from "papaparse";
 import type { Valid } from "./holdings.ts";
 import { LEGACY_CURRENCY, legacySymbol } from "./legacy-migration.ts";
-import { AMOUNT_HINT, MAX_AMOUNT, MAX_CSV_CHARS, MAX_HOLDINGS, isCurrency, parseAmount } from "./rules.ts";
+import {
+  AMOUNT_HINT,
+  MAX_AMOUNT,
+  MAX_CSV_CHARS,
+  MAX_HOLDINGS,
+  isCurrency,
+  parseAmount,
+} from "./rules.ts";
 import type { Holding } from "./types.ts";
 import { isSymbol, normaliseSymbol } from "../market/symbol.ts";
 

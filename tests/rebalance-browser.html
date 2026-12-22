@@ -62,14 +62,16 @@
           await set("Value", "100");
           await click("Add holding");
           await until(
-            () => [...doc().querySelectorAll("td")].some((c) => c.textContent.trim() === "ETF5IT.JO"),
+            () =>
+              [...doc().querySelectorAll("td")].some((c) => c.textContent.trim() === "ETF5IT.JO"),
             "ETF5IT.JO should be added",
           );
           await set("Symbol", "STX40.JO");
           await set("Value", "100");
           await click("Add holding");
           await until(
-            () => [...doc().querySelectorAll("td")].some((c) => c.textContent.trim() === "STX40.JO"),
+            () =>
+              [...doc().querySelectorAll("td")].some((c) => c.textContent.trim() === "STX40.JO"),
             "STX40.JO should be added",
           );
           await set("ZAR wallet", "25");

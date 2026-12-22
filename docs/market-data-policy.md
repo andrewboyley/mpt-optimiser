@@ -1,6 +1,23 @@
 # Market-data session and freshness policy
 
-## Session coverage
+## Any symbol
+
+The app accepts any symbol Yahoo Finance prices daily: shares, ETFs, funds,
+crypto, currency pairs, indices and futures. There is no type filter. A chart
+is accepted when `meta.symbol` equals the request and `currency` and
+`instrumentType` are present; the holding stores the currency, exchange and type
+from that metadata when it is added. Quotes in a sub-unit (GBp, ZAc, ILA) are
+divided into the major currency inside the adapter. Adjusted close is used when
+Yahoo provides it, and plain close, marked unadjusted, otherwise. Currency
+decimals come from `Intl`. FX series (`/api/fx`) load and cache like any history
+but are not used until `align-across-markets`.
+
+Interim, until `align-across-markets`: analysis needs every holding and wallet in
+one currency ("Mixed currencies need the next update") and still aligns on the
+session calendar below. A lone instrument that does not follow that calendar
+(for example crypto) fails closed and names the missing date.
+
+## Session coverage (interim)
 
 - Analysis requests exactly one or three calendar years; one year is explicit
   opt-in. A request is never shortened to make an incomplete series fit.
@@ -74,9 +91,8 @@ the data self-corrects from prices (above) or the dependency is updated. The
 former `exchange_calendars` XJSE table missed three ad hoc closures (2023-12-15,
 2024-05-29, 2026-11-04) and was replaced.
 
-Ticker identifiers are validated syntactically and resolved only when Yahoo
-returns matching `.JO` metadata for the JSE, ZAc/ZAR, and
-`Africa/Johannesburg`. Corporate-action events and raw/adjusted-close
+Symbols are validated syntactically and accepted only when Yahoo returns
+metadata for exactly that symbol. Corporate-action events and raw/adjusted-close
 differences are accepted; only adjusted closes are used, with no raw-price
 fallback. These checks establish instrument identity and data shape, not
 independent price accuracy. Yahoo usage rights and provider reliability remain

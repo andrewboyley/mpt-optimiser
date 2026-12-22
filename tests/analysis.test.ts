@@ -99,11 +99,18 @@ test("holdings and wallets in more than one currency stop before any history req
     {
       ...portfolio(),
       holdings: [usdHolding, { ticker: "BBB", value: 1, currency: "EUR" }],
-      wallets: [{ currency: "USD", amount: 5 }, { currency: "EUR", amount: 0 }],
+      wallets: [
+        { currency: "USD", amount: 5 },
+        { currency: "EUR", amount: 0 },
+      ],
       fees: { USD: fees, EUR: fees },
     },
   ]) {
-    const outcome = await runAnalysis({ portfolio: mixed, ...options }, never, new AbortController().signal);
+    const outcome = await runAnalysis(
+      { portfolio: mixed, ...options },
+      never,
+      new AbortController().signal,
+    );
     assert.deepEqual(outcome, {
       kind: "failure",
       message: "Mixed currencies need the next update",

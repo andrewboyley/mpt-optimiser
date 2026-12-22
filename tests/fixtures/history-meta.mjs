@@ -1,5 +1,8 @@
 /** Provider metadata for a stubbed /api/history answer; the symbol is whatever was requested. */
-export const historyMeta = (symbol, { currency = "ZAR", exchange = "Test Exchange", type = "EQUITY" } = {}) => ({
+export const historyMeta = (
+  symbol,
+  { currency = "ZAR", exchange = "Test Exchange", type = "EQUITY" } = {},
+) => ({
   provider: "yahoo",
   symbol,
   currency,

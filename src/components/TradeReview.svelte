@@ -17,7 +17,8 @@
   import { formatMoney } from "../format.ts";
 
   // A plain space lets the code wrap above the figure in a narrow table cell.
-  const cell = (amount: number, currency: string) => formatMoney(amount, currency).replace("\u00a0", " ");
+  const cell = (amount: number, currency: string) =>
+    formatMoney(amount, currency).replace("\u00a0", " ");
   import { tradesCsv, tradesText } from "../trade-export.ts";
   import type { TradeReview } from "../trade-review.ts";
   import { amountShare, feeFlag, signedAmount, weightBar, weightScale } from "../trade-visuals.ts";
@@ -111,7 +112,9 @@
                     size={16}
                     aria-hidden="true"
                   />{/if}
-                <span class="money">{signedAmount(row.side, cell(row.grossAmount, review.currency))}</span>
+                <span class="money"
+                  >{signedAmount(row.side, cell(row.grossAmount, review.currency))}</span
+                >
               </span>
               <span
                 class="databar {row.side}"

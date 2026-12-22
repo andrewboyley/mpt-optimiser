@@ -1,5 +1,12 @@
 import type { Valid } from "./holdings.ts";
-import { AMOUNT_HINT, MAX_AMOUNT, MAX_FEE_RATE_PERCENT, isAmountIn, isFeeRate, parseDecimal } from "./rules.ts";
+import {
+  AMOUNT_HINT,
+  MAX_AMOUNT,
+  MAX_FEE_RATE_PERCENT,
+  isAmountIn,
+  isFeeRate,
+  parseDecimal,
+} from "./rules.ts";
 import { minorDigits } from "../fees/money.ts";
 import type { Portfolio } from "./types.ts";
 
@@ -38,14 +45,19 @@ export function editField(
           }
         : {
             ...portfolio,
-            fees: { ...portfolio.fees, [currency]: { ...portfolio.fees[currency], [field]: value } },
+            fees: {
+              ...portfolio.fees,
+              [currency]: { ...portfolio.fees[currency], [field]: value },
+            },
           },
   });
   if (text.trim() === "" && field !== "walletAmount") return set(0);
   const amount = parseDecimal(text, isRate(field) ? 4 : minorDigits(currency));
   if (amount !== undefined && (isRate(field) ? isFeeRate(amount) : isAmountIn(amount, currency)))
     return set(amount);
-  const limit = isRate(field) ? `${MAX_FEE_RATE_PERCENT}%` : `${MAX_AMOUNT.toLocaleString("en-US")} ${currency}`;
+  const limit = isRate(field)
+    ? `${MAX_FEE_RATE_PERCENT}%`
+    : `${MAX_AMOUNT.toLocaleString("en-US")} ${currency}`;
   return {
     ok: false,
     message:

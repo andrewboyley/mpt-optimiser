@@ -129,9 +129,17 @@ try {
       await page.getByRole("button", { name: "Add wallet" }).click();
       await page.getByLabel("EUR wallet").waitFor();
       await input.fill("EUR");
-      assert.equal(await page.getByRole("option", { name: /EUR — / }).count(), 0, "no duplicate wallets");
+      assert.equal(
+        await page.getByRole("option", { name: /EUR — / }).count(),
+        0,
+        "no duplicate wallets",
+      );
       await input.fill("BTC");
-      assert.equal(await page.getByRole("option", { name: /BTC/ }).count(), 0, "crypto is not offered");
+      assert.equal(
+        await page.getByRole("option", { name: /BTC/ }).count(),
+        0,
+        "crypto is not offered",
+      );
       await page.getByRole("button", { name: "Remove EUR wallet" }).click();
       assert.equal(await page.getByLabel("EUR wallet").count(), 0);
       assert.deepEqual((await saved(page)).wallets, [{ currency: "ZAR", amount: 0 }]);

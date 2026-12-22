@@ -76,13 +76,22 @@ try {
       await page.getByRole("button", { name: "Add holding" }).click();
       await page.getByRole("cell", { name: "STX40.JO", exact: true }).waitFor();
       assert.deepEqual((await saved(page)).holdings, [
-        { ticker: "STX40.JO", value: 1234.5, currency: "ZAR", exchange: "Test Exchange", type: "EQUITY" },
+        {
+          ticker: "STX40.JO",
+          value: 1234.5,
+          currency: "ZAR",
+          exchange: "Test Exchange",
+          type: "EQUITY",
+        },
       ]);
       await page.getByLabel("Symbol").fill("NPN.JO");
       await page.getByLabel("Value", { exact: true }).fill("1,234.50");
       await page.getByRole("button", { name: "Add holding" }).click();
       await page.getByText("Enter the value like 1234.50.").waitFor();
-      assert.equal(await page.getByLabel("Value", { exact: true }).getAttribute("aria-invalid"), "true");
+      assert.equal(
+        await page.getByLabel("Value", { exact: true }).getAttribute("aria-invalid"),
+        "true",
+      );
       assert.equal((await saved(page)).holdings.length, 1, "ambiguous amount is not saved");
       assert.match(await active(page), /holding-value/, "focus moves to the bad field");
       await shot(page, `${width}-comma-entry`);

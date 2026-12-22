@@ -21,7 +21,6 @@
   export let result: Analysis;
   /** Bound by the parent so focus can move to the trades heading after an analysis. */
   export let tradesHeading: HTMLElement | undefined = undefined;
-
 </script>
 
 <Stack gap={5}>

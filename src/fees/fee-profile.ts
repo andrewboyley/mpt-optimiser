@@ -69,7 +69,8 @@ export function checkPricing(
   currency: string,
 ): PricingCheck {
   const built = buildStandard(settings);
-  const blockers = "schedule" in built ? pricingBlockers(built.schedule, tickers, currency) : [built.reason];
+  const blockers =
+    "schedule" in built ? pricingBlockers(built.schedule, tickers, currency) : [built.reason];
   if ("schedule" in built && !blockers.length) return { ok: true, schedule: built.schedule };
   return { ok: false, message: blockers.join(" ") };
 }

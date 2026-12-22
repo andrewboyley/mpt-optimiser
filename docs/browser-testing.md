@@ -3,7 +3,7 @@
 ## Repeatable offline end-to-end test
 
 `npm run test:playwright` exercises an actual portfolio analysis in Chromium with
-a synthetic response with invented prices on dates from the repo’s XJSE calendar.
+a synthetic response with invented prices on dates from the interim session calendar.
 The test fixes browser time, opts into stale history for the fixture's last
 session, checks the aligned window, and reruns analysis to prove IndexedDB
 avoids a second request. Playwright intercepts `/api/history`; it aborts and
@@ -37,7 +37,7 @@ npm exec --yes --package=agent-browser@0.45.0 -- agent-browser --session "$SESSI
 npm exec --yes --package=agent-browser@0.45.0 -- agent-browser --session "$SESSION" snapshot -i
 ```
 
-The ticker, amount, and fee field labels and the add/analyse controls were
+The symbol, value, wallet and fee field labels and the add/analyse controls were
 discovered with this flow and used as semantic Playwright locators in
 `tests/playwright-e2e.mjs`. Exploratory browsing is local only; do not submit a
 live market-data request unless explicitly opting into the recipe below.
@@ -52,13 +52,19 @@ separate risks.
 1. Start `netlify dev --port 8888 --target-port 4179
    --command "npm run dev -- --host 127.0.0.1 --port 4179 --strictPort"`.
 2. Open the local app and inspect the browser Network panel.
-3. Add **one** JSE ticker and run analysis once. Confirm exactly one
+3. Add **one** symbol and run analysis once. Confirm exactly one
    `/api/history?symbol=...` request; the function makes one fixed Yahoo
    request for that valid request.
 4. Run analysis again without refreshing. Confirm there is no additional
    `/api/history` request: the fresh browser IndexedDB series is reused.
 5. Stop the server and record the symbol, request count, and effective date.
    Do not repeat or expand the live request to explore other tickers.
+
+`npm run test:wallets` covers wallets, auto wallets, per-currency fees, the
+mixed-currency block, a USD analysis, crypto refused as a wallet and migration of
+an earlier saved record, at 320, 390 and 1440px. Holdings added in the browser
+suites are looked up through a stubbed `/api/history`, so each suite answers with
+the currency its symbol reports (`tests/fixtures/history-meta.mjs`).
 
 The local Netlify route smoke in `tests/rebalance-browser.mjs` uses malformed
 input (`../NPN`) and proves the production handler rejects it before Yahoo

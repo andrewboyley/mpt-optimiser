@@ -8,11 +8,11 @@ web
 
 ## Users
 
-South African retail investors who hold JSE shares and ETFs at a broker such as EasyEquities. They open the app now and then to rebalance, read the proposed trades, and place the orders themselves at their broker.
+Retail investors who hold shares, ETFs and other instruments at a broker, in one or more currencies. They open the app now and then to rebalance, read the proposed trades, and place the orders themselves at their broker.
 
 ## Product Purpose
 
-Shows how to rebalance a JSE portfolio and what the trades could cost. Success is a user who leaves with a trade list they understand and trust enough to act on.
+Shows how to rebalance a portfolio across markets and currencies and what the trades could cost. Success is a user who leaves with a trade list they understand and trust enough to act on.
 
 ## Positioning
 
@@ -28,7 +28,7 @@ Occasional rebalancing sessions on desktop or phone. Inputs are typed holdings o
 ## Capabilities and Constraints
 
 - Holdings editor, CSV import and export, HRP optimisation, fee-aware trades, charts (rebased prices, volatility, weights, correlation heatmap with grouping tree, risk share), a risk review and a visual Help page at `#/help`.
-- JSE and ZAR are the default market; shared code stays market-, broker- and currency-neutral.
+- Shared code stays market-, broker- and currency-neutral; the only default is the empty ZAR wallet in `src/defaults.ts`.
 - No remote fonts, icons or scripts. No walls of text in the app.
 - Public live site: https://mptopt.netlify.app/
 

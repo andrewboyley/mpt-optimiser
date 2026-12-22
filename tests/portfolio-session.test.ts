@@ -15,7 +15,9 @@ const meta: Record<string, { currency: string; exchange: string; type: string }>
 const fetcher = (async (url: string) => {
   const symbol = new URL(url, "http://x").searchParams.get("symbol")!;
   if (!meta[symbol]) return new Response("{}", { status: 404 });
-  return new Response(JSON.stringify({ ...syntheticSeries(symbol, { today: "2026-12-04" }), ...meta[symbol] }));
+  return new Response(
+    JSON.stringify({ ...syntheticSeries(symbol, { today: "2026-12-04" }), ...meta[symbol] }),
+  );
 }) as unknown as typeof fetch;
 
 const fresh = () => {

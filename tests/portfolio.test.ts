@@ -96,7 +96,10 @@ test("wallets: add any known currency once, never crypto; remove all but the las
   const noEur = okValue(removeWallet(eur, "EUR"));
   assert.equal("EUR" in noEur.fees, false);
   const onlyUsd = okValue(removeWallet(noEur, "ZAR"));
-  assert.match(String((removeWallet(okValue(removeHolding(onlyUsd, "AAPL")), "USD") as any).message), /last/);
+  assert.match(
+    String((removeWallet(okValue(removeHolding(onlyUsd, "AAPL")), "USD") as any).message),
+    /last/,
+  );
 });
 
 test("decode keeps the saved shape and rejects malformed records", () => {
@@ -184,10 +187,13 @@ test("csv parses the current header, quoting, BOM and CRLF", () => {
     ok: true,
     value: holdings,
   });
-  assert.deepEqual(parseHoldingsCsv('\uFEFFSymbol,Currency,Value (any)\r\n"aapl",usd,321\r\nVOD.L,GBP,44.5'), {
-    ok: true,
-    value: holdings,
-  });
+  assert.deepEqual(
+    parseHoldingsCsv('\uFEFFSymbol,Currency,Value (any)\r\n"aapl",usd,321\r\nVOD.L,GBP,44.5'),
+    {
+      ok: true,
+      value: holdings,
+    },
+  );
   assert.deepEqual(parseHoldingsCsv("symbol,currency,value\n"), { ok: true, value: [] });
 });
 
@@ -225,7 +231,10 @@ test("csv rejects bad files whole, naming the row", () => {
 
 test("csv import caps rows and bytes with a clear error", () => {
   const rows = Array.from({ length: 200_000 }, (_, i) => `A${i},USD,1`).join("\n");
-  assert.match(String((parseHoldingsCsv(`symbol,currency,value\n${rows}`) as any).message), /too large|too many/);
+  assert.match(
+    String((parseHoldingsCsv(`symbol,currency,value\n${rows}`) as any).message),
+    /too large|too many/,
+  );
   const few = Array.from({ length: 501 }, (_, i) => `A${i},USD,1`).join("\n");
   assert.match(
     String((parseHoldingsCsv(`symbol,currency,value\n${few}`) as any).message),
@@ -357,17 +366,26 @@ test("unreadable storage (getItem throws) is read-only", () => {
 });
 
 test("a portfolio cannot exceed its holdings cap", () => {
-  const holdings = Array.from({ length: 501 }, (_, i) => ({ ticker: `A${i}`, value: 1, currency: "ZAR" }));
+  const holdings = Array.from({ length: 501 }, (_, i) => ({
+    ticker: `A${i}`,
+    value: 1,
+    currency: "ZAR",
+  }));
   assert.equal(decodePortfolio({ ...emptyPortfolio(), holdings }).ok, false);
   let portfolio = emptyPortfolio();
-  for (let i = 0; i < 500; i++) portfolio = okValue(addHolding(portfolio, `A${i}`, 1, { currency: "ZAR" }));
+  for (let i = 0; i < 500; i++)
+    portfolio = okValue(addHolding(portfolio, `A${i}`, 1, { currency: "ZAR" }));
   assert.equal(addHolding(portfolio, "ZZZ", 1, { currency: "ZAR" }).ok, false);
   assert.equal(addHolding(portfolio, "A1", 2, { currency: "ZAR" }).ok, true);
 });
 
 test("restoreHolding puts a removed holding back at its old position", () => {
   let start = emptyPortfolio();
-  for (const [ticker, value] of [["AAA", 1], ["BBB", 2], ["CCC", 3]] as const)
+  for (const [ticker, value] of [
+    ["AAA", 1],
+    ["BBB", 2],
+    ["CCC", 3],
+  ] as const)
     start = okValue(addHolding(start, ticker, value, { currency: "ZAR" }));
   const removed = okValue(removeHolding(start, "BBB"));
   const bbb = { ticker: "BBB", value: 2, currency: "ZAR" };

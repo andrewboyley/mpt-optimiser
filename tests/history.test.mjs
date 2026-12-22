@@ -17,8 +17,7 @@ const expectedSeries = JSON.parse(
 const withResult = (patch) => ({
   chart: { error: null, result: [{ ...chart.chart.result[0], ...patch }] },
 });
-const withMeta = (patch) =>
-  withResult({ meta: { ...chart.chart.result[0].meta, ...patch } });
+const withMeta = (patch) => withResult({ meta: { ...chart.chart.result[0].meta, ...patch } });
 const NOW = new Date("2025-02-06T00:00:00Z");
 
 // A London line quoted in pence, hand-written.
@@ -72,7 +71,10 @@ test("accepts crypto, currencies, indices and futures with their own symbols", (
       symbol,
       NOW,
     );
-    assert.deepEqual([series.symbol, series.type, series.currency], [symbol, instrumentType, currency]);
+    assert.deepEqual(
+      [series.symbol, series.type, series.currency],
+      [symbol, instrumentType, currency],
+    );
   }
 });
 
@@ -97,13 +99,17 @@ test("rejects a chart that does not confirm the symbol, currency and type", () =
     { currency: undefined },
     { instrumentType: undefined },
   ])
-    assert.throws(() => historyFromYahoo(withMeta(patch), "ETF5IT.JO", NOW), /unexpected instrument/);
+    assert.throws(
+      () => historyFromYahoo(withMeta(patch), "ETF5IT.JO", NOW),
+      /unexpected instrument/,
+    );
   assert.throws(() => historyFromYahoo(chart, "../NPN"), /Malformed/);
 });
 
 test("fails closed for malformed or invalid observations", () => {
   assert.throws(
-    () => historyFromYahoo(withResult({ indicators: { adjclose: [{ adjclose: [1] }] } }), "ETF5IT.JO"),
+    () =>
+      historyFromYahoo(withResult({ indicators: { adjclose: [{ adjclose: [1] }] } }), "ETF5IT.JO"),
     /malformed/,
   );
   assert.throws(
@@ -212,10 +218,10 @@ test("maps provider errors to distinct statuses", async () => {
       }),
       [502, "upstream_unavailable"],
     );
-    assert.deepEqual(
-      await status(async () => Response.json(withMeta({ symbol: "OTHER" }))),
-      [502, "invalid_response"],
-    );
+    assert.deepEqual(await status(async () => Response.json(withMeta({ symbol: "OTHER" }))), [
+      502,
+      "invalid_response",
+    ]);
   } finally {
     globalThis.fetch = originalFetch;
   }

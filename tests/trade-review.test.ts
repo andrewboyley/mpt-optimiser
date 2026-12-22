@@ -30,7 +30,7 @@ test("a buy funded by planned sales is flagged with the amount drawn from sale p
   assert.equal(review.netSaleProceedsAmount, sell.cashImpactAmount);
   assert.equal(review.dependsOnSales, true);
   assert.match(review.settlementNote ?? "", /sales may not settle first/);
-    assert.equal(review.totalSalesAmount, sell.grossAmount);
+  assert.equal(review.totalSalesAmount, sell.grossAmount);
   assert.equal(review.totalPurchasesAmount, buy.grossAmount);
   assert.equal(review.totalFeesAmount, plan.totalFeesAmount);
   assert.equal(review.residualCashAmount, plan.residualCashAmount);

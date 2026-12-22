@@ -79,13 +79,16 @@ test("field edits read a typed decimal comma as cents, never as thousands", () =
 });
 
 test("csv accepts decimal commas and rejects ambiguous amounts naming the row", () => {
-  assert.deepEqual(parseHoldingsCsv('symbol,currency,value\nAAA,USD,"1234,50"\nBBB,USD,"1 234,5"\n'), {
-    ok: true,
-    value: [
-      { ticker: "AAA", value: 1234.5, currency: "USD" },
-      { ticker: "BBB", value: 1234.5, currency: "USD" },
-    ],
-  });
+  assert.deepEqual(
+    parseHoldingsCsv('symbol,currency,value\nAAA,USD,"1234,50"\nBBB,USD,"1 234,5"\n'),
+    {
+      ok: true,
+      value: [
+        { ticker: "AAA", value: 1234.5, currency: "USD" },
+        { ticker: "BBB", value: 1234.5, currency: "USD" },
+      ],
+    },
+  );
   const bad = parseHoldingsCsv('symbol,currency,value\nAAA,USD,"1,234.50"\n');
   assert.equal(bad.ok, false);
   assert.match(bad.ok ? "" : bad.message, /Row 2.*1,234\.50.*like 1234\.50/);
@@ -103,7 +106,10 @@ test("csv tolerates semicolons, unit headers, blank lines and names the real pro
     parseHoldingsCsv("Symbol;Currency;Value (any)\r\nAAA;USD;1234,50\r\n\r\nBBB;USD;10\r\n\r\n"),
     want,
   );
-  assert.deepEqual(parseHoldingsCsv('Symbol,Currency,Value\n\nAAA,USD,"1 234,50"\nBBB,USD,10\n'), want);
+  assert.deepEqual(
+    parseHoldingsCsv('Symbol,Currency,Value\n\nAAA,USD,"1 234,50"\nBBB,USD,10\n'),
+    want,
+  );
   const dup = parseHoldingsCsv("symbol,currency,value\nAAA,USD,1\nAAA,USD,2\n");
   assert.match(dup.ok ? "" : dup.message, /Row 3: AAA is listed twice/);
   const prefixed = parseHoldingsCsv("symbol,currency,value\nAAA,USD,R8000\n");

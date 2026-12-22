@@ -30,7 +30,10 @@ export class PortfolioSession {
   private readonly lookup: { fetcher?: typeof fetch; database?: IDBFactory };
 
   /** `lookup` is where symbol metadata is fetched from; it defaults to the page's fetch and IndexedDB. */
-  constructor(store: PortfolioStorage, lookup: { fetcher?: typeof fetch; database?: IDBFactory } = {}) {
+  constructor(
+    store: PortfolioStorage,
+    lookup: { fetcher?: typeof fetch; database?: IDBFactory } = {},
+  ) {
     this.store = store;
     this.lookup = lookup;
   }
@@ -63,11 +66,15 @@ export class PortfolioSession {
       const { series } = await getHistory(symbol, this.lookup);
       meta = { currency: series.currency, exchange: series.exchange, type: series.type };
     } catch (error) {
-      return { status: "invalid", message: error instanceof Error ? error.message : "Symbol lookup failed." };
+      return {
+        status: "invalid",
+        message: error instanceof Error ? error.message : "Symbol lookup failed.",
+      };
     }
     const added = addHolding(this.portfolio, symbol, amount, meta);
     if (!added.ok) return { status: "invalid", message: added.message };
-    if (hasHolding(this.portfolio, symbol) && !confirmReplace(symbol)) return { status: "declined" };
+    if (hasHolding(this.portfolio, symbol) && !confirmReplace(symbol))
+      return { status: "declined" };
     return this.commit(added.value);
   }
 

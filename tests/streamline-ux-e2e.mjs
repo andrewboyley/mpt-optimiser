@@ -85,7 +85,9 @@ try {
     await page.getByRole("button", { name: "Edit BBB value" }).click();
     await page.getByLabel("Value of BBB").fill("2500.5");
     await page.keyboard.press("Enter");
-    await row(page, "BBB").getByText(/ZAR\s2,500\.50/).waitFor();
+    await row(page, "BBB")
+      .getByText(/ZAR\s2,500\.50/)
+      .waitFor();
     assert.deepEqual((await saved(page)).holdings, [
       holdings[0],
       { ticker: "BBB", value: 2500.5, currency: "ZAR" },

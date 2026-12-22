@@ -59,7 +59,9 @@ async function openApp(viewport, holdings = threeRows, cashToInvest = 0, fees = 
   await page.clock.install({ time: new Date("2026-12-04T10:00:00Z") });
   await page.addInitScript(
     (record) => localStorage.getItem("portfolio") || localStorage.setItem("portfolio", record),
-    JSON.stringify(savedRecord(holdings, { amount: cashToInvest, fees: { ...defaultFees, ...fees } })),
+    JSON.stringify(
+      savedRecord(holdings, { amount: cashToInvest, fees: { ...defaultFees, ...fees } }),
+    ),
   );
   await page.goto(baseURL);
   return { context, page, external };

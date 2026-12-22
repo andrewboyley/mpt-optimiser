@@ -1,34 +1,34 @@
 ## 1. Provider adapter
 
-- [ ] 1.1 `/api/history`: any symbol, metadata confirmation, sub-unit normalisation, close fallback, error mapping.
-- [ ] 1.2 `/api/search`: query to rows, one-day cache headers, errors.
-- [ ] 1.3 `/api/fx`: pair to series.
+- [x] 1.1 `/api/history`: any symbol, metadata confirmation, sub-unit normalisation, close fallback, error mapping.
+- [ ] 1.2 `/api/search`: query to rows, one-day cache headers, errors. (moved to `mm-search`)
+- [x] 1.3 `/api/fx`: pair to series.
 
 ## 2. Browser data
 
-- [ ] 2.1 Symbol and series rules without a market profile.
-- [ ] 2.2 History and FX loading with a cache key per full symbol.
-- [ ] 2.3 Search client.
+- [x] 2.1 Symbol and series rules without a market profile.
+- [x] 2.2 History and FX loading with a cache key per full symbol.
+- [ ] 2.3 Search client. (moved to `mm-search`)
 
 ## 3. Money and portfolio
 
-- [ ] 3.1 Currency-aware money formatting.
-- [ ] 3.2 Holdings with currency; wallets; auto wallets; fees per currency.
-- [ ] 3.3 Legacy migration (saved record, CSV); `symbol,currency,value` CSV.
+- [x] 3.1 Currency-aware money formatting.
+- [x] 3.2 Holdings with currency; wallets; auto wallets; fees per currency.
+- [x] 3.3 Legacy migration (saved record, CSV); `symbol,currency,value` CSV.
 
 ## 4. Analysis
 
-- [ ] 4.1 Interim mixed-currency block; planner and fees take the currency.
-- [ ] 4.2 Alignment takes the interim calendar.
+- [x] 4.1 Interim mixed-currency block; planner and fees take the currency.
+- [x] 4.2 Alignment takes the interim calendar.
 
 ## 5. UI
 
-- [ ] 5.1 Search-as-you-type ticker box; add loads metadata.
-- [ ] 5.2 Wallets list, fees per currency, currency in tables and results.
-- [ ] 5.3 Generic wording in the page and README.
+- [x] 5.1 Add loads the symbol's metadata and stores it; the search-as-you-type box is `mm-search`.
+- [x] 5.2 Wallets list, fees per currency, currency in tables and results.
+- [x] 5.3 Generic wording in the page and README.
 
 ## 6. Verify
 
-- [ ] 6.1 Extend `lint:market`.
-- [ ] 6.2 Browser suites: search and add, wallets, legacy migration, 320px, no external requests.
+- [x] 6.1 Extend `lint:market`.
+- [x] 6.2 Browser suites: wallets, legacy migration, 320px, no external requests (search and add is `mm-search`).
 - [ ] 6.3 Update docs; run `just verify` and `just browser`.

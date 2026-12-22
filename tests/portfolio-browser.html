@@ -53,7 +53,7 @@
         frame.contentWindow.confirm = original;
       };
       // Hand-written provider answers; the app looks each symbol up when it is added.
-      const currencies = { "AAPL": "USD" };
+      const currencies = { AAPL: "USD" };
       const stub = () => {
         frame.contentWindow.fetch = async (url) => {
           const symbol = new URL(url, "http://x").searchParams.get("symbol");

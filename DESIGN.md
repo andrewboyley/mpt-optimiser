@@ -168,7 +168,7 @@ Don't:
 - Do keep every field labelled and every error beside its field.
 - Do keep focus indicators visible; never remove Carbon's focus outline.
 - Do keep body text at 14px or larger and meet WCAG AAA contrast (7:1 text, 4.5:1 large text).
-  Components (11): Buttons, Select, Fees, File upload, Holdings table, Trade review, Help page, Risk, Charts, Stale history, Notifications
+  Components (12): Buttons, Select, Wallets, Fees, File upload, Holdings table, Trade review, Help page, Risk, Charts, Stale history, Notifications
   Map: src/style.css
   Map: src/components/
   Full: .impeccable/design-full.md (read a section when you need its detail)

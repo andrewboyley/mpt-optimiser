@@ -70,7 +70,9 @@ export function decodePortfolio(stored: unknown): Valid<Portfolio> {
       value: h.value,
       currency: LEGACY_CURRENCY,
     })),
-    wallets: [{ currency: LEGACY_CURRENCY, amount: cashToInvest ?? (cash ?? 0) + (addedCash ?? 0) }],
+    wallets: [
+      { currency: LEGACY_CURRENCY, amount: cashToInvest ?? (cash ?? 0) + (addedCash ?? 0) },
+    ],
     fees: { [LEGACY_CURRENCY]: { buyFee, buyMinimum, sellFee, sellMinimum } },
   };
   return { ok: true, value: settle(migrated) };
