@@ -8,8 +8,8 @@ import { decodePortfolio } from "../src/portfolio/index.ts";
 import { planTrades } from "../src/trade-plan.ts";
 
 const standard = new StandardFeeSchedule(
-  { ratePercent: 1, minimumZar: 5 },
-  { ratePercent: 1, minimumZar: 5 },
+  { ratePercent: 1, minimum: 5 },
+  { ratePercent: 1, minimum: 5 },
 );
 const feeOf = (schedule: FeeSchedule, grossCents: number) => {
   const quote = schedule.quote({
@@ -29,10 +29,10 @@ test("Standard is the only profile and prices from the user's own rates", () => 
     sellFee: 0.3,
     sellMinimum: 2,
   };
-  const check = checkPricing(settings, ["ETF1"]);
+  const check = checkPricing(settings, ["ETF1"], "ZAR");
   assert.ok(check.ok);
   assert.equal(feeOf(check.ok ? check.schedule : standard, 100_000), 250);
-  const free = checkPricing({ buyFee: 0, buyMinimum: 0, sellFee: 0, sellMinimum: 0 }, ["ETF1"]);
+  const free = checkPricing({ buyFee: 0, buyMinimum: 0, sellFee: 0, sellMinimum: 0 }, ["ETF1"], "ZAR");
   assert.ok(free.ok);
   assert.equal(feeOf(free.ok ? free.schedule : standard, 100_000), 0);
 });
@@ -52,15 +52,16 @@ test("legacy records with feeProfile/easyEquities load; those fields are ignored
   if (!decoded.ok) return;
   assert.equal("feeProfile" in decoded.value, false);
   assert.equal("easyEquities" in decoded.value, false);
-  assert.equal(decoded.value.buyFee, 0.25);
-  assert.equal(decoded.value.sellMinimum, 2);
-  assert.ok(checkPricing(decoded.value, ["ETF1"]).ok);
+  assert.equal(decoded.value.fees.ZAR.buyFee, 0.25);
+  assert.equal(decoded.value.fees.ZAR.sellMinimum, 2);
+  assert.ok(checkPricing(decoded.value.fees.ZAR, ["ETF1"], "ZAR").ok);
 });
 
 test("a plan keeps cash conservation under Standard fees", () => {
   const input = {
     holdings: { ETF1: 700, ETF2: 300 },
     targetWeights: { ETF1: 0.4, ETF2: 0.6 },
+    currency: "ZAR",
     cashToInvest: 50,
   };
   const plan = planTrades({ ...input, feeSchedule: standard });
@@ -73,6 +74,7 @@ test("allocation review separates the cash-free current basis from projected wei
   const plan = planTrades({
     holdings: { ETF1: 80, ETF2: 20 },
     targetWeights: { ETF1: 0.5, ETF2: 0.5 },
+    currency: "ZAR",
     cashToInvest: 0,
     feeSchedule: standard,
   });

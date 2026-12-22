@@ -4,16 +4,17 @@ import { planTrades } from "../src/trade-plan.ts";
 import { StandardFeeSchedule, type FeeAssumption } from "../src/fees/standard-fee-schedule.ts";
 import { optimiseHrp } from "../src/hrp.ts";
 
-const noFee: FeeAssumption = { ratePercent: 0, minimumZar: 0 };
+const noFee: FeeAssumption = { ratePercent: 0, minimum: 0 };
 
 test("trade fee estimates round to cents and honor editable per-trade minimums", () => {
   const result = planTrades({
     holdings: { A: 100 },
     targetWeights: { A: 0, B: 1 },
+    currency: "ZAR",
     cashToInvest: 0,
     feeSchedule: new StandardFeeSchedule(
-      { ratePercent: 0.25, minimumZar: 0.01 },
-      { ratePercent: 0.25, minimumZar: 0.01 },
+      { ratePercent: 0.25, minimum: 0.01 },
+      { ratePercent: 0.25, minimum: 0.01 },
     ),
   });
   assert.deepEqual(
@@ -36,8 +37,9 @@ test("one-cent trades use minimums and buys never exceed proceeds", () => {
   const result = planTrades({
     holdings: { A: 0.01 },
     targetWeights: { A: 0, B: 1 },
+    currency: "ZAR",
     cashToInvest: 0,
-    feeSchedule: new StandardFeeSchedule(noFee, { ratePercent: 0, minimumZar: 0.01 }),
+    feeSchedule: new StandardFeeSchedule(noFee, { ratePercent: 0, minimum: 0.01 }),
   });
   assert.deepEqual(result.trades, []);
   assert.equal(result.skipped[0].estimatedFeeAmount, 0.01);
@@ -47,10 +49,11 @@ test("the initial investment amount and net sales cover purchases plus estimated
   const result = planTrades({
     holdings: { A: 80, B: 20 },
     targetWeights: { A: 0.25, B: 0.75 },
+    currency: "ZAR",
     cashToInvest: 10,
     feeSchedule: new StandardFeeSchedule(
-      { ratePercent: 0.25, minimumZar: 0.01 },
-      { ratePercent: 0.25, minimumZar: 0.01 },
+      { ratePercent: 0.25, minimum: 0.01 },
+      { ratePercent: 0.25, minimum: 0.01 },
     ),
   });
   const sells = result.trades.filter(({ side }) => side === "sell");
@@ -70,6 +73,7 @@ test("invalid weights, money, and editable fee assumptions fail closed", () => {
   const base = {
     holdings: { A: 1 },
     targetWeights: { A: 1 },
+    currency: "ZAR",
     cashToInvest: 0,
     feeSchedule: new StandardFeeSchedule(noFee, noFee),
   };
@@ -78,18 +82,19 @@ test("invalid weights, money, and editable fee assumptions fail closed", () => {
   assert.throws(() => planTrades({ ...base, cashToInvest: Infinity }), /Cash/);
   assert.throws(() => planTrades({ ...base, cashToInvest: 1e20 }), /cent precision/);
   assert.throws(
-    () => new StandardFeeSchedule({ ratePercent: NaN, minimumZar: 0 }, noFee),
+    () => new StandardFeeSchedule({ ratePercent: NaN, minimum: 0 }, noFee),
     /fee assumptions/,
   );
 });
 
-const flat = (minimumZar: number) =>
-  new StandardFeeSchedule({ ratePercent: 0, minimumZar }, { ratePercent: 0, minimumZar });
+const flat = (minimum: number) =>
+  new StandardFeeSchedule({ ratePercent: 0, minimum }, { ratePercent: 0, minimum });
 
 test("a sell whose fee exceeds its value is skipped with a reason and the rest of the plan stands", () => {
   const plan = planTrades({
     holdings: { A: 503, B: 497 },
     targetWeights: { A: 0.5, B: 0.5 },
+    currency: "ZAR",
     cashToInvest: 0,
     feeSchedule: flat(5),
   });
@@ -110,6 +115,7 @@ test("a sell whose fee equals its value nets nothing and is skipped", () => {
   const plan = planTrades({
     holdings: { A: 0.02, B: 0 },
     targetWeights: { A: 0, B: 1 },
+    currency: "ZAR",
     cashToInvest: 0,
     feeSchedule: flat(0.02),
   });
@@ -122,6 +128,7 @@ test("a skipped sell adds no proceeds: other buys are funded by cash only and ca
   const plan = planTrades({
     holdings: { A: 10, B: 0, C: 90 },
     targetWeights: { A: 0, B: 0.4, C: 0.6 },
+    currency: "ZAR",
     cashToInvest: 50,
     feeSchedule: flat(11),
   });
@@ -142,16 +149,18 @@ test("changing trade fee estimates cannot change HRP inputs or weights", () => {
   planTrades({
     holdings,
     targetWeights: weightsBefore,
+    currency: "ZAR",
     cashToInvest: 0,
     feeSchedule: new StandardFeeSchedule(noFee, noFee),
   });
   planTrades({
     holdings,
     targetWeights: weightsBefore,
+    currency: "ZAR",
     cashToInvest: 0,
     feeSchedule: new StandardFeeSchedule(
-      { ratePercent: 1, minimumZar: 0.05 },
-      { ratePercent: 1, minimumZar: 0.05 },
+      { ratePercent: 1, minimum: 0.05 },
+      { ratePercent: 1, minimum: 0.05 },
     ),
   });
   assert.deepEqual(returns, original);
@@ -166,10 +175,11 @@ test("local HRP weights feed a manual cash-to-invest trade plan with explicit fe
   const plan = planTrades({
     holdings: { ETF5IT: 100, STX40: 100 },
     targetWeights: weights,
+    currency: "ZAR",
     cashToInvest: 25,
     feeSchedule: new StandardFeeSchedule(
-      { ratePercent: 0.25, minimumZar: 0.5 },
-      { ratePercent: 0.4, minimumZar: 1 },
+      { ratePercent: 0.25, minimum: 0.5 },
+      { ratePercent: 0.4, minimum: 1 },
     ),
   });
   assert.ok(Math.abs(Object.values(weights).reduce((sum, weight) => sum + weight, 0) - 1) < 1e-12);
@@ -182,10 +192,11 @@ test("funding attribution splits each buy between own cash and sale proceeds in 
   const plan = planTrades({
     holdings: { A: 1000, B: 0, C: 0 },
     targetWeights: { A: 0.4, B: 0.3, C: 0.3 },
+    currency: "ZAR",
     cashToInvest: 100,
     feeSchedule: new StandardFeeSchedule(
-      { ratePercent: 0, minimumZar: 0 },
-      { ratePercent: 0, minimumZar: 0 },
+      { ratePercent: 0, minimum: 0 },
+      { ratePercent: 0, minimum: 0 },
     ),
   });
   const [sell, b, c] = plan.trades;

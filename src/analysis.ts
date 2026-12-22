@@ -1,20 +1,17 @@
 import { alignHistory, type LookbackYears } from "./alignment.ts";
-import { defaultMarket } from "./market/default.ts";
+import { jseCalendar } from "./market/calendars/jse.ts";
 import { reviewAllocation, type AllocationReview } from "./allocation-review.ts";
-import { checkPricing, type FeeProfileSettings } from "./fees/fee-profile.ts";
+import { checkPricing } from "./fees/fee-profile.ts";
 import type { HistoryResult } from "./history.ts";
 import { buildChartData, type ChartData } from "./charts-data.ts";
+import type { Portfolio } from "./portfolio/types.ts";
 import { hrpDetails } from "./hrp.ts";
 import { buildRisk, type Risk } from "./risk.ts";
 import { StaleHistoryError } from "./stale-history-error.ts";
 import { planTrades, type TradePlanInput } from "./trade-plan.ts";
 import { buildTradeReview, unavailableTradeReview, type TradeReview } from "./trade-review.ts";
 
-export type Holding = { ticker: string; value: number };
-export type Portfolio = FeeProfileSettings & {
-  holdings: Holding[];
-  cashToInvest: number;
-};
+export type { Holding, Portfolio, Wallet } from "./portfolio/types.ts";
 
 export type AnalysisOptions = {
   lookbackYears: LookbackYears;
@@ -34,6 +31,8 @@ export type Analysis = {
   risk: Risk;
   /** Compact series derived from the same aligned history, for the Charts section. */
   charts: ChartData;
+  /** The one currency of the holdings, wallet and trades. */
+  currency: string;
   lookbackYears: LookbackYears;
   startDate: string;
   endDate: string;
@@ -50,6 +49,9 @@ export type HistoryLoader = (
   options: { refresh: boolean; allowStale: boolean; signal: AbortSignal },
 ) => Promise<HistoryResult>;
 
+/** Interim: lifted when analysis converts every series into one home currency. */
+export const MIXED_CURRENCIES = "Mixed currencies need the next update";
+
 const failure = (message: string, offerStaleRetry = false): AnalysisOutcome => ({
   kind: "failure",
   message,
@@ -64,7 +66,7 @@ function tryPlanTrades(input: TradePlanInput) {
     return {
       review: unavailableTradeReview(
         error instanceof Error ? error.message : "Trades could not be planned.",
-        "Review the fee assumptions and cash to invest, then analyse again. The target weights are not a trade recommendation.",
+        "Review the fee assumptions and the wallet, then analyse again. The target weights are not a trade recommendation.",
       ),
       plan: undefined,
     };
@@ -78,10 +80,14 @@ export async function runAnalysis(
 ): Promise<AnalysisOutcome> {
   if (!portfolio.holdings.length)
     return failure("Add at least one supported holding before analysing.");
+  const currencies = new Set([...portfolio.holdings, ...portfolio.wallets].map((x) => x.currency));
+  if (currencies.size !== 1) return failure(MIXED_CURRENCIES);
+  const [currency] = currencies;
   try {
     const pricing = checkPricing(
-      portfolio,
+      portfolio.fees[currency],
       portfolio.holdings.map((holding) => holding.ticker),
+      currency,
     );
     if (!pricing.ok) return failure(pricing.message);
     const holdings = Object.fromEntries(
@@ -96,14 +102,15 @@ export async function runAnalysis(
     const aligned = alignHistory(
       Object.fromEntries(fetched.map(({ ticker, result }) => [ticker, result.series])),
       lookbackYears,
-      { market: defaultMarket, allowStale },
+      { calendar: jseCalendar, allowStale },
     );
     const hrp = hrpDetails(aligned.returns);
     const weights = hrp.weights;
     const planned = tryPlanTrades({
       holdings,
       targetWeights: weights,
-      cashToInvest: portfolio.cashToInvest,
+      currency,
+      cashToInvest: portfolio.wallets[0].amount,
       feeSchedule: pricing.schedule,
     });
     return {
@@ -114,6 +121,7 @@ export async function runAnalysis(
         ...(planned.plan ? { review: reviewAllocation(holdings, weights, planned.plan) } : {}),
         risk: buildRisk(aligned.returns, weights, holdings),
         charts: buildChartData(aligned, weights, holdings, hrp),
+        currency,
         lookbackYears,
         startDate: aligned.startDate,
         endDate: aligned.endDate,

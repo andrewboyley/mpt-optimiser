@@ -40,21 +40,21 @@ function buildStandard({ buyFee, buyMinimum, sellFee, sellMinimum }: FeeProfileS
     };
   return {
     schedule: new StandardFeeSchedule(
-      { ratePercent: buyFee, minimumZar: buyMinimum },
-      { ratePercent: sellFee, minimumZar: sellMinimum },
+      { ratePercent: buyFee, minimum: buyMinimum },
+      { ratePercent: sellFee, minimum: sellMinimum },
     ),
   };
 }
 
 /** Reasons any of these tickers cannot be priced, found before any market-data request. */
-function pricingBlockers(schedule: FeeSchedule, tickers: string[]): string[] {
+function pricingBlockers(schedule: FeeSchedule, tickers: string[], currency: string): string[] {
   const reasons = new Set<string>();
   for (const ticker of tickers)
     for (const side of ["buy", "sell"] as const) {
       const quote = schedule.quote({
         side,
         ticker,
-        currency: "ZAR",
+        currency,
         grossCents: 1,
       });
       if (quote.status === "unavailable") reasons.add(quote.reason);
@@ -63,9 +63,13 @@ function pricingBlockers(schedule: FeeSchedule, tickers: string[]): string[] {
 }
 
 /** Whether the user's Standard rates can price these tickers; if not, why. */
-export function checkPricing(settings: FeeProfileSettings, tickers: string[]): PricingCheck {
+export function checkPricing(
+  settings: FeeProfileSettings,
+  tickers: string[],
+  currency: string,
+): PricingCheck {
   const built = buildStandard(settings);
-  const blockers = "schedule" in built ? pricingBlockers(built.schedule, tickers) : [built.reason];
+  const blockers = "schedule" in built ? pricingBlockers(built.schedule, tickers, currency) : [built.reason];
   if ("schedule" in built && !blockers.length) return { ok: true, schedule: built.schedule };
   return { ok: false, message: blockers.join(" ") };
 }

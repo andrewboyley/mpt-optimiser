@@ -123,12 +123,13 @@ test("a trade whose fee is above 1% is flagged in words, a larger fee than the t
 
 test("every funding figure reconciles with a labelled summary figure", () => {
   const schedule = new StandardFeeSchedule(
-    { ratePercent: 0.5, minimumZar: 300 },
-    { ratePercent: 0.5, minimumZar: 1 },
+    { ratePercent: 0.5, minimum: 300 },
+    { ratePercent: 0.5, minimum: 1 },
   );
   const plan = planTrades({
     holdings: { AAA: 1000, BBB: 10, CCC: 10 },
     targetWeights: { AAA: 0.37, BBB: 0.316, CCC: 0.314 },
+    currency: "ZAR",
     cashToInvest: 300,
     feeSchedule: schedule,
   });

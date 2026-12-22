@@ -2,14 +2,13 @@ import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { runAnalysis, type Portfolio } from "../src/analysis.ts";
 import { StaleHistoryError } from "../src/stale-history-error.ts";
+import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
 
+const fees = { buyFee: 0.4, buyMinimum: 5, sellFee: 0.3, sellMinimum: 4 };
 const portfolio = (): Portfolio => ({
-  holdings: [{ ticker: "AAA", value: 100 }],
-  cashToInvest: 0,
-  buyFee: 0.4,
-  buyMinimum: 5,
-  sellFee: 0.3,
-  sellMinimum: 4,
+  holdings: [{ ticker: "AAA", value: 100, currency: "ZAR" }],
+  wallets: [{ currency: "ZAR", amount: 0 }],
+  fees: { ZAR: fees },
 });
 const options = { lookbackYears: 3 as const, refresh: false, allowStale: false };
 
@@ -69,18 +68,72 @@ test("out-of-range fee settings fail the analysis with a message instead of reje
   const never = async () => {
     throw new Error("history must not be requested");
   };
-  for (const fees of [
+  for (const bad of [
     { buyMinimum: 1e17 },
     { buyFee: 1e308 },
     { sellFee: 100.5 },
     { sellMinimum: Number.POSITIVE_INFINITY },
   ]) {
     const outcome = await runAnalysis(
-      { portfolio: { ...portfolio(), ...fees }, ...options },
+      { portfolio: { ...portfolio(), fees: { ZAR: { ...fees, ...bad } } }, ...options },
       never,
       new AbortController().signal,
     );
-    assert.equal(outcome.kind, "failure", JSON.stringify(fees));
+    assert.equal(outcome.kind, "failure", JSON.stringify(bad));
     assert.match(outcome.kind === "failure" ? outcome.message : "", /fee/i);
   }
+});
+
+const never = async () => {
+  throw new Error("history must not be requested");
+};
+
+test("holdings and wallets in more than one currency stop before any history request", async () => {
+  const usdHolding = { ticker: "AAPL", value: 100, currency: "USD" };
+  const wallets = [
+    { currency: "USD", amount: 5 },
+    { currency: "ZAR", amount: 0 },
+  ];
+  for (const mixed of [
+    { ...portfolio(), holdings: [usdHolding], wallets, fees: { ZAR: fees, USD: fees } },
+    {
+      ...portfolio(),
+      holdings: [usdHolding, { ticker: "BBB", value: 1, currency: "EUR" }],
+      wallets: [{ currency: "USD", amount: 5 }, { currency: "EUR", amount: 0 }],
+      fees: { USD: fees, EUR: fees },
+    },
+  ]) {
+    const outcome = await runAnalysis({ portfolio: mixed, ...options }, never, new AbortController().signal);
+    assert.deepEqual(outcome, {
+      kind: "failure",
+      message: "Mixed currencies need the next update",
+      offerStaleRetry: false,
+    });
+  }
+});
+
+test("an all-USD portfolio with a USD wallet analyses and plans in USD", async () => {
+  const usd = {
+    holdings: [
+      { ticker: "AAA", value: 700, currency: "USD" },
+      { ticker: "BB", value: 300, currency: "USD" },
+    ],
+    wallets: [{ currency: "USD", amount: 50 }],
+    fees: { USD: { buyFee: 0, buyMinimum: 0, sellFee: 0, sellMinimum: 0 } },
+  };
+  const outcome = await runAnalysis(
+    { portfolio: usd, ...options },
+    async (symbol) => ({
+      series: syntheticSeries(symbol, { currency: "USD" }),
+      stale: false,
+      storageAvailable: true,
+    }),
+    new AbortController().signal,
+  );
+  assert.equal(outcome.kind, "success");
+  if (outcome.kind !== "success") return;
+  assert.equal(outcome.analysis.currency, "USD");
+  assert.equal(outcome.analysis.tradeReview.kind === "unavailable", false);
+  const { weights } = outcome.analysis;
+  assert.ok(Math.abs(weights.AAA + weights.BB - 1) < 1e-9);
 });

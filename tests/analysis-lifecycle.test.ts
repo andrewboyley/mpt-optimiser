@@ -5,12 +5,9 @@ import type { Portfolio } from "../src/analysis.ts";
 import { StaleHistoryError } from "../src/stale-history-error.ts";
 
 const portfolio = (): Portfolio => ({
-  holdings: [{ ticker: "AAA", value: 100 }],
-  cashToInvest: 0,
-  buyFee: 0.4,
-  buyMinimum: 5,
-  sellFee: 0.3,
-  sellMinimum: 4,
+  holdings: [{ ticker: "AAA", value: 100, currency: "ZAR" }],
+  wallets: [{ currency: "ZAR", amount: 0 }],
+  fees: { ZAR: { buyFee: 0.4, buyMinimum: 5, sellFee: 0.3, sellMinimum: 4 } },
 });
 const options = { lookbackYears: 3 as const, refresh: false, allowStale: false };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));

@@ -32,10 +32,11 @@ for (const iso of ["2031-03-05T10:00:00Z", "2040-09-14T10:00:00Z"]) {
     await getHistory("A", { fetcher, database, now: Date.now() + 25 * 3_600_000 });
     assert.equal(calls, 2);
 
-    const fee = { ratePercent: 0.25, minimumZar: 0.01 };
+    const fee = { ratePercent: 0.25, minimum: 0.01 };
     const plan = planTrades({
       holdings: { A: 100 },
       targetWeights: { A: 0, B: 1 },
+      currency: "ZAR",
       cashToInvest: 0,
       feeSchedule: new StandardFeeSchedule(fee, fee),
     });

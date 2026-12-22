@@ -70,6 +70,8 @@ export const EXAMPLE_HOLDINGS: Record<ExampleTicker, number> = {
   EEE: 700,
 };
 export const EXAMPLE_CASH = 500;
+/** Made-up amounts, shown in the currency of the reader's first wallet. */
+export const EXAMPLE_CURRENCY = "USD";
 
 export type HelpExample = {
   tickers: readonly ExampleTicker[];
@@ -92,6 +94,7 @@ export function buildHelpExample(): HelpExample {
       sellMinimum: EXAMPLE_FEES.minimum,
     },
     [...tickers],
+    EXAMPLE_CURRENCY,
   );
   if (!pricing.ok) throw new Error(pricing.message);
   return {
@@ -100,6 +103,7 @@ export function buildHelpExample(): HelpExample {
     hrp,
     currentWeights: Object.fromEntries(tickers.map((t) => [t, EXAMPLE_HOLDINGS[t] / total])),
     plan: planTrades({
+      currency: EXAMPLE_CURRENCY,
       holdings: EXAMPLE_HOLDINGS,
       targetWeights: hrp.weights,
       cashToInvest: EXAMPLE_CASH,

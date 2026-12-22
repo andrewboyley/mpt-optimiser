@@ -4,13 +4,14 @@ import { planTrades } from "../src/trade-plan.ts";
 import { buildTradeReview, unavailableTradeReview } from "../src/trade-review.ts";
 import { StandardFeeSchedule, type FeeAssumption } from "../src/fees/standard-fee-schedule.ts";
 
-const fee = (ratePercent: number, minimumZar = 0): FeeAssumption => ({ ratePercent, minimumZar });
+const fee = (ratePercent: number, minimum = 0): FeeAssumption => ({ ratePercent, minimum });
 const schedule = new StandardFeeSchedule(fee(0.5, 1), fee(0.5, 1));
 
 test("a buy funded by planned sales is flagged with the amount drawn from sale proceeds", () => {
   const plan = planTrades({
     holdings: { A: 1000, B: 0 },
     targetWeights: { A: 0.5, B: 0.5 },
+    currency: "ZAR",
     cashToInvest: 0,
     feeSchedule: schedule,
   });
@@ -40,6 +41,7 @@ test("a buy covered by cash to invest has no dependency or settlement note", () 
   const plan = planTrades({
     holdings: { A: 500, B: 500 },
     targetWeights: { A: 0.5, B: 0.5 },
+    currency: "ZAR",
     cashToInvest: 0,
     feeSchedule: schedule,
   });
@@ -47,6 +49,7 @@ test("a buy covered by cash to invest has no dependency or settlement note", () 
     planTrades({
       holdings: { A: 500 },
       targetWeights: { A: 0.5, B: 0.5 },
+      currency: "ZAR",
       cashToInvest: 500,
       feeSchedule: schedule,
     }),
@@ -62,6 +65,7 @@ test("cash to invest is used before sale proceeds when both fund buys", () => {
   const plan = planTrades({
     holdings: { A: 1000, B: 0, C: 0 },
     targetWeights: { A: 0.4, B: 0.3, C: 0.3 },
+    currency: "ZAR",
     cashToInvest: 100,
     feeSchedule: new StandardFeeSchedule(fee(0), fee(0)),
   });
@@ -79,6 +83,7 @@ test("no trades gives an empty review that still reports cash", () => {
     planTrades({
       holdings: { A: 100 },
       targetWeights: { A: 1 },
+      currency: "ZAR",
       cashToInvest: 0,
       feeSchedule: schedule,
     }),
@@ -103,6 +108,7 @@ test("the no-trade rule arrives as finished copy", () => {
     planTrades({
       holdings: { A: 100 },
       targetWeights: { A: 1 },
+      currency: "ZAR",
       cashToInvest: 0,
       feeSchedule: schedule,
     }),

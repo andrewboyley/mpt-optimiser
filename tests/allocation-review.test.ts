@@ -4,7 +4,7 @@ import { planTrades } from "../src/trade-plan.ts";
 import { reviewAllocation } from "../src/allocation-review.ts";
 import { StandardFeeSchedule, type FeeAssumption } from "../src/fees/standard-fee-schedule.ts";
 
-const fee = (ratePercent: number, minimumZar = 0): FeeAssumption => ({ ratePercent, minimumZar });
+const fee = (ratePercent: number, minimum = 0): FeeAssumption => ({ ratePercent, minimum });
 const schedule = new StandardFeeSchedule(fee(0.5, 1), fee(0.5, 1));
 
 const review = (
@@ -15,6 +15,7 @@ const review = (
   const plan = planTrades({
     holdings,
     targetWeights: targets,
+    currency: "ZAR",
     cashToInvest: cash,
     feeSchedule: schedule,
   });

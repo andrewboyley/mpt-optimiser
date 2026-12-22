@@ -1,8 +1,9 @@
-import { defaultMarket } from "./market/default.ts";
 import { FeeUnavailableError, type FeeOrder, type FeeSchedule } from "./fees/fee-schedule.ts";
 import { fromCents as amount, toCents as cents } from "./fees/money.ts";
 
 export type TradePlanInput = {
+  /** The one currency of the holdings, the cash and the fees. */
+  currency: string;
   holdings: Record<string, number>;
   targetWeights: Record<string, number>;
   /** Planned investment budget before net proceeds from recommended sales. */
@@ -13,7 +14,7 @@ export type TradePlanInput = {
 export type Trade = {
   ticker: string;
   side: "buy" | "sell";
-  /** Gross value of the recommended trade, in the market currency. */
+  /** Gross value of the recommended trade, in the plan's currency. */
   grossAmount: number;
   estimatedFeeAmount: number;
   /** Buys are negative cash impact; sells are net proceeds. */
@@ -54,8 +55,8 @@ function validateMoney(value: number, label: string) {
     throw new Error(`${label} must be a finite non-negative amount`);
 }
 
-function feeCents(schedule: FeeSchedule, order: Omit<FeeOrder, "currency">) {
-  const quote = schedule.quote({ ...order, currency: defaultMarket.currency });
+function feeCents(schedule: FeeSchedule, currency: string, order: Omit<FeeOrder, "currency">) {
+  const quote = schedule.quote({ ...order, currency });
   if (quote.status === "unavailable") throw new FeeUnavailableError([quote.reason]);
   return quote.feeCents;
 }
@@ -107,7 +108,7 @@ export function planTrades(input: TradePlanInput): TradePlan {
     const difference = targetValuesCents[ticker] - current;
     if (difference < 0) {
       const gross = Math.min(-difference, current);
-      const fee = feeCents(input.feeSchedule, { side: "sell", ticker, grossCents: gross });
+      const fee = feeCents(input.feeSchedule, input.currency, { side: "sell", ticker, grossCents: gross });
       if (fee >= gross) {
         skipped.push({
           ticker,
@@ -148,13 +149,13 @@ export function planTrades(input: TradePlanInput): TradePlan {
     while (low < high) {
       const mid = Math.ceil((low + high) / 2);
       if (
-        mid + feeCents(input.feeSchedule, { side: "buy", ticker: need.ticker, grossCents: mid }) <=
+        mid + feeCents(input.feeSchedule, input.currency, { side: "buy", ticker: need.ticker, grossCents: mid }) <=
         cashCents
       )
         low = mid;
       else high = mid - 1;
     }
-    const fee = feeCents(input.feeSchedule, { side: "buy", ticker: need.ticker, grossCents: low });
+    const fee = feeCents(input.feeSchedule, input.currency, { side: "buy", ticker: need.ticker, grossCents: low });
     if (low > 0) {
       const cost = low + fee;
       const fromCash = Math.min(cost, ownCashLeft);

@@ -5,8 +5,8 @@ import { toCents } from "./money.ts";
 export type FeeAssumption = {
   /** Percentage of gross trade value (for example, 0.25 means 0.25%). */
   ratePercent: number;
-  /** Minimum fee per trade in ZAR. */
-  minimumZar: number;
+  /** Minimum fee per trade, in the order's currency. */
+  minimum: number;
 };
 
 function validateFee(fee: FeeAssumption, label: string) {
@@ -14,8 +14,8 @@ function validateFee(fee: FeeAssumption, label: string) {
     !fee ||
     !Number.isFinite(fee.ratePercent) ||
     fee.ratePercent < 0 ||
-    !Number.isFinite(fee.minimumZar) ||
-    fee.minimumZar < 0
+    !Number.isFinite(fee.minimum) ||
+    fee.minimum < 0
   ) {
     throw new Error(`${label} fee assumptions must be finite and non-negative`);
   }
@@ -36,7 +36,7 @@ export class StandardFeeSchedule implements FeeSchedule {
     if (grossCents === 0) return { status: "quoted", feeCents: 0 };
     const assumption = side === "buy" ? this.buy : this.sell;
     const feeCents = Math.max(
-      toCents(assumption.minimumZar),
+      toCents(assumption.minimum),
       Math.round((grossCents * assumption.ratePercent) / 100),
     );
     if (!Number.isSafeInteger(feeCents))
