@@ -3,6 +3,9 @@ import type { TradePlan, WalletTotals } from "./trade-plan.ts";
 
 export type TradeReviewRow = {
   id: string;
+  /** The wallet account the trade belongs to; rows are grouped by it. */
+  walletId: string;
+  walletName: string;
   /** Position in the order of placing this wallet's trades, from 1 in each wallet. */
   step: number;
   ticker: string;
@@ -40,7 +43,7 @@ export type PlannedTradeReview = {
   settlementNote?: string;
   /** Present only when a currency's money cannot take its holdings to target. */
   limitedNote?: string;
-  /** The same note split by currency, to sit inside that wallet's section. */
+  /** The same note split by wallet id, to sit inside that wallet's section. */
   limitedNotes: Record<string, string>;
 };
 
@@ -58,8 +61,11 @@ const noTradeMessage = "No trades needed. Your portfolio already matches the tar
 
 /** Presents a plan; the funding attribution is the plan's, not re-derived here. */
 export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
+  const names = new Map(plan.walletTotals.map((w) => [w.id, w.name]));
   const rows = plan.trades.map((trade): TradeReviewRow => ({
-    id: `${trade.side}-${trade.ticker}`,
+    id: `${trade.walletId}-${trade.side}-${trade.ticker}`,
+    walletId: trade.walletId,
+    walletName: names.get(trade.walletId)!,
     step: trade.step,
     ticker: trade.ticker,
     currency: trade.currency,
@@ -78,11 +84,11 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
   const list = (parts: string[]) => parts.join(", ").replace(/, ([^,]*)$/, " and $1");
   const limitedNotes = Object.fromEntries(
     plan.limited.map((l) => {
-      const wallet = plan.walletTotals.find((w) => w.currency === l.currency)!;
+      const wallet = plan.walletTotals.find((w) => w.id === l.walletId)!;
       const where = wallet.salesAmount > 0 ? "wallet and sales" : "wallet";
       return [
-        l.currency,
-        `${l.currency} buys are limited to the ${formatMoney(l.availableAmount, l.currency)} in your ${l.currency} ${where}.`,
+        l.walletId,
+        `${wallet.name} buys are limited to the ${formatMoney(l.availableAmount, l.currency)} in your ${wallet.name} ${where}.`,
       ];
     }),
   );

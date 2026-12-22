@@ -74,16 +74,15 @@
               [...doc().querySelectorAll("td")].some((c) => c.textContent.trim() === "STX40.JO"),
             "STX40.JO should be added",
           );
-          await set("ZAR wallet", "25");
-          await click("Fees");
+          await set("Cash to invest (ZAR)", "25");
           await set("Buy fee (%)", "0.25");
           await set("Buy minimum fee (ZAR)", "0.50");
           await set("Sell fee (%)", "0.40");
           await set("Sell minimum fee (ZAR)", "1.00");
           const saved = JSON.parse(frame.contentWindow.localStorage.getItem("portfolio"));
-          const zar = saved.fees.ZAR;
+          const zar = saved.wallets[0].fees;
           assert(
-            saved.holdings.length === 2 &&
+            saved.wallets[0].holdings.length === 2 &&
               zar.buyFee === 0.25 &&
               zar.buyMinimum === 0.5 &&
               zar.sellFee === 0.4 &&
@@ -160,9 +159,9 @@
             `an unconfirmed symbol should fail the add with a clear message: ${doc().body.textContent.slice(-300)}`,
           );
           assert(
-            !JSON.parse(frame.contentWindow.localStorage.getItem("portfolio")).holdings.some(
-              (h) => h.ticker === "UNKNOWN",
-            ),
+            !JSON.parse(
+              frame.contentWindow.localStorage.getItem("portfolio"),
+            ).wallets[0].holdings.some((h) => h.ticker === "UNKNOWN"),
             "an unconfirmed symbol is not saved",
           );
 

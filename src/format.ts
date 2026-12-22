@@ -12,3 +12,7 @@ export const formatWeight = (weight: number) => `${(weight * 100).toFixed(2)}%`;
 /** Display money: the browser's currency format with that currency's own decimals. */
 export const formatMoney = (amount: number, currency: string) =>
   new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(amount);
+
+/** "TFSA wallet (ZAR)", or just "USD wallet" when the name is the currency code. */
+export const walletLabel = (name: string, currency: string) =>
+  name === currency ? `${name} wallet` : `${name} wallet (${currency})`;

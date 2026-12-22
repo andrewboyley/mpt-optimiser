@@ -68,7 +68,7 @@ try {
     await shot(page, `${width}-empty`);
     await assertAAA(page, `${width}px empty`);
 
-    for (const name of ["Import holdings CSV", "Export holdings CSV", "Holdings actions"]) {
+    for (const name of ["Import holdings CSV", "Export holdings CSV"]) {
       const box = await page
         .locator("button, a, label.bx--btn")
         .filter({ hasText: name })
@@ -97,7 +97,7 @@ try {
     assert.ok(await page.getByText("Add a holding to analyse.").isVisible());
 
     // Validation: invalid input shows an alert beside the field and keeps the stored value.
-    const cash = page.getByLabel("ZAR wallet");
+    const cash = page.getByLabel("Cash to invest (ZAR)");
     await cash.fill("-5");
     await page.getByRole("alert").filter({ hasText: "non-negative" }).waitFor();
     assert.equal(await cash.getAttribute("aria-invalid"), "true");
@@ -114,8 +114,6 @@ try {
     await page.getByText("Enter a symbol").waitFor();
     await shot(page, `${width}-ticker-error`);
     await assertAAA(page, `${width}px ticker-error`);
-
-    await page.getByRole("button", { name: "Fees", exact: true }).click();
     for (const label of [
       "Buy fee (%)",
       "Buy minimum fee (ZAR)",
@@ -167,7 +165,7 @@ try {
     await page.keyboard.press("Tab");
     assert.match(await page.evaluate(() => document.activeElement.textContent), /Skip to main/);
     const seen = new Set();
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 60; i++) {
       await page.keyboard.press("Tab");
       seen.add(
         await page.evaluate(
@@ -178,16 +176,16 @@ try {
         ),
       );
     }
-    for (const name of ["wallet-ZAR", "holding-ticker", "analysis-window"])
+    for (const name of [
+      "name-wallet-ZAR",
+      "walletAmount-wallet-ZAR",
+      "ticker-wallet-ZAR",
+      "analysis-window",
+    ])
       assert.ok(seen.has(name), `Tab reaches ${name}`);
     assert.ok(seen.has("Import holdings CSV"), "Tab reaches CSV import");
-    assert.ok(
-      [...seen].some((id) => /-button$/.test(id)),
-      "Tab reaches the fees toggle",
-    );
-    assert.ok(seen.has("Holdings actions"), "Tab reaches the holdings menu");
-    await page.getByRole("button", { name: "Fees", exact: true }).click();
-    await page.getByLabel("Buy fee (%)").waitFor();
+    assert.ok(seen.has("buyFee-wallet-ZAR"), "Tab reaches the fees inside the card");
+    assert.ok(seen.has("Add wallet"), "Tab reaches Add wallet");
     await page.getByLabel("Symbol").focus();
     const outline = await page
       .getByLabel("Symbol")

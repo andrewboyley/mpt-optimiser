@@ -67,11 +67,11 @@ export function amountShare(amount: number, largest: number) {
   return largest > 0 ? clampPct((amount / largest) * 100) : 0;
 }
 
-/** Largest gross trade per currency; sizes only compare within one currency. */
-export function largestByCurrency(rows: TradeReviewRow[]) {
+/** Largest gross trade per wallet; sizes only compare within one wallet's currency. */
+export function largestByWallet(rows: TradeReviewRow[]) {
   const largest: Record<string, number> = {};
   for (const row of rows)
-    largest[row.currency] = Math.max(largest[row.currency] ?? 0, row.grossAmount);
+    largest[row.walletId] = Math.max(largest[row.walletId] ?? 0, row.grossAmount);
   return largest;
 }
 

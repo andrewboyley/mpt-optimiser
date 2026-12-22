@@ -69,6 +69,9 @@ test("the scale is the largest weight and amounts are relative to the largest tr
 
 const buy = (grossAmount: number, fee: number, fundedBySalesAmount: number): TradeReviewRow => ({
   id: "b",
+  walletId: "w",
+  walletName: "W",
+  step: 1,
   ticker: "B",
   currency: "XTS",
   side: "buy",

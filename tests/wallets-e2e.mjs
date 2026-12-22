@@ -3,10 +3,13 @@ import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
 import { assertAAA } from "./contrast.mjs";
+import { addInCard, card } from "./fixtures/cards.mjs";
 import { historyMeta } from "./fixtures/history-meta.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
 
-// Wallets, per-currency fees, a ZAR wallet with a USD holding analysing in the home currency and legacy migration. Needs the Vite server.
+// Wallet account cards: holdings added inside a card, a currency mismatch offering a USD wallet, two
+// wallets in one currency with separate trade groups, both migrations, 320px fit and no external
+// requests. Needs the Vite server.
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4179";
 const systemChromium = spawnSync("which", ["chromium"], { encoding: "utf8" }).stdout.trim();
 const browser = await chromium.launch({
@@ -15,7 +18,13 @@ const browser = await chromium.launch({
 });
 
 // Hand-written provider answers: the currency each symbol reports.
-const currencies = { AAPL: "USD", MSFT: "USD", "NPN.JO": "ZAR", BTC_NOT: "USD" };
+const currencies = {
+  AAPL: "USD",
+  MSFT: "USD",
+  "NPN.JO": "ZAR",
+  "STX40.JO": "ZAR",
+  "SBK.JO": "ZAR",
+};
 
 async function openApp(width, { seed } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 900 } });
@@ -67,123 +76,258 @@ async function openApp(width, { seed } = {}) {
   return { context, page, history, external };
 }
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("portfolio")));
-const add = async (page, symbol, value) => {
-  await page.getByLabel("Symbol").fill(symbol);
-  await page.getByLabel("Value", { exact: true }).fill(value);
-  await page.getByRole("button", { name: "Add holding" }).click();
-};
+const noOverflow = (page, label) =>
+  page
+    .evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+    .then((fits) => assert.ok(fits, `no horizontal overflow: ${label}`));
+const zeroFees = { buyFee: 0, buyMinimum: 0, sellFee: 0, sellMinimum: 0 };
 
 try {
   for (const width of [320, 390, 1440]) {
-    // A new portfolio: one empty default wallet and no external requests.
+    // A new portfolio is one empty card; it fits, passes contrast and cannot be removed.
     {
       const { context, page, external } = await openApp(width);
-      assert.equal(await page.getByLabel("ZAR wallet").inputValue(), "0");
+      const zar = card(page);
+      await zar.waitFor();
+      assert.equal(await zar.getByLabel("Cash to invest (ZAR)").inputValue(), "0");
+      assert.equal(await zar.getByLabel("Wallet name").inputValue(), "ZAR");
+      assert.equal(await zar.getByLabel("Buy fee (%)").inputValue(), "0");
       assert.equal(
-        await page.getByRole("button", { name: "Remove ZAR wallet" }).isDisabled(),
+        await zar.getByRole("button", { name: /^ZAR wallet stays/ }).isDisabled(),
         true,
         "the last wallet cannot be removed",
       );
-      assert.ok(
-        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-        `no overflow at ${width}px`,
+      // One heading per card, in order: page h1, section h2, card h3, its parts h4.
+      assert.deepEqual(
+        await page.evaluate(() =>
+          [...document.querySelectorAll("main h1, main h2, main h3, main h4")].map(
+            (h) => h.tagName,
+          ),
+        ),
+        ["H1", "H2", "H3", "H4", "H2"],
       );
-      await assertAAA(page, `${width}px wallets`);
+      // 44px targets inside the card, and no sideways scroll.
+      for (const control of await zar.locator("input, button").all()) {
+        if (!(await control.isVisible())) continue;
+        const box = await control.boundingBox();
+        assert.ok(box.height >= 44 - 0.5, `44px target: ${box.height}`);
+      }
+      await noOverflow(page, `new portfolio at ${width}`);
+      await assertAAA(page, `${width}px new wallet card`);
+      assert.deepEqual(external, [], "no external requests");
+      await context.close();
+    }
+
+    // A holding is added inside a card and belongs to it, with the card's own currency.
+    {
+      const { context, page, history } = await openApp(width);
+      await addInCard(page, "npn.jo", "1234.5");
+      await card(page).getByRole("cell", { name: "NPN.JO", exact: true }).waitFor();
+      await card(page).getByRole("cell", { name: "ZAR 1,234.50" }).waitFor();
+      assert.deepEqual(history, ["NPN.JO"]);
+      const record = await saved(page);
+      assert.equal(record.wallets.length, 1, "no wallet was created for it");
+      assert.deepEqual(
+        record.wallets[0].holdings.map((h) => [h.ticker, h.currency, h.exchange, h.type]),
+        [["NPN.JO", "ZAR", "Test Exchange", "EQUITY"]],
+      );
+      assert.equal(await page.getByLabel("Symbol").count(), 1, "one search per card");
+      assert.equal(
+        await card(page)
+          .getByRole("button", { name: /^ZAR wallet stays/ })
+          .isDisabled(),
+        true,
+        "a wallet with holdings cannot be removed",
+      );
+      await noOverflow(page, `holding added at ${width}`);
+      await assertAAA(page, `${width}px card with a holding`);
+      await context.close();
+    }
+
+    // A currency mismatch is refused, then one action creates a USD wallet and adds it there.
+    {
+      const { context, page, external } = await openApp(width);
+      await addInCard(page, "aapl", "50");
+      const alert = card(page).getByRole("alert");
+      await alert.getByText("AAPL trades in USD. Add it to a USD wallet.").waitFor();
+      assert.equal(
+        (await saved(page))?.wallets?.length ?? 1,
+        1,
+        "no wallet is created by the refusal",
+      );
+      await assertAAA(page, `${width}px mismatch`);
+      await noOverflow(page, `mismatch at ${width}`);
+      await card(page).getByRole("button", { name: "Create a USD wallet and add AAPL" }).click();
+      const usd = card(page, "USD wallet");
+      await usd.getByRole("cell", { name: "AAPL", exact: true }).waitFor();
+      await usd.getByRole("cell", { name: "US$50.00" }).waitFor();
+      const usdId = (await saved(page)).wallets[1].id;
+      assert.equal(
+        await page.evaluate(() => document.activeElement?.id),
+        `card-heading-${usdId}`,
+        "focus moves to the USD card",
+      );
+      assert.deepEqual(
+        (await saved(page)).wallets.map((w) => [w.name, w.currency, w.holdings.length]),
+        [
+          ["ZAR", "ZAR", 0],
+          ["USD", "USD", 1],
+        ],
+      );
+
+      // A second USD symbol typed into the ZAR card offers the existing USD wallet, and focuses it.
+      await addInCard(page, "msft", "20");
+      await card(page).getByRole("button", { name: "Add MSFT to USD" }).click();
+      await usd.getByRole("cell", { name: "MSFT", exact: true }).waitFor();
+      assert.equal((await saved(page)).wallets.length, 2, "the existing wallet was used");
+      await noOverflow(page, `after moving at ${width}`);
       assert.deepEqual(external, []);
       await context.close();
     }
 
-    // A holding in a new currency adds a locked wallet and fees for it; the add loads its currency.
+    // Two ZAR wallets stay separate: their own holdings, cash and fees, and separate trade groups.
     {
-      const { context, page, history } = await openApp(width);
-      await add(page, "aapl", "1234.5");
-      await page.getByRole("cell", { name: "AAPL", exact: true }).waitFor();
-      await page.getByRole("cell", { name: "US$1,234.50" }).waitFor();
-      assert.deepEqual(history, ["AAPL"]);
-      await page.getByLabel("USD wallet").waitFor();
-      assert.equal(
-        await page.getByRole("button", { name: "USD wallet stays while USD is held" }).isDisabled(),
-        true,
-      );
-      await page.getByRole("button", { name: "Fees", exact: true }).click();
-      await page.getByText("USD rates").waitFor();
-      await page.getByLabel("Buy minimum fee (USD)").fill("1.5");
-      const record = await saved(page);
-      assert.equal(record.fees.USD.buyMinimum, 1.5);
-      assert.equal(record.fees.ZAR.buyMinimum, 0);
+      const seed = {
+        homeCurrency: "ZAR",
+        wallets: [
+          {
+            id: "a",
+            name: "ZAR",
+            currency: "ZAR",
+            amount: 0,
+            fees: zeroFees,
+            holdings: [{ ticker: "NPN.JO", value: 1000, currency: "ZAR" }],
+          },
+          {
+            id: "b",
+            name: "TFSA",
+            currency: "ZAR",
+            amount: 400,
+            fees: zeroFees,
+            holdings: [{ ticker: "STX40.JO", value: 100, currency: "ZAR" }],
+          },
+        ],
+      };
+      const { context, page, external } = await openApp(width, { seed });
+      const main = card(page);
+      const tfsa = card(page, "TFSA wallet (ZAR)");
+      await main.getByRole("cell", { name: "NPN.JO", exact: true }).waitFor();
+      await tfsa.getByRole("cell", { name: "STX40.JO", exact: true }).waitFor();
+      assert.equal(await main.getByRole("cell", { name: "STX40.JO" }).count(), 0);
+      assert.equal(await tfsa.getByRole("cell", { name: "NPN.JO" }).count(), 0);
+      // Own fees: editing one wallet's buy fee leaves the other's alone.
+      await tfsa.getByLabel("Buy fee (%)").fill("0.5");
       assert.deepEqual(
-        record.holdings.map((h) => [h.ticker, h.currency, h.exchange, h.type]),
-        [["AAPL", "USD", "Test Exchange", "EQUITY"]],
+        (await saved(page)).wallets.map((w) => w.fees.buyFee),
+        [0, 0.5],
       );
+      // Duplicate names are refused whatever the case, and the saved name stays.
+      await tfsa.getByLabel("Wallet name").fill("zar");
+      await tfsa.getByLabel("Wallet name").blur();
+      await tfsa.getByText("There is already a wallet named zar.").waitFor();
+      assert.equal((await saved(page)).wallets[1].name, "TFSA");
+      await tfsa.getByLabel("Wallet name").fill("TFSA");
+      await tfsa.getByLabel("Wallet name").blur();
+      await noOverflow(page, `two ZAR cards at ${width}`);
+      await assertAAA(page, `${width}px two ZAR cards`);
 
-      // The ZAR wallet and the USD holding analyse in the ZAR home currency.
-      history.length = 0;
       await page.getByRole("button", { name: "Analyse portfolio" }).click();
       await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
-      await page.getByText("Home currency: ZAR").waitFor();
-      await page.getByRole("heading", { name: "Proposed trades" }).waitFor();
-
-      // Removing the unused ZAR wallet leaves one currency, and analysis runs.
-      await page.getByRole("button", { name: "Remove ZAR wallet" }).click();
-      await add(page, "msft", "500");
-      await page.getByRole("cell", { name: "MSFT", exact: true }).waitFor();
-      await page.getByRole("button", { name: "Analyse portfolio" }).click();
-      await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
-      await page.getByRole("heading", { name: "Proposed trades (USD)" }).waitFor();
-      await assertAAA(page, `${width}px usd results`);
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const region = page.getByRole("region", { name: "Proposed trades" });
+      await region.waitFor();
+      // Two trade groups of the same currency, headed by wallet name, each with its steps from 1.
+      const headings = await region.getByRole("heading", { level: 4 }).allInnerTexts();
+      assert.deepEqual([...headings].sort(), ["TFSA wallet (ZAR)", "ZAR wallet"]);
+      for (const name of ["ZAR", "TFSA"]) {
+        const rows = region.getByRole("table", { name: `${name} trades` }).locator("tbody tr");
+        assert.match(await rows.first().innerText(), /^1\s/, `${name} steps start at 1`);
+      }
+      assert.deepEqual(external, []);
       await context.close();
     }
 
-    // Wallets: pick a currency from the list, remove an unused one; the list has no crypto.
-    {
-      const { context, page } = await openApp(width);
-      const input = page.getByRole("combobox", { name: "Add a wallet" });
-      await input.fill("eur");
-      await page.getByRole("option", { name: /EUR — Euro/ }).click();
-      await page.getByRole("button", { name: "Add wallet" }).click();
-      await page.getByLabel("EUR wallet").waitFor();
-      await input.fill("EUR");
-      assert.equal(
-        await page.getByRole("option", { name: /EUR — / }).count(),
-        0,
-        "no duplicate wallets",
-      );
-      await input.fill("BTC");
-      assert.equal(
-        await page.getByRole("option", { name: /BTC/ }).count(),
-        0,
-        "crypto is not offered",
-      );
-      await page.getByRole("button", { name: "Remove EUR wallet" }).click();
-      assert.equal(await page.getByLabel("EUR wallet").count(), 0);
-      assert.deepEqual((await saved(page)).wallets, [{ currency: "ZAR", amount: 0 }]);
-      await context.close();
-    }
-
-    // An unconfirmed symbol fails the add with a clear message and saves nothing.
-    {
-      const { context, page } = await openApp(width);
-      await add(page, "NOPE", "5");
-      await page.getByText(/NOPE was not found/).waitFor();
-      assert.equal((await saved(page))?.holdings?.length ?? 0, 0);
-      await context.close();
-    }
-
-    // An earlier saved record is JSE data: .JO symbols, ZAR, the cash as the ZAR wallet and the fees as ZAR fees.
+    // Both migrations, loaded through the real app.
     {
       const { context, page } = await openApp(width, {
         seed: { holdings: [{ ticker: "NPN", value: 7 }], cashToInvest: 40, buyFee: 0.25 },
       });
-      await page.getByRole("cell", { name: "NPN.JO", exact: true }).waitFor();
-      assert.equal(await page.getByLabel("ZAR wallet").inputValue(), "40");
-      await page.getByRole("button", { name: "Fees", exact: true }).click();
-      assert.equal(await page.getByLabel("Buy fee (%)").inputValue(), "0.25");
+      await card(page).getByRole("cell", { name: "NPN.JO", exact: true }).waitFor();
+      assert.equal(await card(page).getByLabel("Cash to invest (ZAR)").inputValue(), "40");
+      assert.equal(await card(page).getByLabel("Buy fee (%)").inputValue(), "0.25");
+      await context.close();
+    }
+    {
+      // The previous shape: wallets per currency, top-level holdings with currencies, fees per currency.
+      const { context, page } = await openApp(width, {
+        seed: {
+          holdings: [
+            { ticker: "NPN.JO", value: 7, currency: "ZAR" },
+            { ticker: "AAPL", value: 9, currency: "USD" },
+          ],
+          wallets: [
+            { currency: "ZAR", amount: 40 },
+            { currency: "USD", amount: 3 },
+          ],
+          fees: {
+            ZAR: { buyFee: 0.5, buyMinimum: 1, sellFee: 0.5, sellMinimum: 1 },
+            USD: { buyFee: 0.1, buyMinimum: 2, sellFee: 0.1, sellMinimum: 2 },
+          },
+        },
+      });
+      await card(page).getByRole("cell", { name: "NPN.JO", exact: true }).waitFor();
+      await card(page, "USD wallet").getByRole("cell", { name: "AAPL", exact: true }).waitFor();
+      assert.equal(
+        await card(page, "USD wallet").getByLabel("Cash to invest (USD)").inputValue(),
+        "3",
+      );
+      assert.equal(
+        await card(page, "USD wallet").getByLabel("Buy minimum fee (USD)").inputValue(),
+        "2",
+      );
+      assert.equal(await card(page).getByLabel("Buy fee (%)").inputValue(), "0.5");
+      // Saving an edit writes the current shape: no top-level holdings or fees.
+      await card(page).getByLabel("Cash to invest (ZAR)").fill("41");
+      const record = await saved(page);
+      assert.deepEqual(Object.keys(record).sort(), ["homeCurrency", "wallets"]);
+      assert.deepEqual(
+        record.wallets.map((w) => [w.name, w.amount, w.holdings.length]),
+        [
+          ["ZAR", 41, 1],
+          ["USD", 3, 1],
+        ],
+      );
+      await context.close();
+    }
+
+    // Add a named wallet, remove an empty one; the currency list has no crypto.
+    {
+      const { context, page } = await openApp(width);
+      await page.getByLabel("New wallet name").fill("TFSA");
+      const input = page.getByRole("combobox", { name: "Currency" });
+      await input.fill("BTC");
+      assert.equal(await page.getByRole("option", { name: /BTC/ }).count(), 0, "no crypto");
+      await input.fill("zar");
+      await page.getByRole("option", { name: /ZAR — / }).click();
+      await page.getByRole("button", { name: "Add wallet" }).click();
+      await card(page, "TFSA wallet (ZAR)").waitFor();
+      await page.getByLabel("New wallet name").fill("tfsa");
+      await input.fill("zar");
+      await page.getByRole("option", { name: /ZAR — / }).click();
+      await page.getByRole("button", { name: "Add wallet" }).click();
+      await page.getByText("There is already a wallet named tfsa.").waitFor();
+      await card(page, "TFSA wallet (ZAR)")
+        .getByRole("button", { name: "Remove TFSA wallet" })
+        .click();
+      assert.equal(await page.getByRole("region", { name: "TFSA wallet (ZAR)" }).count(), 0);
+      assert.deepEqual(
+        (await saved(page)).wallets.map((w) => w.name),
+        ["ZAR"],
+      );
       await context.close();
     }
   }
   console.log(
-    "PASS wallets at 320/390/1440: default and auto wallets, per-currency fees, ZAR wallet with a USD holding analysing in ZAR, USD-only analysis, crypto refused, legacy migration, no external requests",
+    "PASS wallet cards at 320/390/1440: add inside a card, currency mismatch offers a USD wallet, two ZAR wallets with separate trade groups, both migrations, no overflow, AAA, no external requests",
   );
 } finally {
   await browser.close();

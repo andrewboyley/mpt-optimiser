@@ -1,14 +1,5 @@
 <script lang="ts">
-  import {
-    Button,
-    DataTable,
-    Modal,
-    TextInput,
-    Toolbar,
-    ToolbarContent,
-    ToolbarMenu,
-    ToolbarMenuItem,
-  } from "carbon-components-svelte";
+  import { Button, DataTable, TextInput } from "carbon-components-svelte";
   import Close from "carbon-components-svelte/src/icons/Close.svelte";
   import Edit from "carbon-components-svelte/src/icons/Edit.svelte";
   import { tick } from "svelte";
@@ -16,17 +7,19 @@
   import { formatMoney } from "../format";
   import { AMOUNT_HINT, parseAmount } from "../portfolio";
 
+  /** Names the wallet in every control, because several wallets can hold the same symbol. */
+  export let walletId: string;
+  export let walletName: string;
   export let holdings: Holding[];
   /** Returns true when the new value was accepted and saved. */
   export let onUpdate: (ticker: string, value: number | null) => boolean;
   export let onRemove: (ticker: string) => void;
-  export let onClear: () => void;
 
   let editing: string | undefined;
   let draft = "";
   let error = "";
   let input: HTMLInputElement | null = null;
-  let confirmClear = false;
+  const buttonId = (ticker: string) => `edit-button-${walletId}-${ticker}`;
 
   async function edit(holding: Holding) {
     editing = holding.ticker;
@@ -40,9 +33,9 @@
     const ticker = editing;
     editing = undefined;
     error = "";
-    if (!restoreFocus) return;
+    if (!restoreFocus || !ticker) return;
     await tick();
-    document.getElementById(`edit-button-${ticker}`)?.focus();
+    document.getElementById(buttonId(ticker))?.focus();
   }
   function commit(viaKeyboard = false) {
     if (!editing) return;
@@ -58,90 +51,68 @@
   }
 </script>
 
-<DataTable
-  size="lg"
-  headers={[
-    { key: "ticker", value: "Symbol" },
-    { key: "currency", value: "Currency" },
-    { key: "value", value: "Value" },
-    { key: "actions", empty: true },
-  ]}
-  rows={holdings.map((holding) => ({ id: holding.ticker, ...holding }))}
->
-  <Toolbar size="sm">
-    <ToolbarContent>
-      <ToolbarMenu iconDescription="Holdings actions">
-        <ToolbarMenuItem danger disabled={!holdings.length} on:click={() => (confirmClear = true)}
-          >Clear all holdings</ToolbarMenuItem
-        >
-      </ToolbarMenu>
-    </ToolbarContent>
-  </Toolbar>
-  <svelte:fragment slot="cell" let:row let:cell>
-    {#if cell.key === "value"}
-      {#if editing === row.id}
-        <TextInput
-          id="edit-{row.id}"
-          size="sm"
-          inputmode="decimal"
-          autocomplete="off"
-          hideLabel
-          labelText="Value of {row.id}"
-          bind:value={draft}
-          bind:ref={input}
-          invalid={!!error}
-          invalidText={error}
-          on:keydown={keydown}
-          on:blur={() => commit()}
-        />
+{#if holdings.length}
+  <DataTable
+    size="lg"
+    headers={[
+      { key: "ticker", value: "Symbol" },
+      { key: "value", value: "Value" },
+      { key: "actions", empty: true },
+    ]}
+    rows={holdings.map((holding) => ({ id: holding.ticker, ...holding }))}
+  >
+    <svelte:fragment slot="cell" let:row let:cell>
+      {#if cell.key === "ticker"}
+        {row.id}
+      {:else if cell.key === "value"}
+        {#if editing === row.id}
+          <TextInput
+            id="edit-{walletId}-{row.id}"
+            size="sm"
+            inputmode="decimal"
+            autocomplete="off"
+            hideLabel
+            labelText="Value of {row.id} in {walletName}"
+            bind:value={draft}
+            bind:ref={input}
+            invalid={!!error}
+            invalidText={error}
+            on:keydown={keydown}
+            on:blur={() => commit()}
+          />
+        {:else}
+          <span class="numeric">{formatMoney(Number(cell.value), row.currency)}</span>
+        {/if}
+      {:else if cell.key === "actions"}
+        <div class="actions">
+          <Button
+            kind="ghost"
+            size="field"
+            class="row-action"
+            icon={Edit}
+            id={buttonId(row.id)}
+            iconDescription="Edit {row.id} value in {walletName}"
+            tooltipPosition="left"
+            on:click={() => edit(row)}
+          />
+          <Button
+            kind="ghost"
+            size="field"
+            class="row-action"
+            icon={Close}
+            iconDescription="Remove {row.id} from {walletName}"
+            tooltipPosition="left"
+            on:click={() => onRemove(row.id)}
+          />
+        </div>
       {:else}
-        <span class="numeric">{formatMoney(Number(cell.value), row.currency)}</span>
+        {cell.value}
       {/if}
-    {:else if cell.key === "actions"}
-      <div class="actions">
-        <Button
-          kind="ghost"
-          size="field"
-          class="row-action"
-          icon={Edit}
-          id="edit-button-{row.id}"
-          iconDescription="Edit {row.id} value"
-          tooltipPosition="left"
-          on:click={() => edit(row)}
-        />
-        <Button
-          kind="ghost"
-          size="field"
-          class="row-action"
-          icon={Close}
-          iconDescription="Remove {row.id}"
-          tooltipPosition="left"
-          on:click={() => onRemove(row.id)}
-        />
-      </div>
-    {:else}
-      {cell.value}
-    {/if}
-  </svelte:fragment>
-</DataTable>
-{#if !holdings.length}
+    </svelte:fragment>
+  </DataTable>
+{:else}
   <p class="bx--type-body-01 empty">No holdings yet.</p>
 {/if}
-<Modal
-  danger
-  size="xs"
-  bind:open={confirmClear}
-  modalHeading="Clear all holdings?"
-  primaryButtonText="Clear all"
-  secondaryButtonText="Cancel"
-  on:click:button--secondary={() => (confirmClear = false)}
-  on:submit={() => {
-    confirmClear = false;
-    onClear();
-  }}
->
-  <p>Wallets and fee settings are kept.</p>
-</Modal>
 
 <style>
   .numeric {
@@ -167,7 +138,7 @@
     }
   }
   .empty {
-    margin-block-start: var(--cds-spacing-04);
+    margin-block: var(--cds-spacing-03) var(--cds-spacing-05);
     color: var(--cds-text-secondary);
   }
 </style>

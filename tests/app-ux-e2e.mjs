@@ -75,7 +75,7 @@ try {
       await page.getByLabel("Value", { exact: true }).fill("1234,50");
       await page.getByRole("button", { name: "Add holding" }).click();
       await page.getByRole("cell", { name: "STX40.JO", exact: true }).waitFor();
-      assert.deepEqual((await saved(page)).holdings, [
+      assert.deepEqual((await saved(page)).wallets[0].holdings, [
         {
           ticker: "STX40.JO",
           value: 1234.5,
@@ -92,10 +92,14 @@ try {
         await page.getByLabel("Value", { exact: true }).getAttribute("aria-invalid"),
         "true",
       );
-      assert.equal((await saved(page)).holdings.length, 1, "ambiguous amount is not saved");
-      assert.match(await active(page), /holding-value/, "focus moves to the bad field");
+      assert.equal(
+        (await saved(page)).wallets[0].holdings.length,
+        1,
+        "ambiguous amount is not saved",
+      );
+      assert.match(await active(page), /value-wallet-ZAR/, "focus moves to the bad field");
       await shot(page, `${width}-comma-entry`);
-      await page.getByLabel("ZAR wallet").fill("20 000,5");
+      await page.getByLabel("Cash to invest (ZAR)").fill("20 000,5");
       assert.equal((await saved(page)).wallets[0].amount, 20000.5);
       await context.close();
     }
@@ -106,8 +110,12 @@ try {
         { width, height: 900 },
         { seed: savedRecord(holdings, { amount: 100, fees: zero }) },
       );
-      await page.getByRole("button", { name: "Fees", exact: true }).click();
-      for (const id of ["buyFee-ZAR", "buyMinimum-ZAR", "sellFee-ZAR", "sellMinimum-ZAR"])
+      for (const id of [
+        "buyFee-wallet-ZAR",
+        "buyMinimum-wallet-ZAR",
+        "sellFee-wallet-ZAR",
+        "sellMinimum-wallet-ZAR",
+      ])
         assert.equal(await page.locator(`#${id}`).inputValue(), "0", id);
       await page.getByRole("button", { name: "Analyse portfolio" }).click();
       await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
@@ -118,9 +126,9 @@ try {
       assert.ok(calls.length > 0, "analysis ran without any fee input");
       await shot(page, `${width}-default-fees`);
       await page.getByLabel("Buy fee (%)").fill("");
-      assert.equal((await saved(page)).fees.ZAR.buyFee, 0, "an empty fee field saves 0");
+      assert.equal((await saved(page)).wallets[0].fees.buyFee, 0, "an empty fee field saves 0");
       await page.getByLabel("Buy fee (%)").fill("0,5");
-      assert.equal((await saved(page)).fees.ZAR.buyFee, 0.5);
+      assert.equal((await saved(page)).wallets[0].fees.buyFee, 0.5);
       await context.close();
     }
 
@@ -181,15 +189,15 @@ try {
       await edit.click();
       await page.getByLabel("Value of AAA").fill("250,5");
       await page.keyboard.press("Enter");
-      assert.match(await active(page), /edit-button-AAA/, "edit commit returns to Edit");
-      assert.equal((await saved(page)).holdings[0].value, 250.5);
+      assert.match(await active(page), /edit-button-wallet-ZAR-AAA/, "edit commit returns to Edit");
+      assert.equal((await saved(page)).wallets[0].holdings[0].value, 250.5);
       await shot(page, `${width}-after-edit`);
       await remove.click();
-      await page.getByText("Removed AAA.").waitFor();
+      await page.getByText("Removed AAA from ZAR.").waitFor();
       assert.match(await active(page), /Undo/, "remove puts focus on Undo");
       await page.keyboard.press("Enter");
       assert.deepEqual(
-        (await saved(page)).holdings.map((h) => h.ticker),
+        (await saved(page)).wallets[0].holdings.map((h) => h.ticker),
         ["AAA", "BBB", "CCC"],
         "Enter on Undo restores and deletes nothing else",
       );
@@ -209,13 +217,17 @@ try {
         .setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
     await upload("a.csv", "Ticker;Value (ZAR)\r\nSTX40.JO;1234,50\r\n\r\nNPN;10\r\n\r\n");
     await page.getByText("Holdings imported.").waitFor();
-    assert.deepEqual((await saved(page)).holdings, [
+    assert.deepEqual((await saved(page)).wallets[0].holdings, [
       { ticker: "STX40.JO", value: 1234.5, currency: "ZAR" },
       { ticker: "NPN.JO", value: 10, currency: "ZAR" },
     ]);
     await upload("b.csv", "ticker,value\nAAA,R8000\n");
     await page.getByText(/Row 2: "R8000" is not a valid value/).waitFor();
-    assert.equal((await saved(page)).holdings.length, 2, "failed import changes nothing");
+    assert.equal(
+      (await saved(page)).wallets[0].holdings.length,
+      2,
+      "failed import changes nothing",
+    );
     await context.close();
   }
   console.log(

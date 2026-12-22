@@ -14,13 +14,13 @@
   import ArrowUp from "carbon-components-svelte/src/icons/ArrowUp.svelte";
   import Download from "carbon-components-svelte/src/icons/Download.svelte";
   import type { AllocationReview } from "../allocation-review.ts";
-  import { formatMoney } from "../format.ts";
+  import { formatMoney, walletLabel } from "../format.ts";
   import { tradesCsv, tradesText } from "../trade-export.ts";
   import type { TradeReview, TradeReviewRow } from "../trade-review.ts";
   import {
     amountShare,
     feeFlag,
-    largestByCurrency,
+    largestByWallet,
     signedAmount,
     weightBar,
     weightScale,
@@ -36,13 +36,13 @@
   export let allocation: AllocationReview | undefined = undefined;
   export let heading: HTMLElement | undefined = undefined;
 
-  $: largest = review.kind === "ready" ? largestByCurrency(review.rows) : {};
+  $: largest = review.kind === "ready" ? largestByWallet(review.rows) : {};
   $: groups =
     review.kind === "ready"
-      ? [...new Set(review.rows.map((r) => r.currency))].map((currency) => ({
-          currency,
-          wallet: review.wallets.find((w) => w.currency === currency)!,
-          rows: review.rows.filter((r) => r.currency === currency),
+      ? [...new Set(review.rows.map((r) => r.walletId))].map((id) => ({
+          id,
+          wallet: review.wallets.find((w) => w.id === id)!,
+          rows: review.rows.filter((r) => r.walletId === id),
         }))
       : [];
   $: scale = weightScale(allocation?.rows ?? []);
@@ -87,7 +87,7 @@
             </span>
             <span
               class="databar {row.side}"
-              style="inline-size: {amountShare(row.grossAmount, largest[row.currency])}%"
+              style="inline-size: {amountShare(row.grossAmount, largest[row.walletId])}%"
               aria-hidden="true"
             ></span>
           </TableCell>
@@ -157,21 +157,21 @@
       <p class="bx--type-helper-text-01 secondary">{review.skippedNote}</p>
     {/if}
     <p class="bx--type-helper-text-01 secondary order-note">{review.orderNote}</p>
-    {#each groups as group (group.currency)}
+    {#each groups as group (group.id)}
       {#if groups.length > 1}
-        <section class="wallet" aria-labelledby={`wallet-${group.currency}`}>
-          <h4 id={`wallet-${group.currency}`} class="bx--type-heading-01">
-            {group.currency} wallet
+        <section class="wallet" aria-labelledby={`wallet-${group.id}`}>
+          <h4 id={`wallet-${group.id}`} class="bx--type-heading-01">
+            {walletLabel(group.wallet.name, group.wallet.currency)}
           </h4>
           <TradeSummary
             wallet={group.wallet}
             rows={group.rows}
-            label={`Trade totals ${group.currency}`}
+            label={`Trade totals ${group.wallet.name}`}
           />
-          {#if review.limitedNotes[group.currency]}
-            <p class="bx--type-helper-text-01 secondary">{review.limitedNotes[group.currency]}</p>
+          {#if review.limitedNotes[group.id]}
+            <p class="bx--type-helper-text-01 secondary">{review.limitedNotes[group.id]}</p>
           {/if}
-          {@render trades(group.rows, `${group.currency} trades`)}
+          {@render trades(group.rows, `${group.wallet.name} trades`)}
         </section>
       {:else}
         <TradeSummary wallet={group.wallet} rows={group.rows} />

@@ -9,23 +9,26 @@ const line = (row: TradeReviewRow) =>
 
 /**
  * One line per trade for a broker note: "Sell STX40 25329.67 XYZ". Rows arrive grouped by wallet;
- * with several wallets each group gets a "XYZ wallet" line and a blank line between groups.
+ * with several wallets each group gets a "Name wallet (XYZ)" line and a blank line between groups.
  */
 export const tradesText = (rows: TradeReviewRow[]): string => {
   const groups = new Map<string, TradeReviewRow[]>();
-  for (const row of rows) groups.set(row.currency, [...(groups.get(row.currency) ?? []), row]);
+  for (const row of rows) groups.set(row.walletId, [...(groups.get(row.walletId) ?? []), row]);
   if (groups.size < 2) return rows.map(line).join("\n");
-  return [...groups]
-    .map(([currency, list]) => [`${currency} wallet`, ...list.map(line)].join("\n"))
+  return [...groups.values()]
+    .map((list) =>
+      [`${list[0].walletName} wallet (${list[0].currency})`, ...list.map(line)].join("\n"),
+    )
     .join("\n\n");
 };
 
 export const tradesCsv = (rows: TradeReviewRow[]): string =>
   Papa.unparse(
     {
-      fields: ["step", "side", "ticker", "currency", "amount", "estimated_fee"],
+      fields: ["step", "wallet", "side", "ticker", "currency", "amount", "estimated_fee"],
       data: rows.map((row) => [
         row.step,
+        row.walletName,
         row.side,
         row.ticker,
         row.currency,
@@ -33,5 +36,6 @@ export const tradesCsv = (rows: TradeReviewRow[]): string =>
         row.estimatedFeeAmount,
       ]),
     },
-    { newline: "\n" },
+    // OWASP CSV injection: a wallet name is user text, so a leading = + - @ tab CR or LF is quoted.
+    { newline: "\n", escapeFormulae: /^[=+\-@\t\r\n][\s\S]*$/ },
   ) + "\n";

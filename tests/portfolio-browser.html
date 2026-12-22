@@ -83,7 +83,7 @@
       const holds = (symbol, value, currency = "ZAR") =>
         [...doc().querySelectorAll("tbody tr")].some((row) => {
           const cells = [...row.querySelectorAll("td")].map((c) => money(c.textContent.trim()));
-          return cells[0] === symbol && cells[2] === prefix[currency] + value;
+          return cells[0] === symbol && cells[1] === prefix[currency] + value;
         });
       const assert = (condition, message) => {
         if (!condition) throw Error(message);
@@ -124,13 +124,14 @@
           await set("Value", "1200");
           await click("Add holding");
           await wait();
-          await set("ZAR wallet", "250");
+          await set("Cash to invest (ZAR)", "250");
           await set("Buy fee (%)", "0.25");
           await set("Sell fee (%)", "0.5");
           assert(
             frame.contentWindow.__latestPortfolio?.wallets[0]?.amount === 250 &&
-              frame.contentWindow.__latestPortfolio?.holdings[0]?.ticker === "ETF5IT.JO" &&
-              frame.contentWindow.__latestPortfolio?.fees.ZAR.buyFee === 0.25,
+              frame.contentWindow.__latestPortfolio?.wallets[0]?.holdings[0]?.ticker ===
+                "ETF5IT.JO" &&
+              frame.contentWindow.__latestPortfolio?.wallets[0]?.fees.buyFee === 0.25,
             "portfoliochange must expose the current portfolio shape",
           );
           assert(holds("ETF5IT.JO", "1,200.00"), "a confirmed symbol must be addable");
@@ -138,13 +139,25 @@
           await set("Value", "333");
           await click("Add holding");
           await wait();
-          assert(holds("AAPL", "333.00", "USD"), "a holding keeps its own currency");
-          assert(field("USD wallet").value === "0", "a held currency gets an empty wallet");
+          assert(!holds("AAPL", "333.00", "USD"), "a USD symbol is refused in a ZAR wallet");
+          assert(
+            doc().body.textContent.includes("AAPL trades in USD. Add it to a USD wallet."),
+            "the refusal names the symbol and its currency",
+          );
+          assert(doc().querySelectorAll("section.card").length === 1, "no wallet is created yet");
+          await click("Create a USD wallet and add AAPL");
+          await wait();
+          assert(holds("AAPL", "333.00", "USD"), "the action adds the holding to a new USD wallet");
+          assert(
+            field("Cash to invest (USD)").value === "0" &&
+              doc().querySelectorAll("section.card").length === 2,
+            "the new wallet is a card of its own",
+          );
           assert(
             [...doc().querySelectorAll("button")].find((b) =>
-              b.textContent.includes("USD wallet stays while USD is held"),
+              b.textContent.includes("USD wallet stays while it has holdings"),
             )?.disabled,
-            "a held currency's wallet cannot be removed",
+            "a wallet with holdings cannot be removed",
           );
           await set("Symbol", "../BAD");
           await click("Add holding");
@@ -172,21 +185,20 @@
           await upload("symbol,currency,value\nAAPL,USD,999\n^GSPC,USD,5\n", true);
           assert(
             holds("AAPL", "999.00", "USD") && holds("^GSPC", "5.00", "USD"),
-            "current CSV must import",
+            "the earlier symbol,currency,value CSV must import into the USD wallet",
           );
-          assert(field("USD wallet").value === "0", "an import adds wallets for its currencies");
-          await upload("symbol,currency,value\nBTC-USD,USD,999\n", true);
+          await upload("wallet,symbol,currency,value\nUSD,BTC-USD,USD,999\n", true);
           const link = [...doc().querySelectorAll("a")].find(
             (a) => a.textContent.trim() === "Export holdings CSV",
           );
           const csv = await (await fetch(link.href)).text();
           assert(
-            csv.trim() === "symbol,currency,value\nBTC-USD,USD,999",
-            "export must use the symbol,currency,value format",
+            csv.trim() === "wallet,symbol,currency,value\nUSD,BTC-USD,USD,999",
+            "export must use the wallet,symbol,currency,value format",
           );
           await upload(csv, true);
           assert(holds("BTC-USD", "999.00", "USD"), "current export must round-trip");
-          setRapidly("ZAR wallet", ["251", "252", "253"]);
+          setRapidly("Cash to invest (ZAR)", ["251", "252", "253"]);
           await wait();
           assert(
             JSON.parse(store().getItem("portfolio")).wallets[0].amount === 253,
@@ -197,7 +209,7 @@
           storage.setItem = () => {
             throw new DOMException("quota", "QuotaExceededError");
           };
-          await set("ZAR wallet", "300");
+          await set("Cash to invest (ZAR)", "300");
           assert(
             doc().body.textContent.includes("Unable to save"),
             "storage write errors must be visible",
@@ -207,23 +219,19 @@
             "failed save must preserve the previous stored value",
           );
           storage.setItem = originalSetItem;
-          await set("ZAR wallet", "253");
+          await set("Cash to invest (ZAR)", "253");
           assert(
             !doc().body.textContent.includes("Unable to save"),
             "successful save retry clears the storage error",
           );
           await reload();
           assert(holds("BTC-USD", "999.00", "USD"), "holdings survive reload");
-          assert(field("ZAR wallet").value === "253", "wallet amount survives reload");
+          assert(field("Cash to invest (ZAR)").value === "253", "wallet amount survives reload");
           assert(
             field("Buy fee (%)").value === "0.25" && field("Sell fee (%)").value === "0.5",
-            "fee settings survive reload",
+            `fee settings survive reload, inside the wallet's card`,
           );
-          const openClear = async () => {
-            doc().querySelector('[aria-label="Holdings actions"]').click();
-            await wait();
-            await click("Clear all holdings");
-          };
+          const openClear = () => click("Clear all holdings");
           await openClear();
           await click("Cancel");
           assert(holds("BTC-USD", "999.00", "USD"), "cancelled clear preserves holdings");
@@ -242,19 +250,21 @@
           );
           await reload();
           assert(
-            field("ZAR wallet").value === "280",
+            field("Cash to invest (ZAR)").value === "280",
             "an earlier record's cash and added cash become the ZAR wallet",
           );
-          await set("ZAR wallet", "280");
+          await set("Cash to invest (ZAR)", "280");
           const migrated = JSON.parse(store().getItem("portfolio"));
           assert(
             migrated.wallets.length === 1 &&
               migrated.wallets[0].currency === "ZAR" &&
+              migrated.wallets[0].name === "ZAR" &&
               migrated.wallets[0].amount === 280 &&
-              migrated.fees.ZAR.buyFee === 0.25 &&
-              !("cash" in migrated) &&
+              migrated.wallets[0].fees.buyFee === 0.25 &&
+              !("holdings" in migrated) &&
+              !("fees" in migrated) &&
               !("cashToInvest" in migrated),
-            "the earlier record is saved in the wallet and per-currency fee shape",
+            "the earliest record is saved as one wallet account that owns its fees",
           );
           store().setItem(
             "portfolio",
@@ -262,6 +272,33 @@
           );
           await reload();
           assert(holds("NPN.JO", "7.00"), "an earlier bare ticker becomes its .JO symbol in ZAR");
+          store().setItem(
+            "portfolio",
+            JSON.stringify({
+              holdings: [
+                { ticker: "NPN.JO", value: 7, currency: "ZAR" },
+                { ticker: "AAPL", value: 9, currency: "USD" },
+              ],
+              wallets: [
+                { currency: "ZAR", amount: 40 },
+                { currency: "USD", amount: 3 },
+              ],
+              fees: {
+                ZAR: { buyFee: 0.5, buyMinimum: 1, sellFee: 0.5, sellMinimum: 1 },
+                USD: { buyFee: 0.1, buyMinimum: 2, sellFee: 0.1, sellMinimum: 2 },
+              },
+            }),
+          );
+          await reload();
+          assert(
+            holds("NPN.JO", "7.00") && holds("AAPL", "9.00", "USD"),
+            "a previous-shape record puts each holding in the wallet of its currency",
+          );
+          assert(
+            field("Cash to invest (USD)").value === "3" &&
+              field("Buy minimum fee (USD)").value === "2",
+            "and each wallet takes its currency's cash and fees",
+          );
           store().removeItem("portfolio");
           store().setItem(
             "portfolio-ZAR",
@@ -275,7 +312,7 @@
             "confirmed migration removes old records",
           );
           assert(
-            !holds("ETF5IT.JO", "1.00") && field("ZAR wallet").value === "0",
+            !holds("ETF5IT.JO", "1.00") && field("Cash to invest (ZAR)").value === "0",
             "confirmed migration starts empty",
           );
           result.textContent =

@@ -7,6 +7,8 @@
   export let value = "";
   export let invalid = false;
   export let invalidText = "";
+  /** Unique per card: several wallets each have their own search. */
+  export let id = "holding-ticker";
 
   const DEBOUNCE_MS = 250;
   let rows: SymbolRow[] = [];
@@ -59,7 +61,7 @@
 
 <div class="symbol" class:empty={!items.length}>
   <ComboBox
-    id="holding-ticker"
+    {id}
     labelText="Symbol"
     {items}
     itemToString={(item) => item?.id ?? ""}

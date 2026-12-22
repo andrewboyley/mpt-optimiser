@@ -75,11 +75,15 @@ try {
     await analyse(page);
     await page.getByRole("button", { name: "Edit BBB value" }).click();
     const input = page.getByLabel("Value of BBB");
-    assert.equal(await page.evaluate(() => document.activeElement.id), "edit-BBB");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "edit-wallet-ZAR-BBB");
     await input.fill("-1");
     await page.keyboard.press("Enter");
     await page.getByText("Enter the value like 1234.50.").waitFor();
-    assert.equal((await saved(page)).holdings[1].value, 10, "invalid edit keeps the saved value");
+    assert.equal(
+      (await saved(page)).wallets[0].holdings[1].value,
+      10,
+      "invalid edit keeps the saved value",
+    );
     await page.keyboard.press("Escape");
     assert.equal(await input.count(), 0, "Escape cancels the edit");
     await page.getByRole("button", { name: "Edit BBB value" }).click();
@@ -88,7 +92,7 @@ try {
     await row(page, "BBB")
       .getByText(/ZAR\s2,500\.50/)
       .waitFor();
-    assert.deepEqual((await saved(page)).holdings, [
+    assert.deepEqual((await saved(page)).wallets[0].holdings, [
       holdings[0],
       { ticker: "BBB", value: 2500.5, currency: "ZAR" },
       holdings[2],
@@ -110,34 +114,36 @@ try {
       dialog.dismiss();
     });
     await page.getByRole("button", { name: "Remove BBB" }).click();
-    await page.getByText("Removed BBB.").waitFor();
+    await page.getByText("Removed BBB from ZAR.").waitFor();
     assert.deepEqual(
-      (await saved(page)).holdings.map((h) => h.ticker),
+      (await saved(page)).wallets[0].holdings.map((h) => h.ticker),
       ["AAA", "CCC"],
     );
     await page.getByRole("button", { name: "Undo" }).click();
     assert.deepEqual(
-      (await saved(page)).holdings.map((h) => h.ticker),
+      (await saved(page)).wallets[0].holdings.map((h) => h.ticker),
       ["AAA", "BBB", "CCC"],
     );
     await page.getByRole("button", { name: "Remove CCC" }).click();
-    await page.getByText("Removed CCC.").waitFor();
+    await page.getByText("Removed CCC from ZAR.").waitFor();
     await page.clock.fastForward(7000);
-    assert.equal(await page.getByText("Removed CCC.").count(), 1, "still offered before 8 s");
+    assert.equal(
+      await page.getByText("Removed CCC from ZAR.").count(),
+      1,
+      "still offered before 8 s",
+    );
     await page.clock.fastForward(2000);
-    await page.getByText("Removed CCC.").waitFor({ state: "detached" });
+    await page.getByText("Removed CCC from ZAR.").waitFor({ state: "detached" });
     assert.equal(await row(page, "CCC").count(), 0, "removal stays after the notice expires");
     assert.equal(dialogs, 0, "no browser dialog");
     // Clear all needs the explicit confirmation; wallets and fees stay.
-    await page.getByRole("button", { name: "Holdings actions" }).click();
-    await page.getByRole("menuitem", { name: "Clear all holdings" }).click();
+    await page.getByRole("button", { name: "Clear all holdings" }).click();
     await page.getByRole("button", { name: "Cancel" }).click();
-    assert.equal((await saved(page)).holdings.length, 2);
-    await page.getByRole("button", { name: "Holdings actions" }).click();
-    await page.getByRole("menuitem", { name: "Clear all holdings" }).click();
+    assert.equal((await saved(page)).wallets[0].holdings.length, 2);
+    await page.getByRole("button", { name: "Clear all holdings" }).click();
     await page.getByRole("button", { name: "Clear all", exact: true }).click();
     const after = await saved(page);
-    assert.deepEqual([after.holdings.length, after.fees.ZAR.buyFee], [0, 0.5]);
+    assert.deepEqual([after.wallets[0].holdings.length, after.wallets[0].fees.buyFee], [0, 0.5]);
     assert.equal(dialogs, 0);
     await context.close();
   }
@@ -162,7 +168,10 @@ try {
     const csv = decodeURIComponent(
       (await page.getByRole("link", { name: "Download CSV" }).getAttribute("href")).split(",")[1],
     );
-    assert.match(csv, /^step,side,ticker,currency,amount,estimated_fee\n1,sell,AAA,ZAR,/);
+    assert.match(
+      csv,
+      /^step,wallet,side,ticker,currency,amount,estimated_fee\n1,ZAR,sell,AAA,ZAR,/,
+    );
     assert.equal(
       await page.getByRole("link", { name: "Download CSV" }).getAttribute("download"),
       "trades.csv",
@@ -184,12 +193,12 @@ try {
     await page.keyboard.press("Enter");
     await page.getByLabel("Value of AAA").fill("1200");
     await page.keyboard.press("Enter");
-    assert.equal((await saved(page)).holdings[0].value, 1200);
+    assert.equal((await saved(page)).wallets[0].holdings[0].value, 1200);
     await page.getByRole("button", { name: "Remove AAA" }).focus();
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "Undo" }).focus();
     await page.keyboard.press("Enter");
-    assert.equal((await saved(page)).holdings[0].ticker, "AAA");
+    assert.equal((await saved(page)).wallets[0].holdings[0].ticker, "AAA");
     await context.close();
   }
   console.log(

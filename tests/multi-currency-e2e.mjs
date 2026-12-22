@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { addInCard, card } from "./fixtures/cards.mjs";
 import { chromium } from "playwright";
 import { historyMeta } from "./fixtures/history-meta.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
@@ -48,17 +49,17 @@ try {
   await page.clock.install({ time: new Date("2026-12-08T10:00:00Z") });
   await page.goto(baseURL);
 
-  for (const [symbol, value] of [
-    ["NPN.JO", "10"],
-    ["AAPL", "10"],
-  ]) {
-    await page.getByLabel("Symbol").fill(symbol);
-    await page.getByLabel("Value", { exact: true }).fill(value);
-    await page.getByRole("button", { name: "Add holding" }).click();
-    await page.getByRole("cell", { name: symbol, exact: true }).waitFor();
-  }
-  await page.getByLabel("ZAR wallet").fill("2000");
-  await page.getByLabel("USD wallet").fill("200");
+  // Each holding is added in a card of its own currency.
+  await addInCard(page, "NPN.JO", "10");
+  await card(page).getByRole("cell", { name: "NPN.JO", exact: true }).waitFor();
+  await page.getByLabel("New wallet name").fill("US");
+  await page.getByRole("combobox", { name: "Currency" }).fill("USD");
+  await page.getByRole("option", { name: /USD — / }).click();
+  await page.getByRole("button", { name: "Add wallet" }).click();
+  await addInCard(page, "AAPL", "10", "US wallet (USD)");
+  await card(page, "US wallet (USD)").getByRole("cell", { name: "AAPL", exact: true }).waitFor();
+  await page.getByLabel("Cash to invest (ZAR)").fill("2000");
+  await page.getByLabel("Cash to invest (USD)").fill("200");
 
   await page.getByRole("button", { name: "Analyse portfolio" }).click();
   await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
@@ -78,9 +79,10 @@ try {
     (assert.match(row, /US\$[\d,.]+/, row), assert.doesNotMatch(row, /ZAR/, row));
   for (const row of zarRows)
     (assert.match(row, /ZAR [\d,.]+/, row), assert.doesNotMatch(row, /US\$/, row));
-  const totals = (
-    await region.getByRole("group", { name: "Trade totals USD" }).innerText()
-  ).replace(/\s+/g, " ");
+  const totals = (await region.getByRole("group", { name: "Trade totals US" }).innerText()).replace(
+    /\s+/g,
+    " ",
+  );
   assert.doesNotMatch(totals, /ZAR/, "the USD wallet totals stay in USD");
   assert.doesNotMatch(
     (await region.innerText()).replace(/\s+/g, " "),
@@ -88,8 +90,8 @@ try {
     "no home-currency figures in the trade section",
   );
 
-  for (const currency of ["ZAR", "USD"])
-    await region.getByRole("group", { name: `Trade totals ${currency}` }).waitFor();
+  for (const name of ["ZAR", "US"])
+    await region.getByRole("group", { name: `Trade totals ${name}` }).waitFor();
   assert.deepEqual(external, [], "no external requests");
   await context.close();
   console.log("multi-currency e2e passed");

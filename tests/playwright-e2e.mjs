@@ -50,7 +50,6 @@ try {
   await page.getByLabel("Symbol").fill("NPN");
   await page.getByLabel("Value", { exact: true }).fill("100");
   await page.getByRole("button", { name: "Add holding" }).click();
-  await page.getByRole("button", { name: "Fees", exact: true }).click();
   for (const label of [
     "Buy fee (%)",
     "Buy minimum fee (ZAR)",
