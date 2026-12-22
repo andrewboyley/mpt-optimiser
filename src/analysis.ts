@@ -142,9 +142,9 @@ export async function runAnalysis(
     );
     const homeValues = Object.fromEntries(
       fetched.map(({ ticker, result }) => {
-        const rate = rates.get(result.series.currency)?.observations.find(
-          (row) => row.date === aligned.endDate,
-        );
+        const rate = rates
+          .get(result.series.currency)
+          ?.observations.find((row) => row.date === aligned.endDate);
         return [ticker, holdings[ticker] * (rate?.close ?? 1)];
       }),
     );

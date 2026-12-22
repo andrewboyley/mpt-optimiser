@@ -1,4 +1,4 @@
-import { addDays, isIsoDate } from "./market/dates.ts";
+import { isIsoDate } from "./market/dates.ts";
 import type { HistoryObservation } from "./market/series-rule.ts";
 import { StaleHistoryError } from "./stale-history-error.ts";
 

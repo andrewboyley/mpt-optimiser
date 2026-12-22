@@ -1,4 +1,3 @@
-import { jseCalendar } from "../calendars/jse.ts";
 import type { MarketProfile } from "../profile.ts";
 
 export const yahooJse: MarketProfile = {
@@ -13,5 +12,5 @@ export const yahooJse: MarketProfile = {
   adjustment: "adjusted-close",
   cacheKeyPrefix: "yahoo",
   historyUrl: (ticker) => `/api/history?symbol=${encodeURIComponent(ticker)}`,
-  calendar: jseCalendar,
+  timezone: "Africa/Johannesburg",
 };

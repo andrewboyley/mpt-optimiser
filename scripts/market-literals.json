@@ -20,10 +20,6 @@
       "reason": "fixtures assert the default JSE/ZAR configuration"
     },
     {
-      "path": "src/market/calendars/",
-      "reason": "exchange calendars: one file per market"
-    },
-    {
       "path": "src/market/profiles/",
       "reason": "market profiles: the single place provider, suffix and currency literals live"
     },

@@ -55,7 +55,7 @@ export function historyFromYahoo(data, symbol, now = new Date()) {
     meta?.symbol !== yahooSymbol(symbol) ||
     meta?.exchangeName !== market.providerExchange ||
     !Object.hasOwn(market.sourceCurrencies, meta?.currency) ||
-    meta?.exchangeTimezoneName !== market.calendar.timezone
+    meta?.exchangeTimezoneName !== market.timezone
   ) {
     throw new Error("Yahoo returned unexpected instrument or market metadata.");
   }
@@ -80,7 +80,7 @@ export function historyFromYahoo(data, symbol, now = new Date()) {
     if (close == null) continue;
     if (!Number.isFinite(close) || close <= 0)
       throw new Error("Yahoo returned an invalid adjusted-close observation.");
-    const date = localDate(market.calendar.timezone, new Date(timestamps[i] * 1000));
+    const date = localDate(market.timezone, new Date(timestamps[i] * 1000));
     if (seenDates.has(date))
       throw new Error("Yahoo returned duplicate exchange-local session dates.");
     seenDates.add(date);
@@ -95,7 +95,7 @@ export function historyFromYahoo(data, symbol, now = new Date()) {
     symbol: yahooSymbol(symbol),
     currency: market.currency,
     sourceCurrency: meta.currency,
-    timezone: market.calendar.timezone,
+    timezone: market.timezone,
     adjustment: market.adjustment,
     retrievedAt: now.toISOString(),
     observations,

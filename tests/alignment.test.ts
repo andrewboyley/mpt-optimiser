@@ -6,7 +6,12 @@ import { addDays } from "../src/market/dates.ts";
 import { StaleHistoryError } from "../src/stale-history-error.ts";
 
 type Row = { date: string; close: number };
-const series = (from: string, to: string, weekdaysOnly: boolean, close = (_date: string) => 100) => {
+const series = (
+  from: string,
+  to: string,
+  weekdaysOnly: boolean,
+  close = (_date: string) => 100,
+) => {
   const observations: Row[] = [];
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const day = new Date(`${date}T00:00:00Z`).getUTCDay();
@@ -15,7 +20,8 @@ const series = (from: string, to: string, weekdaysOnly: boolean, close = (_date:
   return { observations };
 };
 const today = "2026-12-22";
-const crypto = (close?: (date: string) => number) => series("2025-12-01", "2026-12-21", false, close);
+const crypto = (close?: (date: string) => number) =>
+  series("2025-12-01", "2026-12-21", false, close);
 const equity = () => series("2025-12-01", "2026-12-21", true, () => 50);
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-12, `${a} vs ${b}`);
 
@@ -65,8 +71,15 @@ test("a series that is too short for the window is rejected", () => {
 });
 
 test("prices convert into the home currency on dates that have a rate", () => {
-  const usd = { observations: [10, 11, 12].map((close, i) => ({ date: `2026-01-0${i + 1}`, close })) };
-  const usdzar = { observations: [{ date: "2026-01-01", close: 18 }, { date: "2026-01-03", close: 19 }] };
+  const usd = {
+    observations: [10, 11, 12].map((close, i) => ({ date: `2026-01-0${i + 1}`, close })),
+  };
+  const usdzar = {
+    observations: [
+      { date: "2026-01-01", close: 18 },
+      { date: "2026-01-03", close: 19 },
+    ],
+  };
   assert.deepEqual(convertToHome(usd, usdzar).observations, [
     { date: "2026-01-01", close: 180 },
     { date: "2026-01-03", close: 228 },

@@ -175,13 +175,13 @@ setup.
 
 ## Documentation
 
-| Topic                                            | Reference                                                                                                                              |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Session calendar, cache freshness and stale data | [Market-data policy](docs/market-data-policy.md)                                                                                       |
-| Data accuracy and provider usage rights          | [Verification report](docs/market-data-verification.md) · [Yahoo and Netlify policy](docs/2026-12-04-yahoo-netlify-function-policy.md) |
-| Fee scope and published charges                  | [EasyEquities fee research](docs/2026-12-04-easyequities-fees-scope-research.md)                                                       |
-| Browser tests and live smoke procedure           | [Browser testing guide](docs/browser-testing.md)                                                                                       |
-| Independent optimiser comparison                 | [Python HRP reference](tests/README-hrp.md)                                                                                            |
+| Topic                                     | Reference                                                                                                                              |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Alignment, cache freshness and stale data | [Market-data policy](docs/market-data-policy.md)                                                                                       |
+| Data accuracy and provider usage rights   | [Verification report](docs/market-data-verification.md) · [Yahoo and Netlify policy](docs/2026-12-04-yahoo-netlify-function-policy.md) |
+| Fee scope and published charges           | [EasyEquities fee research](docs/2026-12-04-easyequities-fees-scope-research.md)                                                       |
+| Browser tests and live smoke procedure    | [Browser testing guide](docs/browser-testing.md)                                                                                       |
+| Independent optimiser comparison          | [Python HRP reference](tests/README-hrp.md)                                                                                            |
 
 ## Contributing and license
 

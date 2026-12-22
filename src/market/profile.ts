@@ -1,5 +1,3 @@
-import type { TradingCalendar } from "./trading-calendar.ts";
-
 /** Everything specific to one market and its history provider; shared code reads only this. */
 export type MarketProfile = {
   name: string;
@@ -16,7 +14,8 @@ export type MarketProfile = {
   adjustment: string;
   cacheKeyPrefix: string;
   historyUrl: (ticker: string) => string;
-  calendar: TradingCalendar;
+  /** IANA zone the provider dates observations in. */
+  timezone: string;
 };
 
 export const isTicker = (market: MarketProfile, value: unknown): value is string =>

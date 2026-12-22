@@ -80,7 +80,9 @@ export function buildRisk(
       .map((ticker, i) => ({ ticker, weight: target[i], riskShare: shares[i] }))
       .sort((x, y) => y.riskShare - x.riskShare),
     volatility: {
-      current: values.some((value) => value > 0) ? portfolioVolatility(matrix, values, periodsPerYear) : null,
+      current: values.some((value) => value > 0)
+        ? portfolioVolatility(matrix, values, periodsPerYear)
+        : null,
       target: portfolioVolatility(matrix, target, periodsPerYear),
     },
     pairs: correlatedPairs(names, matrix),

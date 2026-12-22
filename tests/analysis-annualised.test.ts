@@ -9,7 +9,10 @@ const fixture = (
   symbol: string,
   currency: string,
   { weekdaysOnly, low, high, unadjusted = false, cycle = 2 },
-  rows = (date: string, weekday: boolean, index: number) => ({ date, close: weekday ? (index % cycle === 1 ? high : low) : 999 }),
+  rows = (date: string, weekday: boolean, index: number) => ({
+    date,
+    close: weekday ? (index % cycle === 1 ? high : low) : 999,
+  }),
 ): HistoryResult => {
   const observations = [];
   let index = 0;
@@ -20,8 +23,14 @@ const fixture = (
     if (weekday) index++;
   }
   const series = {
-    provider: "fixture", symbol, currency, sourceCurrency: currency, timezone: "UTC",
-    adjustment: unadjusted ? "close" : "adjusted-close", unadjusted, retrievedAt: "2026-12-22T00:00:00Z",
+    provider: "fixture",
+    symbol,
+    currency,
+    sourceCurrency: currency,
+    timezone: "UTC",
+    adjustment: unadjusted ? "close" : "adjusted-close",
+    unadjusted,
+    retrievedAt: "2026-12-22T00:00:00Z",
     observations,
   } as HistorySeries;
   return { series, stale: false, storageAvailable: true };
@@ -34,10 +43,18 @@ const portfolio: Portfolio = {
   ],
   cashToInvest: 0,
   wallets: [{ currency: "USD", amount: 0 }],
-  buyFee: 0, buyMinimum: 0, sellFee: 0, sellMinimum: 0,
+  buyFee: 0,
+  buyMinimum: 0,
+  sellFee: 0,
+  sellMinimum: 0,
 };
 const histories: Record<string, HistoryResult> = {
-  "BTC-USD": fixture("BTC-USD", "USD", { weekdaysOnly: false, low: 100, high: 110, unadjusted: true }),
+  "BTC-USD": fixture("BTC-USD", "USD", {
+    weekdaysOnly: false,
+    low: 100,
+    high: 110,
+    unadjusted: true,
+  }),
   "SAP.DE": fixture("SAP.DE", "EUR", { weekdaysOnly: true, low: 50, high: 60, cycle: 3 }),
 };
 const eurusd = fixture("EURUSD=X", "USD", { weekdaysOnly: true, low: 2, high: 2 });

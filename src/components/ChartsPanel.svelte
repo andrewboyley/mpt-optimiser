@@ -55,11 +55,11 @@
     <section aria-label="Volatility before and after">
       {#if vol.target.length}
         <p class="bx--type-helper-text-01 secondary">
-          Annualised volatility over the last {vol.window} sessions would have been this high in this
+          Annualised volatility over the last {vol.window} price dates would have been this high in this
           window.
         </p>
         <LineChart
-          name="Rolling {vol.window}-session annualised volatility, current and target weights, {span}"
+          name="Rolling {vol.window}-observation annualised volatility, current and target weights, {span}"
           dates={vol.dates}
           lines={volLines}
           format={(v) => `${(v * 100).toFixed(1)}%`}
@@ -68,7 +68,7 @@
         />
       {:else}
         <p class="bx--type-body-01">
-          The window has fewer than {vol.window} sessions, so no rolling volatility is shown.
+          The window has fewer than {vol.window} price dates, so no rolling volatility is shown.
         </p>
       {/if}
     </section>

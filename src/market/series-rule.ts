@@ -32,7 +32,7 @@ const historySeriesSchema = (market: MarketProfile, ticker: string) =>
     symbol: z.literal(market.symbolFor(ticker)),
     currency: z.literal(market.currency),
     sourceCurrency: z.string().refine((value) => Object.hasOwn(market.sourceCurrencies, value)),
-    timezone: z.literal(market.calendar.timezone),
+    timezone: z.literal(market.timezone),
     adjustment: z.literal(market.adjustment),
     unadjusted: z.boolean().optional(),
     retrievedAt: z.string().refine((value) => Number.isFinite(Date.parse(value))),

@@ -33,6 +33,12 @@
         {result.stale ? "Stale: prices" : "Prices"} to {result.endDate}
       </Tag>
     </span>
+    <Tag type="gray">Home currency: {result.homeCurrency}</Tag>
+    {#each result.unadjusted as symbol}
+      <Tag type="warm-gray" title="No adjusted close; close prices are used"
+        >{symbol}: unadjusted</Tag
+      >
+    {/each}
   </div>
   {#if !result.storageAvailable}
     <InlineNotification
