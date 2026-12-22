@@ -85,6 +85,9 @@
 <style>
   .symbol :global(.bx--list-box--expanded .bx--list-box__menu) {
     max-block-size: 21rem;
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+    min-inline-size: max(100%, min(32rem, calc(100vw - 2rem)));
   }
   .symbol :global(.bx--list-box__menu-item) {
     block-size: auto;
@@ -97,7 +100,7 @@
   }
   .option {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas: "symbol kind" "detail detail";
     column-gap: var(--cds-spacing-04);
     row-gap: var(--cds-spacing-01);
@@ -108,11 +111,11 @@
     grid-area: symbol;
     color: var(--cds-text-primary);
     font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .kind {
     grid-area: kind;
+    justify-self: end;
     font-size: 0.75rem;
     line-height: 1.25rem;
   }

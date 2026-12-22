@@ -152,6 +152,19 @@ try {
       assert.ok(detail.y >= sym.y + sym.height, `name sits below symbol at ${width}`);
       assert.ok(detail.x + detail.width <= row.x + row.width + 1, `name inside row at ${width}`);
     }
+    const menu = await page.locator(".symbol .bx--list-box__menu").boundingBox();
+    assert.ok(menu.x >= 0 && menu.x + menu.width <= width, `menu inside viewport at ${width}`);
+    if (width >= 1024) assert.ok(menu.width >= 400, `menu is ${menu.width}px wide at ${width}`);
+    for (const i of [0, 1]) {
+      const sym = await options
+        .nth(i)
+        .locator(".symbol-text")
+        .evaluate((el) => ({
+          h: el.getBoundingClientRect().height,
+          lh: parseFloat(getComputedStyle(el).lineHeight),
+        }));
+      assert.ok(sym.h <= sym.lh * 1.5, `symbol wraps at ${width}`);
+    }
     await assertAAA(page, `search two-line ${width}px`);
     await context.close();
   }
