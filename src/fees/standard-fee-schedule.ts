@@ -1,11 +1,11 @@
 import type { FeeOrder, FeeQuote, FeeSchedule } from "./fee-schedule.ts";
-import { toCents } from "./money.ts";
+import { toMinor } from "./money.ts";
 
 /** Editable estimates for one-off trades; they are not broker quotes. */
 export type FeeAssumption = {
   /** Percentage of gross trade value (for example, 0.25 means 0.25%). */
   ratePercent: number;
-  /** Minimum fee per trade in ZAR. */
+  /** Minimum fee per trade, in the order's currency. */
   minimumZar: number;
 };
 
@@ -32,11 +32,11 @@ export class StandardFeeSchedule implements FeeSchedule {
     this.sell = sell;
   }
 
-  quote({ side, grossCents }: FeeOrder): FeeQuote {
+  quote({ side, grossCents, currency }: FeeOrder): FeeQuote {
     if (grossCents === 0) return { status: "quoted", feeCents: 0 };
     const assumption = side === "buy" ? this.buy : this.sell;
     const feeCents = Math.max(
-      toCents(assumption.minimumZar),
+      toMinor(assumption.minimumZar, currency),
       Math.round((grossCents * assumption.ratePercent) / 100),
     );
     if (!Number.isSafeInteger(feeCents))
