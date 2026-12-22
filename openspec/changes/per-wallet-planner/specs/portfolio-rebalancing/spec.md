@@ -48,6 +48,30 @@ When a currency's money cannot fund every buy, the application SHALL spend it on
 - **WHEN** a buy's fee is at least its value
 - **THEN** the application does not plan that buy
 
+### Requirement: Order trades closest to target at every step
+
+The application SHALL order the trades so that after each one the portfolio is as close to the target weights as it can be at that point. Closeness SHALL be the sum of squared differences between current and target weights, every holding valued in the home currency through the FX rates. At each step it SHALL place the trade that most reduces that distance. A buy SHALL be eligible only when its wallet can pay for it, fee included, from its starting amount plus the net proceeds of sells already placed, so no wallet balance is negative at any step; a sell SHALL always be eligible. When no remaining buy is eligible, it SHALL place the sell that most reduces the distance. Amounts SHALL NOT change with the order. Ties SHALL go to the larger home-currency amount, then by rules on the amounts, and SHALL NOT depend on ticker names or the order of the inputs. Each trade SHALL have a step number, shown in the table and as the first column of the CSV, with rows in the same order.
+
+#### Scenario: A sell funds a buy
+
+- **WHEN** a wallet cannot yet pay for a buy that a planned sale would fund
+- **THEN** the sale has an earlier step than the buy
+
+#### Scenario: Currencies interleave
+
+- **WHEN** a USD buy reduces the distance more than the next ZAR trade
+- **THEN** the USD buy has the earlier step
+
+#### Scenario: Names and order do not matter
+
+- **WHEN** the same holdings are given in another order and under other ticker names
+- **THEN** the trades keep the same sequence of amounts
+
+#### Scenario: CSV order
+
+- **WHEN** the user downloads the CSV
+- **THEN** its first column is `step` and its rows follow the step order
+
 ### Requirement: Say when money limits the plan
 
 The application SHALL show one short plain note when a currency's money cannot take its holdings to target, naming the currency and the amount in that currency, such as "USD buys are limited to the US$200.00 in your USD wallet." It SHALL show no such note when every target is reached.
@@ -68,7 +92,7 @@ Every amount in the trade table, totals, notices, review, Help and CSV export SH
 
 ### Requirement: Readable trade table
 
-The application SHALL present proposed trades as one table with action, ticker, amount, estimated fee and the weight before and after. Sells SHALL come first, then buys, largest first. Every amount SHALL carry its currency, be right-aligned and be grouped. Totals SHALL be shown per wallet: sales, purchases, estimated fees and residual cash. The table SHALL stay a table on small screens, with every required detail reachable without horizontal scrolling.
+The application SHALL present proposed trades as one table with action, ticker, amount, estimated fee and the weight before and after. Trades SHALL be listed in the order they should be placed, each with its step number, and one short line SHALL say that placing them in this order keeps the portfolio as balanced as possible if the user stops part-way. Every amount SHALL carry its currency, be right-aligned and be grouped. Totals SHALL be shown per wallet: sales, purchases, estimated fees and residual cash. The table SHALL stay a table on small screens, with every required detail reachable without horizontal scrolling.
 
 #### Scenario: Read the trades on a phone
 
@@ -87,7 +111,7 @@ The application SHALL present proposed trades as one table with action, ticker, 
 
 ### Requirement: Take the trades
 
-The application SHALL let a user copy the trades as plain text and download them as CSV, and SHALL move focus to the trades after a successful analysis. The CSV SHALL carry each trade's currency, with plain numbers.
+The application SHALL let a user copy the trades as plain text and download them as CSV, and SHALL move focus to the trades after a successful analysis. The CSV SHALL start with each trade's step and carry its currency, with plain numbers. Copied text SHALL be in step order.
 
 #### Scenario: Copy trades
 

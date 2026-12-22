@@ -11,6 +11,11 @@
 - [x] 2.2 Limit note on the plan; per-wallet totals in the UI via `formatMoney`.
 - [x] 2.3 Every amount in its own currency, including notices, headings and Help; browser test with a ZAR and a USD holding; 320px, contrast, keyboard.
 
-## 3. Verify
+## 3. Trade order (S9, S10)
 
-- [x] 3.1 Update docs; run `just verify` and `just browser`.
+- [x] 3.1 Greedy order by closeness to target with wallet affordability, step numbers, order-independent tie-break.
+- [x] 3.2 One ordered table with a step number and help line; CSV `step` column first; copy text in step order.
+
+## 4. Verify
+
+- [x] 4.1 Update docs; run `just verify` and `just browser`.

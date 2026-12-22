@@ -4,7 +4,7 @@ import type { TradeReviewRow } from "./trade-review.ts";
 
 const plain = (amount: number, currency: string) => amount.toFixed(minorDigits(currency));
 
-/** One line per trade for a broker note, in step order: "Sell STX40 25329.67 ZAR". */
+/** One line per trade for a broker note, in step order: "Sell STX40 25329.67 XYZ". */
 export const tradesText = (rows: TradeReviewRow[]): string =>
   rows
     .map(
