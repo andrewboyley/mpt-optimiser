@@ -246,6 +246,44 @@ try {
       await context.close();
     }
 
+    // Nothing inside a card clips or scrolls sideways, and every remove button is on screen.
+    {
+      const holding = (ticker) => ({ ticker, value: 123456.78, currency: "ZAR" });
+      const { context, page } = await openApp(width, {
+        seed: {
+          homeCurrency: "ZAR",
+          wallets: [
+            {
+              id: "a",
+              name: "ZAR",
+              currency: "ZAR",
+              amount: 2000,
+              fees: zeroFees,
+              holdings: [holding("NPN.JO"), holding("STX40.JO")],
+            },
+          ],
+        },
+      });
+      const zar = card(page);
+      await zar.getByRole("cell", { name: "STX40.JO", exact: true }).waitFor();
+      const clipped = await zar.evaluate((root) =>
+        [root, ...root.querySelectorAll(".bx--data-table-container, .bx--data-table-content")]
+          .filter((el) => el.scrollWidth > el.clientWidth)
+          .map((el) => `${el.className}: ${el.scrollWidth} > ${el.clientWidth}`),
+      );
+      assert.deepEqual(clipped, [], `card content fits at ${width}`);
+      const buttons = zar.getByRole("button", { name: /^Remove (NPN|STX40)\.JO from/ });
+      assert.equal(await buttons.count(), 2);
+      const cardBox = await zar.boundingBox();
+      for (const button of await buttons.all()) {
+        const box = await button.boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width, `remove button on screen: ${box.x}`);
+        assert.ok(box.x + box.width <= cardBox.x + cardBox.width + 0.5, "remove button in card");
+      }
+      await assertAAA(page, `${width}px two holdings`);
+      await context.close();
+    }
+
     // Both migrations, loaded through the real app.
     {
       const { context, page } = await openApp(width, {

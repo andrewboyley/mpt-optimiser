@@ -52,64 +52,66 @@
 </script>
 
 {#if holdings.length}
-  <DataTable
-    size="lg"
-    headers={[
-      { key: "ticker", value: "Symbol" },
-      { key: "value", value: "Value" },
-      { key: "actions", empty: true },
-    ]}
-    rows={holdings.map((holding) => ({ id: holding.ticker, ...holding }))}
-  >
-    <svelte:fragment slot="cell" let:row let:cell>
-      {#if cell.key === "ticker"}
-        {row.id}
-      {:else if cell.key === "value"}
-        {#if editing === row.id}
-          <TextInput
-            id="edit-{walletId}-{row.id}"
-            size="sm"
-            inputmode="decimal"
-            autocomplete="off"
-            hideLabel
-            labelText="Value of {row.id} in {walletName}"
-            bind:value={draft}
-            bind:ref={input}
-            invalid={!!error}
-            invalidText={error}
-            on:keydown={keydown}
-            on:blur={() => commit()}
-          />
+  <div class="holdings">
+    <DataTable
+      size="lg"
+      headers={[
+        { key: "ticker", value: "Symbol" },
+        { key: "value", value: "Value" },
+        { key: "actions", empty: true },
+      ]}
+      rows={holdings.map((holding) => ({ id: holding.ticker, ...holding }))}
+    >
+      <svelte:fragment slot="cell" let:row let:cell>
+        {#if cell.key === "ticker"}
+          {row.id}
+        {:else if cell.key === "value"}
+          {#if editing === row.id}
+            <TextInput
+              id="edit-{walletId}-{row.id}"
+              size="sm"
+              inputmode="decimal"
+              autocomplete="off"
+              hideLabel
+              labelText="Value of {row.id} in {walletName}"
+              bind:value={draft}
+              bind:ref={input}
+              invalid={!!error}
+              invalidText={error}
+              on:keydown={keydown}
+              on:blur={() => commit()}
+            />
+          {:else}
+            <span class="numeric">{formatMoney(Number(cell.value), row.currency)}</span>
+          {/if}
+        {:else if cell.key === "actions"}
+          <div class="actions">
+            <Button
+              kind="ghost"
+              size="field"
+              class="row-action"
+              icon={Edit}
+              id={buttonId(row.id)}
+              iconDescription="Edit {row.id} value in {walletName}"
+              tooltipPosition="left"
+              on:click={() => edit(row)}
+            />
+            <Button
+              kind="ghost"
+              size="field"
+              class="row-action"
+              icon={Close}
+              iconDescription="Remove {row.id} from {walletName}"
+              tooltipPosition="left"
+              on:click={() => onRemove(row.id)}
+            />
+          </div>
         {:else}
-          <span class="numeric">{formatMoney(Number(cell.value), row.currency)}</span>
+          {cell.value}
         {/if}
-      {:else if cell.key === "actions"}
-        <div class="actions">
-          <Button
-            kind="ghost"
-            size="field"
-            class="row-action"
-            icon={Edit}
-            id={buttonId(row.id)}
-            iconDescription="Edit {row.id} value in {walletName}"
-            tooltipPosition="left"
-            on:click={() => edit(row)}
-          />
-          <Button
-            kind="ghost"
-            size="field"
-            class="row-action"
-            icon={Close}
-            iconDescription="Remove {row.id} from {walletName}"
-            tooltipPosition="left"
-            on:click={() => onRemove(row.id)}
-          />
-        </div>
-      {:else}
-        {cell.value}
-      {/if}
-    </svelte:fragment>
-  </DataTable>
+      </svelte:fragment>
+    </DataTable>
+  </div>
 {:else}
   <p class="bx--type-body-01 empty">No holdings yet.</p>
 {/if}
@@ -120,7 +122,6 @@
   }
   .actions {
     display: flex;
-    gap: var(--cds-spacing-03);
     justify-content: flex-end;
   }
   /* 44px hit area inside Carbon's 48px row. */
@@ -131,11 +132,21 @@
     padding: 0;
     justify-content: center;
   }
-  @media (max-width: 41.99rem) {
-    :global(.bx--data-table td),
-    :global(.bx--data-table th) {
-      padding-inline: var(--cds-spacing-03);
-    }
+  /* The card is narrow at every width: tight cells, and the two 44px actions share one column. */
+  .holdings :global(td),
+  .holdings :global(th) {
+    padding-inline: var(--cds-spacing-03);
+  }
+  .holdings :global(td:last-child),
+  .holdings :global(th:last-child) {
+    padding-inline-start: 0;
+    inline-size: 1%;
+  }
+  .holdings :global(td) {
+    white-space: normal;
+  }
+  .holdings :global(td:nth-child(2)) {
+    overflow-wrap: anywhere;
   }
   .empty {
     margin-block: var(--cds-spacing-03) var(--cds-spacing-05);
