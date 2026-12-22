@@ -1,15 +1,8 @@
 import { z } from "zod";
 import type { Valid } from "./holdings.ts";
-import { LEGACY_CURRENCY, legacySymbol } from "./legacy-migration.ts";
-import { fromPerCurrency, type PerCurrencyRecord } from "./migrate.ts";
-import {
-  MAX_HOLDINGS,
-  isAmountIn,
-  isAmount,
-  isCurrency,
-  isFeeRate,
-  isWalletName,
-} from "./rules.ts";
+import { decodeEarlier } from "./legacy-migration.ts";
+import { fromPerCurrency } from "./migrate.ts";
+import { MAX_HOLDINGS, isAmountIn, isAmount, isCurrency, isWalletName } from "./rules.ts";
 import type { Portfolio } from "./types.ts";
 import { feeProfileSettingsShape } from "../fees/fee-profile.ts";
 import { isSymbol } from "../market/symbol.ts";
@@ -67,37 +60,9 @@ const perCurrency = z.object({
   fees: z.record(currency, fees),
 });
 
-/** The record before wallets: bare tickers, one cash amount and one fee set, including the v1 cash fields. */
-const earlier = z.looseObject({
-  holdings: z
-    .array(z.object({ ticker: z.string().refine((v) => isSymbol(v)), value: amount }))
-    .max(MAX_HOLDINGS)
-    .refine((list) => unique(list.map((h) => h.ticker))),
-  cashToInvest: amount.optional(),
-  cash: amount.optional(),
-  addedCash: amount.optional(),
-  ...feeProfileSettingsShape,
-});
-
-/** Earlier JSE data becomes the per-currency record: bare tickers get their symbol, cash and fees become ZAR's. */
-function fromEarlier(data: z.infer<typeof earlier>): PerCurrencyRecord {
-  const { cash, addedCash, cashToInvest, buyFee, buyMinimum, sellFee, sellMinimum } = data;
-  return {
-    holdings: data.holdings.map((h) => ({
-      ticker: legacySymbol(h.ticker),
-      value: h.value,
-      currency: LEGACY_CURRENCY,
-    })),
-    wallets: [
-      { currency: LEGACY_CURRENCY, amount: cashToInvest ?? (cash ?? 0) + (addedCash ?? 0) },
-    ],
-    fees: { [LEGACY_CURRENCY]: { buyFee, buyMinimum, sellFee, sellMinimum } },
-  };
-}
-
 /**
  * Decodes an unknown stored value; a malformed record is rejected, never repaired. Older records are
- * migrated in a chain: earlier JSE record, then per-currency record, then wallet accounts.
+ * migrated in a chain: the earliest record, then the per-currency record, then wallet accounts.
  */
 export function decodePortfolio(stored: unknown): Valid<Portfolio> {
   const invalid = { ok: false, message: "Invalid saved portfolio" } as const;
@@ -111,6 +76,6 @@ export function decodePortfolio(stored: unknown): Valid<Portfolio> {
     const { wallets, homeCurrency } = result.data;
     return { ok: true, value: { homeCurrency: homeCurrency ?? wallets[0].currency, wallets } };
   }
-  const result = earlier.safeParse(stored);
-  return result.success ? { ok: true, value: fromPerCurrency(fromEarlier(result.data)) } : invalid;
+  const earliest = decodeEarlier(stored);
+  return earliest ? { ok: true, value: fromPerCurrency(earliest) } : invalid;
 }
