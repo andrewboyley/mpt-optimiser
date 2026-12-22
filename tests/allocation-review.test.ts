@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { planSingle as planTrades } from "./fixtures/single-wallet-plan.ts";
-import { reviewAllocation } from "../src/allocation-review.ts";
+import { reviewAllocation, targetMoves, weightMoves } from "../src/allocation-review.ts";
 import { StandardFeeSchedule, type FeeAssumption } from "../src/fees/standard-fee-schedule.ts";
 
 const fee = (ratePercent: number, minimum = 0): FeeAssumption => ({ ratePercent, minimum });
@@ -59,4 +59,46 @@ test("with no cash to invest the current weights are shares of the holdings", ()
   const { allocation } = review({ AAA: 80, BBB: 20 }, { AAA: 0.5, BBB: 0.5 }, 0);
   assert.equal(allocation.rows[0].currentWeight, 0.8);
   assert.equal(allocation.currentCashWeight, 0);
+});
+
+test("weight moves sort by target descending and state the move in points", () => {
+  const rows = weightMoves({
+    rows: [
+      { ticker: "AAA", currentWeight: 0.5, targetWeight: 0.25, projectedWeight: 0.26, gap: -0.01 },
+      { ticker: "BBB", currentWeight: 0.1, targetWeight: 0.5, projectedWeight: 0.5, gap: 0 },
+      { ticker: "CCC", currentWeight: 0.4, targetWeight: 0.25, projectedWeight: 0.24, gap: 0.01 },
+    ],
+    currentCashWeight: 0,
+    projectedCashWeight: 0,
+  });
+  assert.deepEqual(
+    rows.map((r) => r.ticker),
+    ["BBB", "AAA", "CCC"],
+  );
+  assert.equal(rows[0].moveText, "+40.0 pt");
+  assert.equal(rows[1].moveText, "\u221225.0 pt");
+  assert.equal(rows[0].label, "BBB: now 10.0%, target 50.0%, increase 40.0 points");
+  assert.equal(rows[1].label, "AAA: now 50.0%, target 25.0%, decrease 25.0 points");
+});
+
+test("a move under 0.05 points reads as no change", () => {
+  const [row] = weightMoves({
+    rows: [
+      { ticker: "AAA", currentWeight: 0.2501, targetWeight: 0.25, projectedWeight: 0.25, gap: 0 },
+    ],
+    currentCashWeight: 0,
+    projectedCashWeight: 0,
+  });
+  assert.equal(row.moveText, "0.0 pt");
+  assert.equal(row.label, "AAA: now 25.0%, target 25.0%, no change");
+});
+
+test("without a plan the moves are target only, sorted, and say no current weight", () => {
+  const rows = targetMoves({ AAA: 0.3, BBB: 0.7 });
+  assert.deepEqual(
+    rows.map((r) => r.ticker),
+    ["BBB", "AAA"],
+  );
+  assert.equal(rows[0].label, "BBB: target 70.0%");
+  assert.equal(rows[0].moveText, "");
 });

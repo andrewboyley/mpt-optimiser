@@ -7,7 +7,7 @@
   const names = [...tickers].sort();
   const MINUS = "\u2212";
   const left = 40;
-  const right = 72;
+  const right = 84;
   const W = 272;
   const rowGap = 34;
   const top = 30;
@@ -59,7 +59,7 @@
   const sellFees = sells.reduce((s, t) => s + t.estimatedFeeAmount, 0);
   const wMax = plan.netSaleProceedsAmount + EXAMPLE_CASH;
   const wLeft = 92;
-  const wRight = 64;
+  const wRight = 96;
   const wx = (amount: number) => wLeft + (amount / wMax) * (W - wLeft - wRight);
   let running = 0;
   const bars = steps.map((step, i) => {

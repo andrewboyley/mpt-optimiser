@@ -102,6 +102,44 @@ try {
     const count = holdings.length;
     const prefix = `${kind}-${width}`;
     const { context, page, external } = await openApp({ width, height }, holdings, kind);
+    // Target weights: a paired-bar chart with the table kept as hidden text.
+    await page.getByRole("button", { name: "Target weights", exact: true }).click();
+    const moves = page.getByRole("group", { name: /^Current and target weight by holding/ });
+    await moves.waitFor();
+    const moveRows = moves.getByRole("img", {
+      name: /^[A-Z]{3}: now [\d.]+%, target [\d.]+%, (increase|decrease) [\d.]+ points$|no change$/,
+    });
+    assert.equal(await moveRows.count(), count, "a row per holding");
+    const targets = await moves
+      .locator("[data-row]")
+      .evaluateAll((n) =>
+        n.map((e) => parseFloat(e.getAttribute("aria-label").match(/target ([\d.]+)%/)[1])),
+      );
+    assert.deepEqual(
+      targets,
+      [...targets].sort((a, b) => b - a),
+      "sorted by target descending",
+    );
+    assert.equal(await moves.locator("text.bar-label").count(), count * 2, "% on every bar");
+    assert.equal(await page.locator(".weight-moves table").count(), 1, "text alternative table");
+    assert.equal(
+      await page.locator(".weight-moves table tbody tr").count(),
+      count + 1,
+      "a row per holding plus cash",
+    );
+    assert.equal(
+      await page.locator(".bx--accordion__content:has(.weight-moves) .bx--data-table").count(),
+      0,
+      "no visible weights table",
+    );
+    await moveRows.nth(0).focus();
+    await page.keyboard.press("ArrowDown");
+    assert.match(await page.locator(".weight-moves .readout").innerText(), /^[A-Z]{3}: now/);
+    await assertAAA(page, `${prefix} target-weights`);
+    if (shots)
+      await page.screenshot({ path: `${shots}/${prefix}-target-weights.png`, fullPage: true });
+    await page.getByRole("button", { name: "Target weights", exact: true }).click();
+
     const item = page.getByRole("button", { name: "Charts", exact: true });
     assert.equal(await item.getAttribute("aria-expanded"), "false", "Charts starts collapsed");
     await item.click();
@@ -154,6 +192,12 @@ try {
     await assertAAA(page, `${prefix} prices`);
     if (shots) await page.screenshot({ path: `${shots}/${prefix}-prices.png`, fullPage: true });
 
+    assert.deepEqual(
+      await page.getByLabel("Chart", { exact: true }).locator("option").allInnerTexts(),
+      ["Prices", "Volatility", "Correlation", "Risk share"],
+      "weights now live in Target weights",
+    );
+
     // Volatility: current and target lines.
     await tab(page, "Volatility").click();
     const vol = panel.getByRole("group", { name: /^Rolling 60-session annualised volatility/ });
@@ -163,22 +207,6 @@ try {
     assert.doesNotMatch(await panel.innerText(), /forecast|expected return/i);
     await assertAAA(page, `${prefix} volatility`);
     if (shots) await page.screenshot({ path: `${shots}/${prefix}-volatility.png`, fullPage: true });
-
-    // Weights: three markers and a change arrow per ticker.
-    await tab(page, "Weights").click();
-    const weights = panel.getByRole("group", { name: /^Weight now, target and after trades/ });
-    await weights.waitFor();
-    const rows = weights.getByRole("img", {
-      name: /^[A-Z]{3}: Now [\d.]+%, Target [\d.]+%, After trades [\d.]+%$/,
-    });
-    assert.equal(await rows.count(), count);
-    assert.match(await weights.textContent(), /[\u2191\u2193=]/);
-    assert.match(await panel.innerText(), /Share of holdings plus cash to invest/);
-    await rows.nth(1).focus();
-    await page.keyboard.press("ArrowDown");
-    assert.match(await panel.locator(".readout").innerText(), /^[A-Z]{3}: Now/);
-    await assertAAA(page, `${prefix} weights`);
-    if (shots) await page.screenshot({ path: `${shots}/${prefix}-weights.png`, fullPage: true });
 
     // Correlation: values in cells, duplicate outlined, dendrogram.
     await tab(page, "Correlation").click();
@@ -302,7 +330,7 @@ try {
     await context.close();
   }
   console.log(
-    "PASS charts at 320/390/1440: price, volatility, weights, correlation and risk-share charts with series counts, names, text alternatives, keyboard readouts, no overflow and no external requests",
+    "PASS charts at 320/390/1440: target-weights, price, volatility, correlation and risk-share charts with series counts, names, text alternatives, keyboard readouts, no overflow and no external requests",
   );
 } finally {
   await browser.close();

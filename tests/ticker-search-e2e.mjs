@@ -19,7 +19,7 @@ const browser = await chromium.launch({
 const results = [
   {
     symbol: "NPN.JO",
-    name: "NASPERS-N",
+    name: "Naspers Ltd -N-",
     exchange: "Johannesburg Stock Exchange",
     type: "Equity",
   },
@@ -72,7 +72,7 @@ try {
     const ticker = page.getByRole("combobox", { name: "Symbol" });
     await ticker.pressSequentially("naspres");
     const option = page.getByRole("option", {
-      name: "NPN.JO — NASPERS-N · Johannesburg Stock Exchange · Equity",
+      name: /NPN\.JO.*Naspers Ltd -N-.*Johannesburg Stock Exchange.*Equity/,
     });
     await option.waitFor();
     assert.deepEqual(queries, ["naspres"], "typing is debounced into one request");
@@ -112,7 +112,11 @@ try {
   {
     const { context, page, external } = await openApp({ width: 320 });
     await page.getByRole("combobox", { name: "Symbol" }).fill("bit");
-    await page.getByRole("option", { name: /BTC-USD — Bitcoin USD/ }).waitFor();
+    await page
+      .getByRole("option", {
+        name: /BTC-USD.*Bitcoin USD.*CCC.*Cryptocurrency/,
+      })
+      .waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const box = await page.getByRole("combobox", { name: "Symbol" }).boundingBox();
     assert.ok(box.height >= 44, `ticker target is ${box.height}px`);
@@ -120,6 +124,48 @@ try {
     assert.ok(row.height >= 44, `option target is ${row.height}px`);
     await assertAAA(page, "search 320px");
     assert.deepEqual(external, []);
+    await context.close();
+  }
+  for (const width of [320, 1440]) {
+    const { context, page } = await openApp({ width });
+    await page.getByRole("combobox", { name: "Symbol" }).fill("n");
+    const options = page.getByRole("option");
+    await options.first().waitFor();
+    await page.keyboard.press("ArrowDown");
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      `overflow at ${width}`,
+    );
+    for (const i of [0, 1]) {
+      const option = options.nth(i);
+      const name =
+        (await option.getAttribute("aria-label")) ??
+        (await option.innerText()).replace(/\s+/g, " ");
+      assert.match(
+        name,
+        i ? /BTC-USD.*Bitcoin USD.*CCC/ : /NPN\.JO.*Naspers Ltd -N-.*Johannesburg/,
+      );
+      const row = await option.boundingBox();
+      assert.ok(row.height >= 44, `option ${row.height}px at ${width}`);
+      const sym = await option.locator(".symbol-text").boundingBox();
+      const detail = await option.locator(".detail").boundingBox();
+      assert.ok(detail.y >= sym.y + sym.height, `name sits below symbol at ${width}`);
+      assert.ok(detail.x + detail.width <= row.x + row.width + 1, `name inside row at ${width}`);
+    }
+    const menu = await page.locator(".symbol .bx--list-box__menu").boundingBox();
+    assert.ok(menu.x >= 0 && menu.x + menu.width <= width, `menu inside viewport at ${width}`);
+    if (width >= 1024) assert.ok(menu.width >= 400, `menu is ${menu.width}px wide at ${width}`);
+    for (const i of [0, 1]) {
+      const sym = await options
+        .nth(i)
+        .locator(".symbol-text")
+        .evaluate((el) => ({
+          h: el.getBoundingClientRect().height,
+          lh: parseFloat(getComputedStyle(el).lineHeight),
+        }));
+      assert.ok(sym.h <= sym.lh * 1.5, `symbol wraps at ${width}`);
+    }
+    await assertAAA(page, `search two-line ${width}px`);
     await context.close();
   }
   console.log("ticker search e2e passed");
