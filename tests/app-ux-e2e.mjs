@@ -3,6 +3,8 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
+import { savedRecord } from "./fixtures/portfolio-record.mjs";
+import { historyMeta } from "./fixtures/history-meta.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
 
 // Entry, fees, errors and focus at the edges a first-time user hits. Needs the Vite server. SHOTS_DIR saves screenshots.
@@ -14,11 +16,11 @@ const browser = await chromium.launch({
   headless: true,
   ...(existsSync(chromium.executablePath()) ? {} : { executablePath: systemChromium || undefined }),
 });
-const fees = { buyFee: 0.5, buyMinimum: 1, sellFee: 0.5, sellMinimum: 1 };
+const zero = { buyFee: 0, buyMinimum: 0, sellFee: 0, sellMinimum: 0 };
 const holdings = [
-  { ticker: "AAA", value: 100 },
-  { ticker: "BBB", value: 10 },
-  { ticker: "CCC", value: 10 },
+  { ticker: "AAA", value: 100, currency: "ZAR" },
+  { ticker: "BBB", value: 10, currency: "ZAR" },
+  { ticker: "CCC", value: 10, currency: "ZAR" },
 ];
 
 async function openApp(viewport, { seed, status = {}, delay = 0 } = {}) {
@@ -37,13 +39,7 @@ async function openApp(viewport, { seed, status = {}, delay = 0 } = {}) {
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        provider: "yahoo",
-        symbol: `${symbol}.JO`,
-        currency: "ZAR",
-        sourceCurrency: "ZAc",
-        timezone: "Africa/Johannesburg",
-        adjustment: "adjusted-close",
-        retrievedAt: "2026-12-04T10:00:00.000Z",
+        ...historyMeta(symbol),
         observations: syntheticSessionDates.map((date, index) => ({
           date,
           close: 100 + index / 10 + 3 * Math.sin(index / 7 + symbol.charCodeAt(0)),
@@ -75,20 +71,23 @@ try {
     // X-1: a typed decimal comma is cents; ambiguous forms are refused beside the field.
     {
       const { context, page } = await openApp({ width, height: 900 });
-      await page.getByLabel("Ticker").fill("stx40.jo");
-      await page.getByLabel("Value (ZAR)").fill("1234,50");
+      await page.getByLabel("Symbol").fill("stx40.jo");
+      await page.getByLabel("Value", { exact: true }).fill("1234,50");
       await page.getByRole("button", { name: "Add holding" }).click();
-      assert.deepEqual((await saved(page)).holdings, [{ ticker: "STX40", value: 1234.5 }]);
-      await page.getByLabel("Ticker").fill("NPN");
-      await page.getByLabel("Value (ZAR)").fill("1,234.50");
+      await page.getByRole("cell", { name: "STX40.JO", exact: true }).waitFor();
+      assert.deepEqual((await saved(page)).holdings, [
+        { ticker: "STX40.JO", value: 1234.5, currency: "ZAR", exchange: "Test Exchange", type: "EQUITY" },
+      ]);
+      await page.getByLabel("Symbol").fill("NPN.JO");
+      await page.getByLabel("Value", { exact: true }).fill("1,234.50");
       await page.getByRole("button", { name: "Add holding" }).click();
       await page.getByText("Enter the value like 1234.50.").waitFor();
-      assert.equal(await page.getByLabel("Value (ZAR)").getAttribute("aria-invalid"), "true");
+      assert.equal(await page.getByLabel("Value", { exact: true }).getAttribute("aria-invalid"), "true");
       assert.equal((await saved(page)).holdings.length, 1, "ambiguous amount is not saved");
       assert.match(await active(page), /holding-value/, "focus moves to the bad field");
       await shot(page, `${width}-comma-entry`);
-      await page.getByLabel("Cash to invest (ZAR)").fill("20 000,5");
-      assert.equal((await saved(page)).cashToInvest, 20000.5);
+      await page.getByLabel("ZAR wallet").fill("20 000,5");
+      assert.equal((await saved(page)).wallets[0].amount, 20000.5);
       await context.close();
     }
 
@@ -96,23 +95,23 @@ try {
     {
       const { context, page, calls } = await openApp(
         { width, height: 900 },
-        { seed: { holdings, cashToInvest: 100 } },
+        { seed: savedRecord(holdings, { amount: 100, fees: zero }) },
       );
       await page.getByRole("button", { name: "Fees", exact: true }).click();
-      for (const id of ["buy-fee-rate", "buy-fee-minimum", "sell-fee-rate", "sell-fee-minimum"])
+      for (const id of ["buyFee-ZAR", "buyMinimum-ZAR", "sellFee-ZAR", "sellMinimum-ZAR"])
         assert.equal(await page.locator(`#${id}`).inputValue(), "0", id);
       await page.getByRole("button", { name: "Analyse portfolio" }).click();
       await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
       const totals = page.getByRole("group", { name: "Trade totals" });
       await totals.waitFor();
-      assert.match(await totals.innerText(), /Sell fees\s+0\.00/);
-      assert.match(await totals.innerText(), /Buy fees\s+0\.00/);
+      assert.match(await totals.innerText(), /Sell fees\s+ZAR\s0\.00/);
+      assert.match(await totals.innerText(), /Buy fees\s+ZAR\s0\.00/);
       assert.ok(calls.length > 0, "analysis ran without any fee input");
       await shot(page, `${width}-default-fees`);
       await page.getByLabel("Buy fee (%)").fill("");
-      assert.equal((await saved(page)).buyFee, 0, "an empty fee field saves 0");
+      assert.equal((await saved(page)).fees.ZAR.buyFee, 0, "an empty fee field saves 0");
       await page.getByLabel("Buy fee (%)").fill("0,5");
-      assert.equal((await saved(page)).buyFee, 0.5);
+      assert.equal((await saved(page)).fees.ZAR.buyFee, 0.5);
       await context.close();
     }
 
@@ -120,7 +119,7 @@ try {
     {
       const { context, page, calls } = await openApp(
         { width, height: 900 },
-        { seed: { holdings, cashToInvest: 0, ...fees }, status: { BBB: 404 }, delay: 300 },
+        { seed: savedRecord(holdings), status: { BBB: 404 }, delay: 300 },
       );
       // Two clicks in one task, before the disabled fieldset can render.
       await page.evaluate(() => {
@@ -132,7 +131,7 @@ try {
       });
       const alert = page.getByRole("alert");
       await alert.waitFor();
-      assert.match(await alert.innerText(), /BBB was not found on the JSE/);
+      assert.match(await alert.innerText(), /BBB was not found/);
       assert.match(await alert.innerText(), /unchanged/);
       assert.match(await active(page), /DIV#analysis-error/, "focus moves to the error");
       assert.equal(
@@ -146,7 +145,7 @@ try {
     {
       const { context, page } = await openApp(
         { width, height: 900 },
-        { seed: { holdings, cashToInvest: 0, ...fees }, status: { AAA: 502 } },
+        { seed: savedRecord(holdings), status: { AAA: 502 } },
       );
       await page.getByRole("button", { name: "Analyse portfolio" }).click();
       await page.getByText(/price service failed \(502\) for AAA/).waitFor();
@@ -158,7 +157,7 @@ try {
     {
       const { context, page } = await openApp(
         { width, height: 900 },
-        { seed: { holdings, cashToInvest: 0, ...fees } },
+        { seed: savedRecord(holdings) },
       );
       const edit = page.getByRole("button", { name: "Edit AAA value" });
       const remove = page.getByRole("button", { name: "Remove AAA" });
@@ -202,8 +201,8 @@ try {
     await upload("a.csv", "Ticker;Value (ZAR)\r\nSTX40.JO;1234,50\r\n\r\nNPN;10\r\n\r\n");
     await page.getByText("Holdings imported.").waitFor();
     assert.deepEqual((await saved(page)).holdings, [
-      { ticker: "STX40", value: 1234.5 },
-      { ticker: "NPN", value: 10 },
+      { ticker: "STX40.JO", value: 1234.5, currency: "ZAR" },
+      { ticker: "NPN.JO", value: 10, currency: "ZAR" },
     ]);
     await upload("b.csv", "ticker,value\nAAA,R8000\n");
     await page.getByText(/Row 2: "R8000" is not a valid value/).waitFor();

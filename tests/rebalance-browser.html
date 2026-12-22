@@ -58,25 +58,34 @@
             request.onsuccess = resolve;
             request.onerror = () => reject(request.error);
           });
-          await set("Ticker", "ETF5IT");
-          await set("Value (ZAR)", "100");
+          await set("Symbol", "ETF5IT.JO");
+          await set("Value", "100");
           await click("Add holding");
-          await set("Ticker", "STX40");
-          await set("Value (ZAR)", "100");
+          await until(
+            () => [...doc().querySelectorAll("td")].some((c) => c.textContent.trim() === "ETF5IT.JO"),
+            "ETF5IT.JO should be added",
+          );
+          await set("Symbol", "STX40.JO");
+          await set("Value", "100");
           await click("Add holding");
-          await set("Cash to invest (ZAR)", "25");
+          await until(
+            () => [...doc().querySelectorAll("td")].some((c) => c.textContent.trim() === "STX40.JO"),
+            "STX40.JO should be added",
+          );
+          await set("ZAR wallet", "25");
           await click("Fees");
           await set("Buy fee (%)", "0.25");
           await set("Buy minimum fee (ZAR)", "0.50");
           await set("Sell fee (%)", "0.40");
           await set("Sell minimum fee (ZAR)", "1.00");
           const saved = JSON.parse(frame.contentWindow.localStorage.getItem("portfolio"));
+          const zar = saved.fees.ZAR;
           assert(
             saved.holdings.length === 2 &&
-              saved.buyFee === 0.25 &&
-              saved.buyMinimum === 0.5 &&
-              saved.sellFee === 0.4 &&
-              saved.sellMinimum === 1,
+              zar.buyFee === 0.25 &&
+              zar.buyMinimum === 0.5 &&
+              zar.sellFee === 0.4 &&
+              zar.sellMinimum === 1,
             `portfolio controls did not save expected inputs: ${JSON.stringify(saved)}`,
           );
           await click("Analyse portfolio");
@@ -129,7 +138,7 @@
             new URL(entry.name).searchParams.get("symbol"),
           );
           assert(
-            successfulSymbols.includes("ETF5IT") && successfulSymbols.includes("STX40"),
+            successfulSymbols.includes("ETF5IT.JO") && successfulSymbols.includes("STX40.JO"),
             "successful fixture histories should stay isolated by symbol",
           );
           const bodyBytes = successfulEntries.reduce(
@@ -141,16 +150,18 @@
             "same-origin fixture responses should expose encoded payload sizes",
           );
 
-          await set("Ticker", "UNKNOWN");
-          await set("Value (ZAR)", "50");
+          await set("Symbol", "UNKNOWN");
+          await set("Value", "50");
           await click("Add holding");
-          await click("Analyse portfolio");
           await until(
-            () =>
-              doc()
-                .querySelector('[role="alert"]')
-                ?.textContent.includes("was not found on the JSE"),
-            `unknown JSE ticker should show an actionable error: ${doc().body.textContent.slice(-300)}`,
+            () => doc().body.textContent.includes("UNKNOWN was not found"),
+            `an unconfirmed symbol should fail the add with a clear message: ${doc().body.textContent.slice(-300)}`,
+          );
+          assert(
+            !JSON.parse(frame.contentWindow.localStorage.getItem("portfolio")).holdings.some(
+              (h) => h.ticker === "UNKNOWN",
+            ),
+            "an unconfirmed symbol is not saved",
           );
 
           const urls = requestEntries().map((entry) => new URL(entry.name));

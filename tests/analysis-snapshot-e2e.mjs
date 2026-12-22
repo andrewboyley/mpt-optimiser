@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
+import { historyMeta } from "./fixtures/history-meta.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4179";
@@ -36,13 +37,7 @@ try {
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        provider: "yahoo",
-        symbol: `${symbol}.JO`,
-        currency: "ZAR",
-        sourceCurrency: "ZAc",
-        timezone: "Africa/Johannesburg",
-        adjustment: "adjusted-close",
-        retrievedAt: "2026-12-04T10:00:00.000Z",
+        ...historyMeta(symbol),
         observations,
       }),
     });
@@ -54,14 +49,11 @@ try {
         "portfolio",
         JSON.stringify({
           holdings: [
-            { ticker: "STX40", value: 700 },
-            { ticker: "ETF5IT", value: 300 },
+            { ticker: "STX40.JO", value: 700, currency: "ZAR" },
+            { ticker: "ETF5IT.JO", value: 300, currency: "ZAR" },
           ],
-          cashToInvest: 50,
-          buyFee: 0.4,
-          buyMinimum: 5,
-          sellFee: 0.3,
-          sellMinimum: 4,
+          wallets: [{ currency: "ZAR", amount: 50 }],
+          fees: { ZAR: { buyFee: 0.4, buyMinimum: 5, sellFee: 0.3, sellMinimum: 4 } },
         }),
       );
   });
@@ -78,7 +70,7 @@ try {
     mimeType: "text/csv",
     buffer: Buffer.from("ticker,value\nSTX40,900\n"),
   });
-  await page.getByRole("row", { name: /STX40 900.00/ }).waitFor();
+  await page.getByRole("row", { name: /STX40\.JO.*900\.00/ }).waitFor();
   release();
   await page.getByText("Fetching market history").waitFor({ state: "detached" });
 

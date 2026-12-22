@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
+import { historyMeta } from "./fixtures/history-meta.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
 
 // Needs the Vite server from docs/browser-testing.md. SHOTS_DIR saves screenshots.
@@ -17,14 +18,11 @@ const browser = await chromium.launch({
 
 const saved = {
   holdings: [
-    { ticker: "STX40", value: 700 },
-    { ticker: "ETF5IT", value: 300 },
+    { ticker: "STX40.JO", value: 700, currency: "ZAR" },
+    { ticker: "ETF5IT.JO", value: 300, currency: "ZAR" },
   ],
-  cashToInvest: 250,
-  buyFee: 0.4,
-  buyMinimum: 5,
-  sellFee: 0.3,
-  sellMinimum: 4,
+  wallets: [{ currency: "ZAR", amount: 250 }],
+  fees: { ZAR: { buyFee: 0.4, buyMinimum: 5, sellFee: 0.3, sellMinimum: 4 } },
 };
 
 async function openApp(viewport, record = saved) {
@@ -38,13 +36,7 @@ async function openApp(viewport, record = saved) {
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        provider: "yahoo",
-        symbol: `${url.searchParams.get("symbol")}.JO`,
-        currency: "ZAR",
-        sourceCurrency: "ZAc",
-        timezone: "Africa/Johannesburg",
-        adjustment: "adjusted-close",
-        retrievedAt: "2026-12-04T10:00:00.000Z",
+        ...historyMeta(url.searchParams.get("symbol")),
         observations: syntheticSessionDates.map((date, index) => ({
           date,
           close: 100 + index / 10,
@@ -83,10 +75,10 @@ try {
   ]) {
     // Visible cash is invalid: never analyse with the saved R250.
     const { context, page, historyRequests } = await openApp({ width, height });
-    const cash = page.getByLabel("Cash to invest (ZAR)");
+    const cash = page.getByLabel("ZAR wallet");
     await cash.fill("-1");
-    await assertBlocked(page, historyRequests, "cash-to-invest", "Cash to invest must be");
-    assert.equal((await stored(page)).cashToInvest, 250, "saved cash is unchanged");
+    await assertBlocked(page, historyRequests, "wallet-ZAR", "Wallet amount must be");
+    assert.equal((await stored(page)).wallets[0].amount, 250, "saved cash is unchanged");
     assert.equal(await cash.inputValue(), "-1", "the visible value is not replaced");
     if (shots)
       await page.screenshot({ path: `${shots}/${width}-invalid-cash.png`, fullPage: true });
@@ -95,7 +87,7 @@ try {
     await cash.fill("250");
     await page.getByLabel("Sell fee (%)").fill("-2");
     await page.getByLabel("Buy fee (%)").fill("-3");
-    await assertBlocked(page, historyRequests, "buy-fee-rate", "Buy fee rate must be");
+    await assertBlocked(page, historyRequests, "buyFee-ZAR", "Buy fee rate must be");
     assert.deepEqual(await stored(page), saved, "saved values are unchanged");
     if (shots) await page.screenshot({ path: `${shots}/${width}-invalid-fee.png`, fullPage: true });
     await context.close();
@@ -103,18 +95,18 @@ try {
     // A rate above 100% is refused at the field and never reaches storage, so reload still loads.
     const over = await openApp({ width, height });
     await over.page.getByLabel("Buy fee (%)").fill("150");
-    const error = over.page.locator("#error-buy-fee-rate");
+    const error = over.page.locator("#error-buyFee-ZAR");
     await error.getByText("Buy fee rate must be at most 100%").waitFor();
     await error.getByText("The previous saved value is unchanged.").waitFor();
-    assert.equal(await over.page.locator("#buy-fee-rate").getAttribute("aria-invalid"), "true");
+    assert.equal(await over.page.locator("#buyFee-ZAR").getAttribute("aria-invalid"), "true");
     assert.deepEqual(await stored(over.page), saved, "saved values are unchanged");
     if (shots)
       await over.page.screenshot({ path: `${shots}/${width}-fee-over.png`, fullPage: true });
     await over.page.reload();
     assert.equal(await over.page.getByText("Saved portfolio could not be read").count(), 0);
-    assert.equal(await over.page.getByLabel("Cash to invest (ZAR)").inputValue(), "250");
-    await over.page.getByLabel("Cash to invest (ZAR)").fill("1000000000000");
-    await over.page.getByText("Cash to invest must be at most").waitFor();
+    assert.equal(await over.page.getByLabel("ZAR wallet").inputValue(), "250");
+    await over.page.getByLabel("ZAR wallet").fill("1000000000001");
+    await over.page.getByText("Wallet amount must be at most").waitFor();
     assert.deepEqual(await stored(over.page), saved, "saved values are unchanged");
     await over.context.close();
   }

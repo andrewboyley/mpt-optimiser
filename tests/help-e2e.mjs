@@ -15,7 +15,11 @@ const browser = await chromium.launch({
 });
 const overflow = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const saved = JSON.stringify({ holdings: [{ ticker: "SAVED", value: 1234 }], cashToInvest: 0 });
+const saved = JSON.stringify({
+  holdings: [{ ticker: "SAVED", value: 1234, currency: "ZAR" }],
+  wallets: [{ currency: "ZAR", amount: 0 }],
+  fees: {},
+});
 const realOrder = hrpDetails(exampleReturns()).order;
 
 // Key phrases each graphic must name or describe, in page order.
@@ -47,7 +51,7 @@ try {
       saved,
     );
     await page.goto(baseURL);
-    await page.getByLabel("Ticker").fill("TYPED");
+    await page.getByLabel("Symbol").fill("TYPED");
     const workspaceScroll = await page.evaluate(() => {
       document.body.style.minHeight = "3000px";
       window.scrollTo(0, 120);
@@ -107,7 +111,7 @@ try {
     }
 
     // Every graphic has the expected name and description.
-    const svgs = page.locator("main svg[role=img]");
+    const svgs = page.locator(".help-page svg[role=img]");
     assert.equal(await svgs.count(), graphics.length);
     for (const [i, [nameRe, descRe]] of graphics.entries()) {
       const { name, desc } = await svgs.nth(i).evaluate((el) => {
@@ -185,7 +189,7 @@ try {
     await page.getByRole("link", { name: "Back to portfolio" }).first().click();
     await page.getByRole("heading", { name: /Rebalance a/ }).waitFor();
     assert.match(await page.title(), /^MPT Optimiser: /);
-    assert.equal(await page.getByLabel("Ticker").inputValue(), "TYPED");
+    assert.equal(await page.getByLabel("Symbol").inputValue(), "TYPED");
     await page.getByRole("cell", { name: "SAVED", exact: true }).waitFor();
     assert.ok(Math.abs((await page.evaluate(() => window.scrollY)) - workspaceScroll) <= 2);
     assert.equal(await page.evaluate(() => document.activeElement?.id), "help-link");

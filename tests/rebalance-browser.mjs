@@ -110,7 +110,7 @@ try {
     const response = await fetch("http://127.0.0.1:4399/api/history?symbol=../NPN");
     assert.equal(response.status, 400, `Production history route: ${netlifyDiagnostics()}`);
     assert.match(response.headers.get("content-type") ?? "", /^application\/json\b/);
-    assert.equal((await response.json()).error, "invalid_ticker");
+    assert.equal((await response.json()).error, "invalid_symbol");
     await stop(netlify);
     await rm(join(sandbox, ".netlify"), { recursive: true, force: true });
     await startNetlify("tests/fixtures/netlify-functions");

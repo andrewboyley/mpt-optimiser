@@ -69,9 +69,9 @@ try {
   socket.addEventListener("message", (event) => {
     const message = JSON.parse(event.data);
     if (message.method === "Page.javascriptDialogOpening") {
-      // The workflow declines three reset prompts and accepts the final reset.
+      // The workflow declines four reset prompts and accepts the final reset.
       const accept =
-        message.params.message.startsWith("Earlier ZAR and TFSA") && ++resetDialogs === 4;
+        message.params.message.startsWith("Earlier ZAR and TFSA") && ++resetDialogs === 5;
       socket.send(
         JSON.stringify({
           id: ++id,

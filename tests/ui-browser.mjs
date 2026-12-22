@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
 import { assertAAA } from "./contrast.mjs";
+import { historyMeta } from "./fixtures/history-meta.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
 
 // Needs the Vite server from docs/browser-testing.md. SHOTS_DIR saves screenshots.
@@ -19,13 +20,7 @@ const browser = await chromium.launch({
 const observations = (date, index) => ({ date, close: 100 + index / 10 });
 const historyBody = (symbol, delayed) =>
   JSON.stringify({
-    provider: "yahoo",
-    symbol: `${symbol}.JO`,
-    currency: "ZAR",
-    sourceCurrency: "ZAc",
-    timezone: "Africa/Johannesburg",
-    adjustment: "adjusted-close",
-    retrievedAt: "2026-12-04T10:00:00.000Z",
+    ...historyMeta(symbol),
     observations: syntheticSessionDates.map(observations),
     delayed,
   });
@@ -34,6 +29,7 @@ async function openApp(viewport, options = {}) {
   const context = await browser.newContext({ viewport, ...options });
   const external = [];
   let release;
+  let held = false;
   const gate = new Promise((resolve) => (release = resolve));
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
@@ -42,7 +38,7 @@ async function openApp(viewport, options = {}) {
       return route.abort();
     }
     if (url.pathname === "/api/history") {
-      await gate;
+      if (held) await gate;
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -54,7 +50,7 @@ async function openApp(viewport, options = {}) {
   const page = await context.newPage();
   await page.clock.install({ time: new Date("2026-12-04T10:00:00Z") });
   await page.goto(baseURL);
-  return { context, page, external, release };
+  return { context, page, external, release, hold: () => (held = true) };
 }
 
 const shot = (page, name) =>
@@ -68,7 +64,7 @@ try {
     [390, 844],
     [1440, 900],
   ]) {
-    const { context, page, external, release } = await openApp({ width, height });
+    const { context, page, external, release, hold } = await openApp({ width, height });
     await shot(page, `${width}-empty`);
     await assertAAA(page, `${width}px empty`);
 
@@ -101,7 +97,7 @@ try {
     assert.ok(await page.getByText("Add a holding to analyse.").isVisible());
 
     // Validation: invalid input shows an alert beside the field and keeps the stored value.
-    const cash = page.getByLabel("Cash to invest (ZAR)");
+    const cash = page.getByLabel("ZAR wallet");
     await cash.fill("-5");
     await page.getByRole("alert").filter({ hasText: "non-negative" }).waitFor();
     assert.equal(await cash.getAttribute("aria-invalid"), "true");
@@ -109,13 +105,13 @@ try {
     await assertAAA(page, `${width}px validation`);
     await cash.fill("100");
 
-    await page.getByLabel("Ticker").fill("NPN");
-    await page.getByLabel("Value (ZAR)").fill("500");
+    await page.getByLabel("Symbol").fill("NPN.JO");
+    await page.getByLabel("Value", { exact: true }).fill("500");
     await page.getByRole("button", { name: "Add holding" }).click();
-    await page.getByRole("row", { name: /NPN 500.00/ }).waitFor();
-    await page.getByLabel("Ticker").fill("../BAD");
+    await page.getByRole("row", { name: /NPN\.JO.*500\.00/ }).waitFor();
+    await page.getByLabel("Symbol").fill("../BAD");
     await page.getByRole("button", { name: "Add holding" }).click();
-    await page.getByText("valid JSE ticker").waitFor();
+    await page.getByText("Enter a symbol").waitFor();
     await shot(page, `${width}-ticker-error`);
     await assertAAA(page, `${width}px ticker-error`);
 
@@ -129,7 +125,8 @@ try {
       await page.getByLabel(label).fill("0.5");
 
     // Loading: the request is held until released, so the pending state is observable.
-    await page.getByRole("button", { name: "Analyse portfolio" }).click();
+    hold();
+    await page.getByRole("button", { name: "Refresh prices" }).click();
     await page.getByText("Fetching market history").waitFor();
     assert.ok(await page.getByRole("button", { name: "Analyse portfolio" }).isDisabled());
     await shot(page, `${width}-loading`);
@@ -181,7 +178,7 @@ try {
         ),
       );
     }
-    for (const name of ["cash-to-invest", "holding-ticker", "analysis-window"])
+    for (const name of ["wallet-ZAR", "holding-ticker", "analysis-window"])
       assert.ok(seen.has(name), `Tab reaches ${name}`);
     assert.ok(seen.has("Import holdings CSV"), "Tab reaches CSV import");
     assert.ok(
@@ -191,9 +188,9 @@ try {
     assert.ok(seen.has("Holdings actions"), "Tab reaches the holdings menu");
     await page.getByRole("button", { name: "Fees", exact: true }).click();
     await page.getByLabel("Buy fee (%)").waitFor();
-    await page.getByLabel("Ticker").focus();
+    await page.getByLabel("Symbol").focus();
     const outline = await page
-      .getByLabel("Ticker")
+      .getByLabel("Symbol")
       .evaluate((el) => getComputedStyle(el).outlineStyle + getComputedStyle(el).outlineWidth);
     assert.match(outline, /2px/);
     await shot(page, "1440-focus");

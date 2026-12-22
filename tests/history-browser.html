@@ -9,7 +9,7 @@
     <script type="module">
       import { alignHistory } from "/src/alignment.ts";
       import { getHistory } from "/src/history.ts";
-      import { defaultMarket } from "/src/market/default.ts";
+      import { jseCalendar } from "/src/market/calendars/jse.ts";
       import adapterOutput from "./fixtures/synthetic-history-series.json";
       import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
 
@@ -27,7 +27,7 @@
 
       try {
         await deleteDatabase();
-        const adapter = await getHistory("ETF5IT", {
+        const adapter = await getHistory("ETF5IT.JO", {
           fetcher: async () => Response.json(adapterOutput),
         });
         assert(
@@ -38,14 +38,14 @@
         );
         await deleteDatabase();
         const today = "2026-12-04";
-        const series = syntheticSeries(defaultMarket, "ETF5IT", { today });
+        const series = syntheticSeries("ETF5IT.JO", { today });
         let calls = 0;
         const fetcher = async () => {
           calls++;
           return Response.json(series);
         };
-        const first = await getHistory("ETF5IT", { fetcher });
-        await getHistory("ETF5IT", { fetcher });
+        const first = await getHistory("ETF5IT.JO", { fetcher });
+        await getHistory("ETF5IT.JO", { fetcher });
         assert(
           calls === 1 && first.storageAvailable,
           "miss must persist; fresh hit must not fetch",
@@ -53,7 +53,7 @@
         const offline = async () => {
           throw Error("offline");
         };
-        const stale = await getHistory("ETF5IT", {
+        const stale = await getHistory("ETF5IT.JO", {
           refresh: true,
           allowStale: true,
           fetcher: offline,
@@ -62,7 +62,7 @@
           stale.stale && stale.series.observations.length === series.observations.length,
           "stale reuse",
         );
-        const aligned = alignHistory({ ETF5IT: series }, 3, { market: defaultMarket, today });
+        const aligned = alignHistory({ "ETF5IT.JO": series }, 3, { calendar: jseCalendar, today });
         assert(aligned.endDate === "2026-12-03" && aligned.returnDates.length === 749, "alignment");
         result.textContent = `PASS browser IndexedDB reuse, stale opt-in and alignment (${aligned.returnDates.length} returns through ${aligned.endDate})`;
       } catch (error) {

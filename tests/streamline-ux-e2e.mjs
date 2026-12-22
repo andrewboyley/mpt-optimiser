@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
+import { savedRecord } from "./fixtures/portfolio-record.mjs";
+import { historyMeta } from "./fixtures/history-meta.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
 import { assertTableFits, wideHoldings } from "./fixtures/trade-fit.mjs";
 
@@ -15,9 +17,9 @@ const browser = await chromium.launch({
 
 const phases = { AAA: 0, BBB: 1.7, CCC: 3.1 };
 const holdings = [
-  { ticker: "AAA", value: 1000 },
-  { ticker: "BBB", value: 10 },
-  { ticker: "CCC", value: 10 },
+  { ticker: "AAA", value: 1000, currency: "ZAR" },
+  { ticker: "BBB", value: 10, currency: "ZAR" },
+  { ticker: "CCC", value: 10, currency: "ZAR" },
 ];
 
 async function openApp(viewport, seed = holdings) {
@@ -32,13 +34,7 @@ async function openApp(viewport, seed = holdings) {
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        provider: "yahoo",
-        symbol: `${symbol}.JO`,
-        currency: "ZAR",
-        sourceCurrency: "ZAc",
-        timezone: "Africa/Johannesburg",
-        adjustment: "adjusted-close",
-        retrievedAt: "2026-12-04T10:00:00.000Z",
+        ...historyMeta(symbol),
         observations: syntheticSessionDates.map((date, index) => ({
           date,
           close:
@@ -58,14 +54,7 @@ async function openApp(viewport, seed = holdings) {
   await page.clock.install({ time: new Date("2026-12-04T10:00:00Z") });
   await page.addInitScript(
     (record) => localStorage.getItem("portfolio") || localStorage.setItem("portfolio", record),
-    JSON.stringify({
-      holdings: seed,
-      cashToInvest: 0,
-      buyFee: 0.5,
-      buyMinimum: 1,
-      sellFee: 0.5,
-      sellMinimum: 1,
-    }),
+    JSON.stringify(savedRecord(seed)),
   );
   await page.goto(baseURL);
   return { context, page };
@@ -96,10 +85,10 @@ try {
     await page.getByRole("button", { name: "Edit BBB value" }).click();
     await page.getByLabel("Value of BBB").fill("2500.5");
     await page.keyboard.press("Enter");
-    await row(page, "BBB").getByText("2,500.50").waitFor();
+    await row(page, "BBB").getByText(/ZAR\s2,500\.50/).waitFor();
     assert.deepEqual((await saved(page)).holdings, [
       holdings[0],
-      { ticker: "BBB", value: 2500.5 },
+      { ticker: "BBB", value: 2500.5, currency: "ZAR" },
       holdings[2],
     ]);
     assert.equal(
@@ -137,7 +126,7 @@ try {
     await page.getByText("Removed CCC.").waitFor({ state: "detached" });
     assert.equal(await row(page, "CCC").count(), 0, "removal stays after the notice expires");
     assert.equal(dialogs, 0, "no browser dialog");
-    // Clear all needs the explicit confirmation; cash and fees stay.
+    // Clear all needs the explicit confirmation; wallets and fees stay.
     await page.getByRole("button", { name: "Holdings actions" }).click();
     await page.getByRole("menuitem", { name: "Clear all holdings" }).click();
     await page.getByRole("button", { name: "Cancel" }).click();
@@ -146,7 +135,7 @@ try {
     await page.getByRole("menuitem", { name: "Clear all holdings" }).click();
     await page.getByRole("button", { name: "Clear all", exact: true }).click();
     const after = await saved(page);
-    assert.deepEqual([after.holdings.length, after.buyFee], [0, 0.5]);
+    assert.deepEqual([after.holdings.length, after.fees.ZAR.buyFee], [0, 0.5]);
     assert.equal(dialogs, 0);
     await context.close();
   }

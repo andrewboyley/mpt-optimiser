@@ -4,6 +4,8 @@ import { mkdir } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { assertAAA } from "./contrast.mjs";
 import { chromium } from "playwright";
+import { savedRecord } from "./fixtures/portfolio-record.mjs";
+import { historyMeta } from "./fixtures/history-meta.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
 
 // Needs the Vite server from docs/browser-testing.md. SHOTS_DIR saves screenshots.
@@ -29,13 +31,7 @@ async function openApp(viewport, holdings) {
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        provider: "yahoo",
-        symbol: `${symbol}.JO`,
-        currency: "ZAR",
-        sourceCurrency: "ZAc",
-        timezone: "Africa/Johannesburg",
-        adjustment: "adjusted-close",
-        retrievedAt: "2026-12-04T10:00:00.000Z",
+        ...historyMeta(symbol),
         observations: syntheticSessionDates.map((date, index) => ({
           date,
           close: 100 + index / 10 + 3 * Math.sin(index / 7 + (phases[symbol] ?? 0)),
@@ -47,14 +43,7 @@ async function openApp(viewport, holdings) {
   await page.clock.install({ time: new Date("2026-12-04T10:00:00Z") });
   await page.addInitScript(
     (record) => localStorage.getItem("portfolio") || localStorage.setItem("portfolio", record),
-    JSON.stringify({
-      holdings,
-      cashToInvest: 0,
-      buyFee: 0.5,
-      buyMinimum: 1,
-      sellFee: 0.5,
-      sellMinimum: 1,
-    }),
+    JSON.stringify(savedRecord(holdings)),
   );
   await page.goto(baseURL);
   await page.getByRole("button", { name: "Analyse portfolio" }).click();

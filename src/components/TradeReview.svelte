@@ -15,6 +15,9 @@
   import Download from "carbon-components-svelte/src/icons/Download.svelte";
   import type { AllocationReview } from "../allocation-review.ts";
   import { formatMoney } from "../format.ts";
+
+  // A plain space lets the code wrap above the figure in a narrow table cell.
+  const cell = (amount: number, currency: string) => formatMoney(amount, currency).replace("\u00a0", " ");
   import { tradesCsv, tradesText } from "../trade-export.ts";
   import type { TradeReview } from "../trade-review.ts";
   import { amountShare, feeFlag, signedAmount, weightBar, weightScale } from "../trade-visuals.ts";
@@ -108,7 +111,7 @@
                     size={16}
                     aria-hidden="true"
                   />{/if}
-                {signedAmount(row.side, formatMoney(row.grossAmount, review.currency))}
+                <span class="money">{signedAmount(row.side, cell(row.grossAmount, review.currency))}</span>
               </span>
               <span
                 class="databar {row.side}"
@@ -117,7 +120,7 @@
               ></span>
             </TableCell>
             <TableCell class="numeric fee">
-              {formatMoney(row.estimatedFeeAmount, review.currency)}
+              {cell(row.estimatedFeeAmount, review.currency)}
               {#if flag}<span class="flag">{flag}</span>{/if}
             </TableCell>
           </TableRow>
@@ -169,9 +172,19 @@
   }
   .figure {
     display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
     gap: var(--cds-spacing-02);
     font-variant-numeric: tabular-nums;
+  }
+  .money {
+    text-align: end;
+  }
+  /* Carbon keeps cells on one line; at 320px the currency code has to drop above the figure. */
+  section :global(td.amount),
+  section :global(td.fee) {
+    white-space: normal;
   }
   .databar {
     display: block;

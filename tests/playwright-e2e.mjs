@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
+import { historyMeta } from "./fixtures/history-meta.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4179";
@@ -32,13 +33,7 @@ try {
           status: 200,
           contentType: "application/json",
           body: JSON.stringify({
-            provider: "yahoo",
-            symbol: `${url.searchParams.get("symbol")}.JO`,
-            currency: "ZAR",
-            sourceCurrency: "ZAc",
-            timezone: "Africa/Johannesburg",
-            adjustment: "adjusted-close",
-            retrievedAt: "2026-12-04T10:00:00.000Z",
+            ...historyMeta(url.searchParams.get("symbol")),
             observations,
           }),
         });
@@ -52,8 +47,8 @@ try {
   });
 
   await page.goto(baseURL);
-  await page.getByLabel("Ticker").fill("NPN");
-  await page.getByLabel("Value (ZAR)").fill("100");
+  await page.getByLabel("Symbol").fill("NPN");
+  await page.getByLabel("Value", { exact: true }).fill("100");
   await page.getByRole("button", { name: "Add holding" }).click();
   await page.getByRole("button", { name: "Fees", exact: true }).click();
   for (const label of [
