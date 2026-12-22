@@ -1,6 +1,7 @@
 import { checkPricing } from "./fees/fee-profile.ts";
 import { hrpDetails, type HrpDetails, type HrpMerge, type HrpSplit } from "./hrp.ts";
 import { planTrades, type TradePlan } from "./trade-plan.ts";
+import { defaultMarket } from "./market/default.ts";
 
 /** Fictional tickers; the Help page never uses the user's holdings. */
 /** Listed in a deliberately mixed order, as a user might enter holdings. */
@@ -70,6 +71,7 @@ export const EXAMPLE_HOLDINGS: Record<ExampleTicker, number> = {
   EEE: 700,
 };
 export const EXAMPLE_CASH = 500;
+const EXAMPLE_CURRENCY = defaultMarket.currency;
 
 export type HelpExample = {
   tickers: readonly ExampleTicker[];
@@ -100,10 +102,16 @@ export function buildHelpExample(): HelpExample {
     hrp,
     currentWeights: Object.fromEntries(tickers.map((t) => [t, EXAMPLE_HOLDINGS[t] / total])),
     plan: planTrades({
-      holdings: EXAMPLE_HOLDINGS,
+      holdings: Object.entries(EXAMPLE_HOLDINGS).map(([ticker, value]) => ({
+        ticker,
+        value,
+        currency: EXAMPLE_CURRENCY,
+      })),
       targetWeights: hrp.weights,
-      cashToInvest: EXAMPLE_CASH,
-      feeSchedule: pricing.schedule,
+      wallets: [{ currency: EXAMPLE_CURRENCY, amount: EXAMPLE_CASH }],
+      feeSchedules: { [EXAMPLE_CURRENCY]: pricing.schedule },
+      fxRates: {},
+      homeCurrency: EXAMPLE_CURRENCY,
     }),
   };
 }

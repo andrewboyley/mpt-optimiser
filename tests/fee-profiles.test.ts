@@ -5,7 +5,7 @@ import { checkPricing } from "../src/fees/fee-profile.ts";
 import { type FeeSchedule } from "../src/fees/fee-schedule.ts";
 import { StandardFeeSchedule } from "../src/fees/standard-fee-schedule.ts";
 import { decodePortfolio } from "../src/portfolio/index.ts";
-import { planTrades } from "../src/trade-plan.ts";
+import { planSingle as planTrades } from "./fixtures/single-wallet-plan.ts";
 
 const standard = new StandardFeeSchedule(
   { ratePercent: 1, minimumZar: 5 },

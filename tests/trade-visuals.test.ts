@@ -12,7 +12,7 @@ import {
   weightScale,
 } from "../src/trade-visuals.ts";
 import { buildTradeReview } from "../src/trade-review.ts";
-import { planTrades } from "../src/trade-plan.ts";
+import { planSingle as planTrades } from "./fixtures/single-wallet-plan.ts";
 import { StandardFeeSchedule } from "../src/fees/standard-fee-schedule.ts";
 import type { TradeReviewRow } from "../src/trade-review.ts";
 

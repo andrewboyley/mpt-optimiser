@@ -20,6 +20,8 @@ export type AnalysisOptions = {
   lookbackYears: LookbackYears;
   refresh: boolean;
   allowStale: boolean;
+  allowConversion?: boolean;
+  conversionFeePercent?: number;
 };
 /** Everything a run reads; the lifecycle copies the portfolio before the first await. */
 export type AnalysisInput = { portfolio: Portfolio } & AnalysisOptions;
@@ -72,7 +74,14 @@ function tryPlanTrades(input: TradePlanInput) {
 }
 
 export async function runAnalysis(
-  { portfolio, lookbackYears, refresh, allowStale }: AnalysisInput,
+  {
+    portfolio,
+    lookbackYears,
+    refresh,
+    allowStale,
+    allowConversion = false,
+    conversionFeePercent = 0,
+  }: AnalysisInput,
   loadHistory: HistoryLoader,
   signal: AbortSignal,
 ): Promise<AnalysisOutcome> {
@@ -101,10 +110,18 @@ export async function runAnalysis(
     const hrp = hrpDetails(aligned.returns);
     const weights = hrp.weights;
     const planned = tryPlanTrades({
-      holdings,
+      holdings: portfolio.holdings.map(({ ticker, value }) => ({
+        ticker,
+        value,
+        currency: defaultMarket.currency,
+      })),
       targetWeights: weights,
-      cashToInvest: portfolio.cashToInvest,
-      feeSchedule: pricing.schedule,
+      wallets: [{ currency: defaultMarket.currency, amount: portfolio.cashToInvest }],
+      feeSchedules: { [defaultMarket.currency]: pricing.schedule },
+      fxRates: {},
+      homeCurrency: defaultMarket.currency,
+      allowConversion,
+      conversionFeePercent,
     });
     return {
       kind: "success",
