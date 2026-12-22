@@ -21,6 +21,13 @@ export const feeProfileSettingsShape = {
   sellMinimum: amount.default(0),
 };
 
+export const zeroFees = (): FeeProfileSettings => ({
+  buyFee: 0,
+  buyMinimum: 0,
+  sellFee: 0,
+  sellMinimum: 0,
+});
+
 export type PricingCheck = { ok: true; schedule: FeeSchedule } | { ok: false; message: string };
 
 type Built = { schedule: FeeSchedule } | { reason: string };

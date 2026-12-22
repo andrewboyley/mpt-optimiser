@@ -17,7 +17,7 @@ test("a series only answers for its own symbol", () => {
 });
 
 test("rejects symbols outside the symbol pattern", () => {
-  for (const symbol of ["../NPN", "etf5it", "", "A".repeat(21)])
+  for (const symbol of ["../NPN", "etf5it", "", "A".repeat(33)])
     assert.throws(() => parseHistorySeries(symbol, good()), /symbol/);
 });
 

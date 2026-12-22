@@ -1,4 +1,4 @@
-import type { Portfolio } from "../analysis.ts";
+import type { Portfolio } from "./types.ts";
 import { decodePortfolio } from "./decode.ts";
 import { emptyPortfolio } from "./holdings.ts";
 import { LEGACY_KEYS } from "./legacy-migration.ts";

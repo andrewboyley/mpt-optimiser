@@ -1,16 +1,30 @@
-import { defaultMarket } from "../market/default.ts";
+import { minorDigits, toMinor, fromMinor } from "../fees/money.ts";
 
 export const MAX_HOLDINGS = 500;
 export const MAX_CSV_CHARS = 100_000;
 /** A percentage fee rate cannot exceed the whole trade. */
 export const MAX_FEE_RATE_PERCENT = 100;
+/** One sanity cap for every currency, in major units. */
+export const MAX_AMOUNT = 1e12;
 
-/** The one rule for a money amount or a fee minimum: finite, never negative, within the market's cap. */
+const KNOWN_CURRENCIES = new Set(Intl.supportedValuesOf("currency"));
+/** An ISO currency the browser knows; this also keeps crypto out of wallets and holdings. */
+export const isCurrency = (value: unknown): value is string =>
+  typeof value === "string" && KNOWN_CURRENCIES.has(value);
+
+/** The one rule for a money amount or a fee minimum: finite, never negative, within the cap. */
 export const isAmount = (value: unknown): value is number =>
-  typeof value === "number" &&
-  Number.isFinite(value) &&
-  value >= 0 &&
-  value <= defaultMarket.maxAmount;
+  typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= MAX_AMOUNT;
+
+/** An amount that is also exact in the currency's own minor unit. */
+export const isAmountIn = (value: unknown, currency: string): value is number => {
+  if (!isAmount(value)) return false;
+  try {
+    return fromMinor(toMinor(value, currency), currency) === value;
+  } catch {
+    return false;
+  }
+};
 
 export const isFeeRate = (value: unknown): value is number =>
   isAmount(value) && value <= MAX_FEE_RATE_PERCENT;
@@ -34,8 +48,8 @@ export const parseDecimal = (text: string, maxDecimals = 2): number | undefined 
   return Number(`${whole.replace(/\s/g, "")}.${fraction || "0"}`);
 };
 
-/** A money amount: `parseDecimal` within the market's cap. */
-export const parseAmount = (text: string): number | undefined => {
-  const value = parseDecimal(text);
+/** A money amount: `parseDecimal` with the currency's decimals (up to 3 while the currency is unknown), within the cap. */
+export const parseAmount = (text: string, currency?: string): number | undefined => {
+  const value = parseDecimal(text, currency ? minorDigits(currency) : 3);
   return isAmount(value) ? value : undefined;
 };

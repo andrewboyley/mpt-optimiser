@@ -3,6 +3,7 @@ import { strict as assert } from "node:assert";
 import {
   PortfolioStorage,
   addHolding,
+  addWallet,
   decodePortfolio,
   editField,
   emptyPortfolio,
@@ -10,8 +11,8 @@ import {
   memoryStorage,
   parseHoldingsCsv,
   removeHolding,
+  removeWallet,
   restoreHolding,
-  setCashToInvest,
   updateHolding,
   type KeyValueStore,
 } from "../src/portfolio/index.ts";
@@ -19,161 +20,260 @@ import {
 const record = (value: unknown) => JSON.stringify(value);
 const yes = () => true;
 const no = () => false;
+const zero = { buyFee: 0, buyMinimum: 0, sellFee: 0, sellMinimum: 0 };
+const usd = { currency: "USD", exchange: "NasdaqGS", type: "EQUITY" };
+const aapl = { ticker: "AAPL", value: 10, ...usd };
+const okValue = <T>(result: { ok: boolean; value?: T; message?: string }) => {
+  assert.ok(result.ok, result.message);
+  return result.value as T;
+};
 
-test("decode migrates v1 cash fields and keeps fee settings", () => {
-  const result = decodePortfolio({
+test("a new portfolio has one empty default wallet and zero fees for it", () => {
+  assert.deepEqual(emptyPortfolio(), {
     holdings: [],
-    cash: 250,
-    addedCash: 30,
-    buyFee: 0.25,
-  });
-  assert.deepEqual(result, {
-    ok: true,
-    value: {
-      holdings: [],
-      buyFee: 0.25,
-      buyMinimum: 0,
-      sellFee: 0,
-      sellMinimum: 0,
-      cashToInvest: 280,
-    },
+    wallets: [{ currency: "ZAR", amount: 0 }],
+    fees: { ZAR: zero },
   });
 });
 
-test("decode rejects malformed records", () => {
+test("adding a holding stores the confirmed metadata and adds a wallet and fees for a new currency", () => {
+  const added = okValue(addHolding(emptyPortfolio(), " aapl ", 10, usd));
+  assert.deepEqual(added.holdings, [aapl]);
+  assert.deepEqual(added.wallets, [
+    { currency: "ZAR", amount: 0 },
+    { currency: "USD", amount: 0 },
+  ]);
+  assert.deepEqual(Object.keys(added.fees), ["ZAR", "USD"]);
+  const again = okValue(addHolding(added, "AAPL", 20, usd));
+  assert.equal(again.wallets.length, 2);
+});
+
+test("holding rules: symbols, amounts and per-currency decimals", () => {
+  const base = emptyPortfolio();
+  for (const [symbol, amount] of [
+    ["BTC-USD", 1],
+    ["^GSPC", 1],
+    ["EURUSD=X", 1],
+    ["VOD.L", 1],
+  ] as const)
+    assert.ok(addHolding(base, symbol, amount, usd).ok, symbol);
+  assert.equal(addHolding(base, "AAA", -1, usd).ok, false);
+  assert.equal(addHolding(base, "AAA", null, usd).ok, false);
+  assert.equal(addHolding(base, "AAA", NaN, usd).ok, false);
+  assert.equal(addHolding(base, "../BAD", 1, usd).ok, false);
+  assert.equal(addHolding(base, "AAA", 1e12 + 1, usd).ok, false);
+  assert.equal(addHolding(base, "AAA", 1e12, usd).ok, true);
+  assert.equal(addHolding(base, "AAA", 1.005, usd).ok, false);
+  assert.equal(addHolding(base, "AAA", 1.5, { currency: "JPY" }).ok, false);
+  assert.equal(addHolding(base, "AAA", 1.5, { currency: "usd" }).ok, false);
+  assert.equal(base.holdings.length, 0, "inputs are not mutated");
+});
+
+test("update changes an existing holding's value; remove deletes it and keeps its wallet", () => {
+  const start = okValue(addHolding(emptyPortfolio(), "AAPL", 10, usd));
+  const updated = okValue(updateHolding(start, "aapl", 9));
+  assert.equal(updated.holdings[0].value, 9);
+  assert.equal(updateHolding(start, "MSFT", 1).ok, false);
+  assert.equal(updateHolding(start, "AAPL", -1).ok, false);
+  const removed = okValue(removeHolding(start, "AAPL"));
+  assert.deepEqual(removed.holdings, []);
+  assert.equal(removed.wallets.length, 2);
+  assert.equal(removeHolding(start, "MSFT").ok, false);
+});
+
+test("wallets: add any known currency once, never crypto; remove all but the last and held ones", () => {
+  const start = okValue(addHolding(emptyPortfolio(), "AAPL", 10, usd));
+  const eur = okValue(addWallet(start, "EUR"));
+  assert.deepEqual(
+    eur.wallets.map((w) => w.currency),
+    ["ZAR", "USD", "EUR"],
+  );
+  assert.deepEqual(eur.fees.EUR, zero);
+  assert.equal(addWallet(eur, "EUR").ok, false);
+  assert.equal(addWallet(eur, "BTC").ok, false);
+  assert.equal(addWallet(eur, "eur").ok, false);
+  assert.match(String((removeWallet(eur, "USD") as any).message), /held/);
+  const noEur = okValue(removeWallet(eur, "EUR"));
+  assert.equal("EUR" in noEur.fees, false);
+  const onlyUsd = okValue(removeWallet(noEur, "ZAR"));
+  assert.match(String((removeWallet(okValue(removeHolding(onlyUsd, "AAPL")), "USD") as any).message), /last/);
+});
+
+test("decode keeps the saved shape and rejects malformed records", () => {
+  const saved = {
+    holdings: [aapl],
+    wallets: [{ currency: "USD", amount: 5 }],
+    fees: { USD: { buyFee: 0.1, buyMinimum: 1, sellFee: 0.2, sellMinimum: 2 } },
+  };
+  assert.deepEqual(decodePortfolio(saved), { ok: true, value: saved });
   const bad: unknown[] = [
     null,
     [],
-    { holdings: [{ ticker: 5, value: 1 }] },
-    { holdings: [{ ticker: "../BAD", value: 1 }] },
-    { holdings: [{ ticker: "aaa", value: 1 }] },
-    { holdings: [{ ticker: "AAA", value: -1 }] },
-    { holdings: [{ ticker: "AAA", value: "1" }] },
+    { ...saved, holdings: [{ ...aapl, ticker: 5 }] },
+    { ...saved, holdings: [{ ...aapl, ticker: "../BAD" }] },
+    { ...saved, holdings: [{ ...aapl, ticker: "aapl" }] },
+    { ...saved, holdings: [{ ...aapl, value: -1 }] },
+    { ...saved, holdings: [{ ...aapl, value: "1" }] },
+    { ...saved, holdings: [{ ...aapl, value: 1e300 }] },
+    { ...saved, holdings: [{ ...aapl, currency: "usd" }] },
+    { ...saved, holdings: [aapl, aapl] },
+    { ...saved, wallets: [{ currency: "BTC", amount: 1 }] },
+    { ...saved, wallets: [{ currency: "USD", amount: -1 }] },
     {
-      holdings: [
-        { ticker: "AAA", value: 1 },
-        { ticker: "AAA", value: 2 },
+      ...saved,
+      wallets: [
+        { currency: "USD", amount: 1 },
+        { currency: "USD", amount: 2 },
       ],
     },
-    { holdings: [], cashToInvest: -1 },
-    { holdings: [], cashToInvest: "5" },
-    { holdings: [], buyFee: -0.1 },
+    { ...saved, wallets: [] },
+    { ...saved, fees: { USD: { buyFee: 100.5 } } },
+    { ...saved, fees: { usd: {} } },
   ];
   for (const stored of bad) assert.equal(decodePortfolio(stored).ok, false, JSON.stringify(stored));
 });
 
-test("holding rules: one non-negative amount rule and ticker normalisation", () => {
-  const base = emptyPortfolio();
-  const added = addHolding(base, " etf5it ", 10);
-  assert.deepEqual(added.ok && added.value.holdings, [{ ticker: "ETF5IT", value: 10 }]);
-  assert.equal(addHolding(base, "AAA", -1).ok, false);
-  assert.equal(addHolding(base, "AAA", null).ok, false);
-  assert.equal(addHolding(base, "AAA", NaN).ok, false);
-  assert.equal(addHolding(base, "../BAD", 1).ok, false);
-  assert.equal(setCashToInvest(base, -1).ok, false);
-  assert.equal(setCashToInvest(base, 0).ok, true);
-  assert.equal(base.holdings.length, 0, "inputs are not mutated");
+test("decode settles the record: missing wallets for held currencies and missing fees appear as zeros", () => {
+  const decoded = okValue(
+    decodePortfolio({ holdings: [aapl], wallets: [{ currency: "ZAR", amount: 3 }], fees: {} }),
+  );
+  assert.deepEqual(decoded.wallets, [
+    { currency: "ZAR", amount: 3 },
+    { currency: "USD", amount: 0 },
+  ]);
+  assert.deepEqual(decoded.fees, { ZAR: zero, USD: zero });
 });
 
-test("update changes an existing holding's value; remove deletes it", () => {
-  const start = { holdings: [{ ticker: "AAA", value: 1 }], cashToInvest: 5 };
-  const updated = updateHolding(start, "aaa", 9);
-  assert.deepEqual(updated.ok && updated.value, {
-    holdings: [{ ticker: "AAA", value: 9 }],
-    cashToInvest: 5,
+test("an earlier record is JSE data: tickers get .JO and ZAR, cash becomes the ZAR wallet, fees become ZAR fees", () => {
+  const decoded = decodePortfolio({
+    holdings: [{ ticker: "ETF5IT", value: 7 }],
+    cashToInvest: 250,
+    buyFee: 0.25,
+    buyMinimum: 1,
+    sellFee: 0.3,
+    sellMinimum: 2,
+    feeProfile: "retired",
   });
-  assert.equal(updateHolding(start, "BBB", 1).ok, false);
-  assert.equal(updateHolding(start, "AAA", -1).ok, false);
-  const removed = removeHolding(start, "AAA");
-  assert.deepEqual(removed.ok && removed.value, {
-    holdings: [],
-    cashToInvest: 5,
+  assert.deepEqual(decoded, {
+    ok: true,
+    value: {
+      holdings: [{ ticker: "ETF5IT.JO", value: 7, currency: "ZAR" }],
+      wallets: [{ currency: "ZAR", amount: 250 }],
+      fees: { ZAR: { buyFee: 0.25, buyMinimum: 1, sellFee: 0.3, sellMinimum: 2 } },
+    },
   });
-  assert.equal(removeHolding(start, "BBB").ok, false);
-  assert.equal(start.holdings.length, 1);
+  const v1 = okValue(decodePortfolio({ holdings: [], cash: 250, addedCash: 30 }));
+  assert.deepEqual(v1.wallets, [{ currency: "ZAR", amount: 280 }]);
+  assert.deepEqual(v1.fees, { ZAR: zero });
+  for (const stored of [
+    { holdings: [{ ticker: "../BAD", value: 1 }] },
+    { holdings: [{ ticker: "aaa", value: 1 }] },
+    { holdings: [{ ticker: 5, value: 1 }] },
+    { holdings: [], cashToInvest: -1 },
+    { holdings: [], buyFee: -0.1 },
+  ])
+    assert.equal(decodePortfolio(stored).ok, false, JSON.stringify(stored));
 });
 
-test("csv parses both header styles, quoting, BOM and CRLF", () => {
+test("csv parses the current header, quoting, BOM and CRLF", () => {
   const holdings = [
-    { ticker: "ETF5IT", value: 321 },
-    { ticker: "STX40", value: 44 },
+    { ticker: "AAPL", value: 321, currency: "USD" },
+    { ticker: "VOD.L", value: 44.5, currency: "GBP" },
   ];
-  assert.deepEqual(parseHoldingsCsv("ticker,value\nETF5IT,321\nSTX40,44\n"), {
+  assert.deepEqual(parseHoldingsCsv("symbol,currency,value\nAAPL,USD,321\nVOD.L,GBP,44.5\n"), {
     ok: true,
     value: holdings,
   });
-  assert.deepEqual(parseHoldingsCsv('\uFEFFTicker,Amount\r\n"etf5it",321\r\nSTX40,44'), {
+  assert.deepEqual(parseHoldingsCsv('\uFEFFSymbol,Currency,Value (any)\r\n"aapl",usd,321\r\nVOD.L,GBP,44.5'), {
     ok: true,
     value: holdings,
   });
-  assert.deepEqual(parseHoldingsCsv(",amount\nETF5IT,321\nSTX40,44\n"), {
-    ok: true,
-    value: holdings,
-  });
-  assert.deepEqual(parseHoldingsCsv("ticker,value\n"), { ok: true, value: [] });
+  assert.deepEqual(parseHoldingsCsv("symbol,currency,value\n"), { ok: true, value: [] });
+});
+
+test("csv reads the earlier ticker,value and amount formats as JSE data", () => {
+  const holdings = [
+    { ticker: "ETF5IT.JO", value: 321, currency: "ZAR" },
+    { ticker: "STX40.JO", value: 44, currency: "ZAR" },
+  ];
+  for (const text of [
+    "ticker,value\nETF5IT,321\nSTX40,44\n",
+    'Ticker,Amount\r\n"etf5it.jo",321\r\nSTX40,44',
+    ",amount\nETF5IT,321\nSTX40,44\n",
+  ])
+    assert.deepEqual(parseHoldingsCsv(text), { ok: true, value: holdings }, text);
 });
 
 test("csv rejects bad files whole, naming the row", () => {
-  const row = (text: string) => parseHoldingsCsv(text);
-  assert.match(String((row("ticker,amount\nSTXEMG,-1\n") as any).message), /Row 2/);
-  assert.match(String((row("ticker,value\nSTXWDM,22\n../UNKNOWN,12\n") as any).message), /Row 3/);
-  assert.match(String((row("ticker,value\nAAA,1\nAAA,2\n") as any).message), /Row 3/);
-  assert.match(String((row("ticker,value\nAAA,1,2\n") as any).message), /Row 2/);
-  assert.match(String((row("ticker,value\nAAA,\n") as any).message), /Row 2/);
-  assert.match(String((row("ticker,value\nAAA,Infinity\n") as any).message), /Row 2/);
-  assert.match(String((row('ticker,value\n"AAA,1\n') as any).message), /quoting/);
-  assert.match(String((row('ticker,value\nA"A,1\n') as any).message), /quoting|Row 2/);
-  assert.match(String((row("symbol,value\nAAA,1\n") as any).message), /Expected/);
-  assert.match(String((row("") as any).message), /Expected/);
+  const message = (text: string) => String((parseHoldingsCsv(text) as any).message);
+  const head = "symbol,currency,value\n";
+  assert.match(message(head + "AAPL,USD,-1\n"), /Row 2/);
+  assert.match(message(head + "AAPL,USD,1\n../BAD,USD,12\n"), /Row 3/);
+  assert.match(message(head + "AAPL,USD,1\nAAPL,USD,2\n"), /Row 3/);
+  assert.match(message(head + "AAPL,USD\n"), /Row 2/);
+  assert.match(message(head + "AAPL,usdx,1\n"), /Row 2/);
+  assert.match(message(head + "AAPL,BTC,1\n"), /Row 2/);
+  assert.match(message(head + "AAPL,JPY,1.5\n"), /Row 2/);
+  assert.match(message(head + "AAPL,USD,Infinity\n"), /Row 2/);
+  assert.match(message('symbol,currency,value\n"AAPL,USD,1\n'), /quoting/);
+  assert.match(message("name,value\nAAA,1\n"), /Expected/);
+  assert.match(message(""), /Expected/);
+  for (const amount of ["0x10", "0b11", "1e3", "+5", "1.234", "1e12", "99999999999999"])
+    assert.equal(parseHoldingsCsv(`${head}AAPL,USD,${amount}\n`).ok, false, amount);
+  assert.ok(parseHoldingsCsv(`${head}AAPL,USD,1000000000000\n`).ok);
 });
 
-test("csv export round-trips", () => {
+test("csv import caps rows and bytes with a clear error", () => {
+  const rows = Array.from({ length: 200_000 }, (_, i) => `A${i},USD,1`).join("\n");
+  assert.match(String((parseHoldingsCsv(`symbol,currency,value\n${rows}`) as any).message), /too large|too many/);
+  const few = Array.from({ length: 501 }, (_, i) => `A${i},USD,1`).join("\n");
+  assert.match(
+    String((parseHoldingsCsv(`symbol,currency,value\n${few}`) as any).message),
+    /too many rows/,
+  );
+});
+
+test("csv export round-trips and carries no wallets or fees", () => {
   const holdings = [
-    { ticker: "STXNDQ", value: 999 },
-    { ticker: "AAA.B", value: 1.5 },
+    { ticker: "BTC-USD", value: 999, currency: "USD" },
+    { ticker: "AAA.B", value: 1.5, currency: "EUR" },
   ];
-  assert.equal(holdingsCsv(holdings), "ticker,value\nSTXNDQ,999\nAAA.B,1.5\n");
-  assert.equal(holdingsCsv([]), "ticker,value\n");
-  assert.deepEqual(parseHoldingsCsv(holdingsCsv(holdings)), {
-    ok: true,
-    value: holdings,
-  });
+  assert.equal(holdingsCsv(holdings), "symbol,currency,value\nBTC-USD,USD,999\nAAA.B,EUR,1.5\n");
+  assert.equal(holdingsCsv([]), "symbol,currency,value\n");
+  assert.deepEqual(parseHoldingsCsv(holdingsCsv(holdings)), { ok: true, value: holdings });
+});
+
+test("csv export neutralises formula-prefixed cells", () => {
+  for (const lead of ["=", "+", "-", "@", "\t", "\r", "\n"]) {
+    const line = holdingsCsv([{ ticker: `${lead}CMD`, value: 1, currency: "USD" }]).split("\n")[1];
+    assert.match(line, /^"?'/, JSON.stringify(lead));
+  }
 });
 
 test("storage loads an empty portfolio when nothing is saved, and round-trips saves", () => {
   const backing = memoryStorage();
   const store = new PortfolioStorage(backing);
   assert.deepEqual(store.load(no), emptyPortfolio());
-  const portfolio = {
-    holdings: [{ ticker: "AAA", value: 2 }],
-    cashToInvest: 3,
-    buyFee: 0.1,
-    buyMinimum: 1,
-    sellFee: 0.2,
-    sellMinimum: 2,
-  };
+  const portfolio = okValue(addHolding(emptyPortfolio(), "AAPL", 2, usd));
   assert.equal(store.save(portfolio), "saved");
   assert.deepEqual(new PortfolioStorage(backing).load(no), portfolio);
 });
 
-test("v1 record migrates on load and saves one cash value", () => {
+test("an earlier record migrates on load and saves in the new shape", () => {
   const backing = memoryStorage({
-    portfolio: record({ holdings: [], cash: 250, addedCash: 30 }),
+    portfolio: record({ holdings: [{ ticker: "NPN", value: 5 }], cash: 250, addedCash: 30 }),
   });
   const store = new PortfolioStorage(backing);
   const loaded = store.load(no);
-  assert.equal(loaded.cashToInvest, 280);
+  assert.deepEqual(loaded.wallets, [{ currency: "ZAR", amount: 280 }]);
+  assert.equal(loaded.holdings[0].ticker, "NPN.JO");
   store.save(loaded);
-  const saved = JSON.parse(backing.getItem("portfolio")!);
-  assert.deepEqual(saved, { ...emptyPortfolio(), cashToInvest: 280 });
+  assert.deepEqual(JSON.parse(backing.getItem("portfolio")!), loaded);
 });
 
 test("legacy records: declining keeps them, confirming removes them", () => {
   const legacy = {
-    "portfolio-ZAR": record({
-      holdings: [{ ticker: "ETF5IT", value: 1 }],
-      cash: 2,
-    }),
+    "portfolio-ZAR": record({ holdings: [{ ticker: "ETF5IT", value: 1 }], cash: 2 }),
     "portfolio-TFSA": record({ holdings: [], cash: 3 }),
   };
   const declined = memoryStorage({ ...legacy });
@@ -218,7 +318,7 @@ test("malformed or unparsable saved data goes read-only and is never overwritten
     const store = new PortfolioStorage(backing);
     assert.deepEqual(store.load(no), emptyPortfolio());
     assert.match(store.readOnlyReason, /could not be read/);
-    assert.equal(store.save({ holdings: [], cashToInvest: 9 }), "read-only");
+    assert.equal(store.save(emptyPortfolio()), "read-only");
     assert.equal(backing.getItem("portfolio"), raw);
   }
 });
@@ -234,13 +334,13 @@ test("a rejected write reports failure and keeps the prior record", () => {
     },
   });
   store.load(no);
-  const first = { holdings: [], cashToInvest: 1 };
+  const first = emptyPortfolio();
   assert.equal(store.save(first), "saved");
   reject = true;
-  assert.equal(store.save({ holdings: [], cashToInvest: 2 }), "failed");
+  assert.equal(store.save({ ...first, wallets: [{ currency: "ZAR", amount: 2 }] }), "failed");
   assert.deepEqual(JSON.parse(inner.getItem("portfolio")!), first);
   reject = false;
-  assert.equal(store.save({ holdings: [], cashToInvest: 2 }), "saved");
+  assert.equal(store.save({ ...first, wallets: [{ currency: "ZAR", amount: 2 }] }), "saved");
 });
 
 test("unreadable storage (getItem throws) is read-only", () => {
@@ -256,111 +356,66 @@ test("unreadable storage (getItem throws) is read-only", () => {
   assert.equal(store.save(emptyPortfolio()), "read-only");
 });
 
-test("csv rejects hex, binary, exponent, signed and over-cap amounts", () => {
-  for (const amount of ["0x10", "0b11", "1e3", "1e308", "+5", "1.234", "1e10", "99999999999"])
-    assert.equal(parseHoldingsCsv(`ticker,value\nAAA,${amount}\n`).ok, false, amount);
-  assert.deepEqual(parseHoldingsCsv("ticker,value\nAAA,10000000000\n").ok, true);
-});
-
-test("csv import caps rows and bytes with a clear error", () => {
-  const rows = Array.from({ length: 200_000 }, (_, i) => `A${i},1`).join("\n");
-  const result = parseHoldingsCsv(`ticker,value\n${rows}`);
-  assert.match(String((result as any).message), /too large|too many/);
-  const few = Array.from({ length: 501 }, (_, i) => `A${i},1`).join("\n");
-  assert.match(String((parseHoldingsCsv(`ticker,value\n${few}`) as any).message), /too many rows/);
-});
-
-test("amounts above the market cap are rejected everywhere", () => {
-  const cap = 1e10;
-  assert.equal(setCashToInvest(emptyPortfolio(), cap + 1).ok, false);
-  assert.equal(addHolding(emptyPortfolio(), "AAA", 1e300).ok, false);
-  assert.equal(decodePortfolio({ holdings: [{ ticker: "AAA", value: 1e300 }] }).ok, false);
-  assert.equal(decodePortfolio({ holdings: [], buyFee: 100.5 }).ok, false);
-});
-
 test("a portfolio cannot exceed its holdings cap", () => {
-  const holdings = Array.from({ length: 501 }, (_, i) => ({
-    ticker: `A${i}`,
-    value: 1,
-  }));
-  assert.equal(decodePortfolio({ holdings }).ok, false);
+  const holdings = Array.from({ length: 501 }, (_, i) => ({ ticker: `A${i}`, value: 1, currency: "ZAR" }));
+  assert.equal(decodePortfolio({ ...emptyPortfolio(), holdings }).ok, false);
   let portfolio = emptyPortfolio();
-  for (let i = 0; i < 500; i++) {
-    const added = addHolding(portfolio, `A${i}`, 1);
-    assert.ok(added.ok);
-    portfolio = added.value;
-  }
-  assert.equal(addHolding(portfolio, "ZZZ", 1).ok, false);
-  assert.equal(addHolding(portfolio, "A1", 2).ok, true);
-});
-
-test("csv export neutralises formula-prefixed cells", () => {
-  for (const lead of ["=", "+", "-", "@", "\t", "\r", "\n"]) {
-    const line = holdingsCsv([{ ticker: `${lead}CMD`, value: 1 }]).split("\n")[1];
-    assert.match(line, /^"?'/, JSON.stringify(lead));
-  }
+  for (let i = 0; i < 500; i++) portfolio = okValue(addHolding(portfolio, `A${i}`, 1, { currency: "ZAR" }));
+  assert.equal(addHolding(portfolio, "ZZZ", 1, { currency: "ZAR" }).ok, false);
+  assert.equal(addHolding(portfolio, "A1", 2, { currency: "ZAR" }).ok, true);
 });
 
 test("restoreHolding puts a removed holding back at its old position", () => {
-  const start = {
-    ...emptyPortfolio(),
-    holdings: [
-      { ticker: "AAA", value: 1 },
-      { ticker: "BBB", value: 2 },
-      { ticker: "CCC", value: 3 },
-    ],
-  };
-  const removed = removeHolding(start, "BBB");
-  assert.ok(removed.ok);
-  assert.deepEqual(restoreHolding(removed.value, { ticker: "BBB", value: 2 }, 1), start);
-  const last = restoreHolding(removed.value, { ticker: "BBB", value: 2 }, 99);
+  let start = emptyPortfolio();
+  for (const [ticker, value] of [["AAA", 1], ["BBB", 2], ["CCC", 3]] as const)
+    start = okValue(addHolding(start, ticker, value, { currency: "ZAR" }));
+  const removed = okValue(removeHolding(start, "BBB"));
+  const bbb = { ticker: "BBB", value: 2, currency: "ZAR" };
+  assert.deepEqual(restoreHolding(removed, bbb, 1), start);
   assert.deepEqual(
-    last.holdings.map((h) => h.ticker),
+    restoreHolding(removed, bbb, 99).holdings.map((h) => h.ticker),
     ["AAA", "CCC", "BBB"],
   );
 });
 
-test("field edits refuse values that decode would reject, so a saved record always reloads", () => {
-  const start = { holdings: [], cashToInvest: 5, buyFee: 0.4 };
+test("field edits: wallet amount and fees per currency, refusing what decode would reject", () => {
+  const start = okValue(addHolding(emptyPortfolio(), "AAPL", 10, usd));
   const typed = (text: string) => ({ text });
-  for (const [field, text] of [
-    ["buyFee", "150"],
-    ["sellFee", "100.5"],
-    ["buyMinimum", "1e11"],
-    ["sellMinimum", "-1"],
-    ["cashToInvest", "1e11"],
-    ["cashToInvest", ""],
-    ["cashToInvest", "-1"],
+  const wallet = okValue(editField(start, "walletAmount", typed("12,50"), "USD"));
+  assert.deepEqual(wallet.wallets[1], { currency: "USD", amount: 12.5 });
+  const fee = okValue(editField(start, "buyFee", typed("0.4"), "USD"));
+  assert.equal(fee.fees.USD.buyFee, 0.4);
+  assert.equal(fee.fees.ZAR.buyFee, 0);
+  assert.equal(okValue(editField(fee, "buyFee", typed(""), "USD")).fees.USD.buyFee, 0);
+  for (const [field, text, currency] of [
+    ["buyFee", "150", "USD"],
+    ["sellFee", "100.5", "USD"],
+    ["buyMinimum", "1e13", "USD"],
+    ["sellMinimum", "-1", "USD"],
+    ["walletAmount", "1e13", "USD"],
+    ["walletAmount", "", "USD"],
+    ["walletAmount", "-1", "USD"],
+    ["walletAmount", "1.234", "USD"],
+    ["walletAmount", "1", "EUR"],
   ] as const) {
-    const edit = editField(start, field, typed(text));
+    const edit = editField(start, field, typed(text), currency);
     assert.equal(edit.ok, false, `${field} ${text}`);
     assert.match(edit.ok ? "" : edit.message, /The previous saved value is unchanged\./);
   }
-  assert.equal(editField(start, "buyFee", typed("1x")).ok, false);
-  const accepted = editField(start, "buyFee", typed("100"));
-  assert.ok(accepted.ok);
-  const backing = memoryStorage();
-  const store = new PortfolioStorage(backing);
-  store.save(accepted.ok ? accepted.value : start);
-  assert.equal(new PortfolioStorage(backing).load(no).buyFee, 100);
 });
 
-test("a new portfolio and a record without fees have zero fees", () => {
-  const zero = { buyFee: 0, buyMinimum: 0, sellFee: 0, sellMinimum: 0 };
-  assert.deepEqual(emptyPortfolio(), {
-    holdings: [],
-    cashToInvest: 0,
-    ...zero,
-  });
-  assert.deepEqual(decodePortfolio({ holdings: [] }), {
+test("any Yahoo symbol up to 32 characters is accepted; junk is not", () => {
+  const base = emptyPortfolio();
+  for (const symbol of ["^GSPC", "EURUSD=X", "GC=F", "A".repeat(32)])
+    assert.ok(addHolding(base, symbol, 1, usd).ok, symbol);
+  for (const symbol of ["A".repeat(33), "A B", "../X", "", "A/B", "=X"])
+    assert.equal(addHolding(base, symbol, 1, usd).ok, false, symbol);
+  assert.ok(addHolding(base, " gc=f ", 1, usd).ok, "trimmed and upper-cased");
+  assert.deepEqual(parseHoldingsCsv("symbol,currency,value\n^GSPC,USD,1\nGC=F,usd,2\n"), {
     ok: true,
-    value: { holdings: [], cashToInvest: 0, ...zero },
+    value: [
+      { ticker: "^GSPC", value: 1, currency: "USD" },
+      { ticker: "GC=F", value: 2, currency: "USD" },
+    ],
   });
-});
-
-test("an empty fee field resets it to zero", () => {
-  const start = { ...emptyPortfolio(), buyFee: 0.4, sellMinimum: 7 };
-  const typed = (text: string) => ({ text });
-  const cleared = editField(start, "sellMinimum", typed(""));
-  assert.deepEqual(cleared.ok && cleared.value, { ...start, sellMinimum: 0 });
 });

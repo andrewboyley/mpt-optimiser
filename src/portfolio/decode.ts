@@ -1,46 +1,77 @@
 import { z } from "zod";
-import type { Portfolio } from "../analysis.ts";
 import type { Valid } from "./holdings.ts";
+import { settle } from "./holdings.ts";
+import { LEGACY_CURRENCY, legacySymbol } from "./legacy-migration.ts";
+import { MAX_HOLDINGS, isAmountIn, isAmount, isCurrency, isFeeRate } from "./rules.ts";
+import type { Portfolio } from "./types.ts";
 import { feeProfileSettingsShape } from "../fees/fee-profile.ts";
-import { defaultMarket } from "../market/default.ts";
-import { isTicker } from "../market/profile.ts";
-import { MAX_HOLDINGS, isAmount } from "./rules.ts";
+import { isSymbol } from "../market/symbol.ts";
 
 const amount = z.custom<number>(isAmount);
-const holding = z.object({
-  ticker: z.string().refine((value) => isTicker(defaultMarket, value)),
-  value: amount,
-});
+const currency = z.custom<string>(isCurrency);
+const symbol = z.custom<string>(isSymbol);
+const holding = z
+  .object({
+    ticker: symbol,
+    value: amount,
+    currency,
+    exchange: z.string().optional(),
+    type: z.string().optional(),
+  })
+  .refine((h) => isAmountIn(h.value, h.currency));
+const unique = (keys: string[]) => new Set(keys).size === keys.length;
+const fees = z.record(
+  currency,
+  z.object({
+    buyFee: z.custom<number>(isFeeRate).default(0),
+    buyMinimum: amount.default(0),
+    sellFee: z.custom<number>(isFeeRate).default(0),
+    sellMinimum: amount.default(0),
+  }),
+);
 
-/** Stored shape, including the v1 cash fields; nothing is coerced. */
-const saved = z.looseObject({
+const current = z.object({
   holdings: z
     .array(holding)
     .max(MAX_HOLDINGS)
-    .refine((list) => new Set(list.map((h) => h.ticker)).size === list.length),
+    .refine((list) => unique(list.map((h) => h.ticker))),
+  wallets: z
+    .array(z.object({ currency, amount }))
+    .min(1)
+    .refine((list) => unique(list.map((w) => w.currency))),
+  fees,
+});
+
+/** The record before wallets: bare JSE tickers, one cash amount and one fee set, including the v1 cash fields. */
+const earlier = z.looseObject({
+  holdings: z
+    .array(z.object({ ticker: z.string().refine((v) => isSymbol(v)), value: amount }))
+    .max(MAX_HOLDINGS)
+    .refine((list) => unique(list.map((h) => h.ticker))),
   cashToInvest: amount.optional(),
   cash: amount.optional(),
   addedCash: amount.optional(),
   ...feeProfileSettingsShape,
-  // Legacy fields from the removed EasyEquities profile; read and dropped.
-  feeProfile: z.unknown().optional(),
-  easyEquities: z.unknown().optional(),
 });
 
 /** Decodes an unknown stored value; a malformed record is rejected, never repaired. */
 export function decodePortfolio(stored: unknown): Valid<Portfolio> {
-  const result = saved.safeParse(stored);
-  if (!result.success) return { ok: false, message: "Invalid saved portfolio" };
-  const {
-    cash,
-    addedCash,
-    cashToInvest,
-    feeProfile: _fp,
-    easyEquities: _ee,
-    ...rest
-  } = result.data;
-  return {
-    ok: true,
-    value: { ...rest, cashToInvest: cashToInvest ?? (cash ?? 0) + (addedCash ?? 0) },
+  const invalid = { ok: false, message: "Invalid saved portfolio" } as const;
+  if (stored && typeof stored === "object" && "wallets" in stored) {
+    const result = current.safeParse(stored);
+    return result.success ? { ok: true, value: settle(result.data) } : invalid;
+  }
+  const result = earlier.safeParse(stored);
+  if (!result.success) return invalid;
+  const { cash, addedCash, cashToInvest, buyFee, buyMinimum, sellFee, sellMinimum } = result.data;
+  const migrated: Portfolio = {
+    holdings: result.data.holdings.map((h) => ({
+      ticker: legacySymbol(h.ticker),
+      value: h.value,
+      currency: LEGACY_CURRENCY,
+    })),
+    wallets: [{ currency: LEGACY_CURRENCY, amount: cashToInvest ?? (cash ?? 0) + (addedCash ?? 0) }],
+    fees: { [LEGACY_CURRENCY]: { buyFee, buyMinimum, sellFee, sellMinimum } },
   };
+  return { ok: true, value: settle(migrated) };
 }

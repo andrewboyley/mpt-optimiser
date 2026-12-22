@@ -5,7 +5,7 @@ import { localDate } from "../../src/market/dates.ts";
 // Yahoo quotes some lines in a minor unit; the adapter divides them into the major currency.
 const SUB_UNITS = { GBp: ["GBP", 100], ZAc: ["ZAR", 100], ILA: ["ILS", 100] };
 
-export const json = (status, body) =>
+export const json = (status, body, headers = {}) =>
   new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -15,10 +15,11 @@ export const json = (status, body) =>
       "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
       "x-content-type-options": "nosniff",
       "referrer-policy": "no-referrer",
+      ...headers,
     },
   });
 
-async function readLimited(response, limit) {
+export async function readLimited(response, limit) {
   if (!response.body) return "";
   const reader = response.body.getReader();
   const chunks = [];
