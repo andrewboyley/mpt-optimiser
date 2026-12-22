@@ -12,6 +12,3 @@ export function convertToHome<T extends Dated>(prices: T, fx: Dated): T {
     ),
   };
 }
-
-/** Yahoo's pair symbol for converting `from` into `to`. */
-export const fxPair = (from: string, to: string) => `${from}${to}=X`;

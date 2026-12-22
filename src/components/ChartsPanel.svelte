@@ -59,7 +59,7 @@
           window.
         </p>
         <LineChart
-          name="Rolling {vol.window}-observation annualised volatility, current and target weights, {span}"
+          name="Rolling {vol.window}-session annualised volatility, current and target weights, {span}"
           dates={vol.dates}
           lines={volLines}
           format={(v) => `${(v * 100).toFixed(1)}%`}

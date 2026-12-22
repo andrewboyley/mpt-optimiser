@@ -43,7 +43,7 @@ async function openApp(viewport, holdings = threeRows, cashToInvest = 0, fees = 
         sourceCurrency: "ZAc",
         timezone: "Africa/Johannesburg",
         adjustment: "adjusted-close",
-        retrievedAt: "2026-12-04T10:00:00.000Z",
+        retrievedAt: "2026-12-08T10:00:00.000Z",
         observations: syntheticSessionDates.map((date, index) => ({
           date,
           close:
@@ -59,7 +59,7 @@ async function openApp(viewport, holdings = threeRows, cashToInvest = 0, fees = 
     });
   });
   const page = await context.newPage();
-  await page.clock.install({ time: new Date("2026-12-04T10:00:00Z") });
+  await page.clock.install({ time: new Date("2026-12-08T10:00:00Z") });
   await page.addInitScript(
     (record) => localStorage.getItem("portfolio") || localStorage.setItem("portfolio", record),
     JSON.stringify({

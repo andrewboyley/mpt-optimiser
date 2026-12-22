@@ -13,7 +13,7 @@ export default async function handler(request) {
       { error: "unknown_instrument", message: "The provider has no history for this ticker." },
       { status: 404 },
     );
-  return Response.json(syntheticSeries(market, symbol, { skipLast: symbol === "STX40" ? 1 : 0 }), {
+  return Response.json(syntheticSeries(market, symbol, { skipLast: symbol === "STX40" ? 10 : 0 }), {
     headers: { "cache-control": "no-store" },
   });
 }

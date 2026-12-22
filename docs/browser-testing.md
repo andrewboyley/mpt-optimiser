@@ -63,5 +63,5 @@ separate risks.
 The local Netlify route smoke in `tests/rebalance-browser.mjs` uses malformed
 input (`../NPN`) and proves the production handler rejects it before Yahoo
 traffic. `tests/history-browser.html` checks stale alignment with the same
-weekday dates and synthetic prices at the fixed 2026-12-04 analysis date.
+weekday dates and synthetic prices at the fixed 2026-12-08 analysis date.
 Neither check makes a live provider request.
