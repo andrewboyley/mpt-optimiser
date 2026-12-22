@@ -123,6 +123,17 @@ try {
       assert.match(desc, descRe);
     }
 
+    // No SVG label runs past its own SVG.
+    const clipped = await page.evaluate(() =>
+      [...document.querySelectorAll("main svg[role=img]")].flatMap((svg) => {
+        const box = svg.getBoundingClientRect();
+        return [...svg.querySelectorAll("text")]
+          .filter((t) => t.getBoundingClientRect().right > box.right + 0.5)
+          .map((t) => t.textContent.trim());
+      }),
+    );
+    assert.deepEqual(clipped, [], `no clipped SVG text at ${width}px`);
+
     // Rendered SVG text is at least 12px.
     const smallest = await page.evaluate(() =>
       Math.min(
