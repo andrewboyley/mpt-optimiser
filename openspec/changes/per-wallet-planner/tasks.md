@@ -16,6 +16,11 @@
 - [x] 3.1 Greedy order by closeness to target with wallet affordability, step numbers, order-independent tie-break.
 - [x] 3.2 One ordered table with a step number and help line; CSV `step` column first; copy text in step order.
 
-## 4. Verify
+## 4. Group by wallet (S9, S10)
 
-- [x] 4.1 Update docs; run `just verify` and `just browser`.
+- [x] 4.1 Order grouped by wallet (largest distance reduction first), greedy within each, steps restart per wallet.
+- [x] 4.2 One section per wallet in the UI; CSV and copied text grouped by wallet; reworded help line.
+
+## 5. Verify
+
+- [x] 5.1 Update docs; run `just verify` and `just browser`.

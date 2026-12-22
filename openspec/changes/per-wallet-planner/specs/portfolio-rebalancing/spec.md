@@ -48,19 +48,19 @@ When a currency's money cannot fund every buy, the application SHALL spend it on
 - **WHEN** a buy's fee is at least its value
 - **THEN** the application does not plan that buy
 
-### Requirement: Order trades closest to target at every step
+### Requirement: Group trades by wallet, closest to target at every step
 
-The application SHALL order the trades so that after each one the portfolio is as close to the target weights as it can be at that point. Closeness SHALL be the sum of squared differences between current and target weights, every holding valued in the home currency through the FX rates. At each step it SHALL place the trade that most reduces that distance. A buy SHALL be eligible only when its wallet can pay for it, fee included, from its starting amount plus the net proceeds of sells already placed, so no wallet balance is negative at any step; a sell SHALL always be eligible. When no remaining buy is eligible, it SHALL place the sell that most reduces the distance. Amounts SHALL NOT change with the order. Ties SHALL go to the larger home-currency amount, then by rules on the amounts, and SHALL NOT depend on ticker names or the order of the inputs. Each trade SHALL have a step number, shown in the table and as the first column of the CSV, with rows in the same order.
+The application SHALL group the trades by wallet (currency), because money cannot move between wallets, and SHALL NOT interleave trades of different wallets. The wallet whose trades together reduce the distance to target most SHALL come first; ties SHALL go to the larger home-currency trade total, then the currency code. Within a wallet the application SHALL place at each step the trade that most reduces the distance, where distance is the sum of squared differences between current and target weights, every holding valued in the home currency through the FX rates. A buy SHALL be eligible only when its wallet can pay for it, fee included, from its starting amount plus the net proceeds of sells already placed in that wallet, so no wallet balance is negative at any step; a sell SHALL always be eligible. When no remaining buy is eligible, it SHALL place the sell that most reduces the distance. Amounts SHALL NOT change with the order. Ties within a wallet SHALL go to the larger amount, then sells before buys, and SHALL NOT depend on ticker names or the order of the inputs. Each trade SHALL have a step number that restarts at 1 in each wallet, shown in the table and as the first column of the CSV, with rows in the same order.
 
 #### Scenario: A sell funds a buy
 
 - **WHEN** a wallet cannot yet pay for a buy that a planned sale would fund
 - **THEN** the sale has an earlier step than the buy
 
-#### Scenario: Currencies interleave
+#### Scenario: Wallets are grouped
 
-- **WHEN** a USD buy reduces the distance more than the next ZAR trade
-- **THEN** the USD buy has the earlier step
+- **WHEN** the plan has ZAR and USD trades and the ZAR trades together reduce the distance more
+- **THEN** all ZAR trades come before all USD trades, and each wallet's steps start at 1
 
 #### Scenario: Names and order do not matter
 
@@ -70,7 +70,7 @@ The application SHALL order the trades so that after each one the portfolio is a
 #### Scenario: CSV order
 
 - **WHEN** the user downloads the CSV
-- **THEN** its first column is `step` and its rows follow the step order
+- **THEN** its first column is `step`, its rows are grouped by wallet and follow the step order within each, and its currency column shows the grouping
 
 ### Requirement: Say when money limits the plan
 
@@ -92,7 +92,7 @@ Every amount in the trade table, totals, notices, review, Help and CSV export SH
 
 ### Requirement: Readable trade table
 
-The application SHALL present proposed trades as one table with action, ticker, amount, estimated fee and the weight before and after. Trades SHALL be listed in the order they should be placed, each with its step number, and one short line SHALL say that placing them in this order keeps the portfolio as balanced as possible if the user stops part-way. Every amount SHALL carry its currency, be right-aligned and be grouped. Totals SHALL be shown per wallet: sales, purchases, estimated fees and residual cash. The table SHALL stay a table on small screens, with every required detail reachable without horizontal scrolling.
+The application SHALL present proposed trades as one section per wallet when the plan has several, each with a heading naming the wallet, that wallet's totals and limit note, and a table with action, ticker, amount, estimated fee and the weight before and after. Trades SHALL be listed in the order they should be placed, each with its step number, and one short line SHALL say to place each wallet's trades in this order and that the portfolio stays as balanced as it can be if the user stops part-way. Every amount SHALL carry its currency, be right-aligned and be grouped. Totals SHALL be shown per wallet: sales, purchases, estimated fees and residual cash. The table SHALL stay a table on small screens, with every required detail reachable without horizontal scrolling.
 
 #### Scenario: Read the trades on a phone
 
@@ -111,7 +111,7 @@ The application SHALL present proposed trades as one table with action, ticker, 
 
 ### Requirement: Take the trades
 
-The application SHALL let a user copy the trades as plain text and download them as CSV, and SHALL move focus to the trades after a successful analysis. The CSV SHALL start with each trade's step and carry its currency, with plain numbers. Copied text SHALL be in step order.
+The application SHALL let a user copy the trades as plain text and download them as CSV, and SHALL move focus to the trades after a successful analysis. The CSV SHALL start with each trade's step and carry its currency, with plain numbers. Rows and copied text SHALL be grouped by wallet and in step order within each.
 
 #### Scenario: Copy trades
 
