@@ -31,4 +31,4 @@
 
 - [x] 6.1 Extend `lint:market`.
 - [x] 6.2 Browser suites: wallets, legacy migration, 320px, no external requests (search and add is `mm-search`).
-- [ ] 6.3 Update docs; run `just verify` and `just browser`.
+- [x] 6.3 Update docs; run `just verify` and `just browser`.
