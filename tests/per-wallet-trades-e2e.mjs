@@ -34,10 +34,21 @@ try {
     const region = page.getByRole("region", { name: "Proposed trades" });
     const table = region.getByRole("table");
     const rows = (await table.locator("tbody tr").allInnerTexts()).map(flat);
+    // Step order: the JPY and ZAR buys close the most distance, so the USD sale is third.
     assert.deepEqual(
-      rows.map((r) => r.split(" ")[0]),
-      ["Sell", "Buy", "Buy", "Buy"],
-      `sells, then buys: ${rows}`,
+      rows.map((r) => r.split(" ").slice(0, 3).join(" ")),
+      ["1 Buy CCC", "2 Buy AAA", "3 Sell BBB", "4 Buy DDD"],
+      `step order: ${rows}`,
+    );
+    assert.deepEqual(await table.getByRole("columnheader").allInnerTexts(), [
+      "Step and action",
+      "Ticker",
+      "Amount",
+      "Fee",
+    ]);
+    assert.equal(
+      flat(await region.locator("p.order-note").innerText()),
+      "Placing trades in this order keeps your portfolio as balanced as possible if you stop part-way.",
     );
     assert.doesNotMatch(rows.join(" "), /Convert/);
     const note = flat(await region.locator("p.secondary").first().innerText());
@@ -45,10 +56,10 @@ try {
       note,
       "JPY buys are limited to the JP¥10,000 in your JPY wallet. USD buys are limited to the US$27.59 in your USD wallet and sales.",
     );
-    assert.match(rows[0], /^Sell BBB .*US\$28\.59.*US\$1\.00/, rows[0]);
-    assert.match(rows[1], /^Buy AAA .*ZAR 1,324\.00.*ZAR 13\.24$/, rows[1]);
-    assert.match(rows[2], /^Buy CCC .*JP¥9,950.*JP¥50$/, "whole yen, no decimals");
-    assert.match(rows[3], /^Buy DDD .*US\$26\.59 US\$1\.00 Fee over 1%$/, rows[3]);
+    assert.match(rows[2], /^3 Sell BBB .*US\$28\.59.*US\$1\.00/, rows[2]);
+    assert.match(rows[1], /^2 Buy AAA .*ZAR 1,324\.00.*ZAR 13\.24$/, rows[1]);
+    assert.match(rows[0], /^1 Buy CCC .*JP¥9,950.*JP¥50$/, "whole yen, no decimals");
+    assert.match(rows[3], /^4 Buy DDD .*US\$26\.59 US\$1\.00 Fee over 1%$/, rows[3]);
     // Per-wallet totals, each in its own currency.
     const group = (name) => region.getByRole("group", { name: `Trade totals ${name}` });
     const jpy = flat(await group("JPY").innerText());

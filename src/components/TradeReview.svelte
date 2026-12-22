@@ -37,8 +37,6 @@
   export let heading: HTMLElement | undefined = undefined;
 
   $: largest = review.kind === "ready" ? largestByCurrency(review.rows) : {};
-  $: sells = review.kind === "ready" ? review.rows.filter((r) => r.side === "sell") : [];
-  $: buys = review.kind === "ready" ? review.rows.filter((r) => r.side === "buy") : [];
   $: shown =
     review.kind === "ready"
       ? review.wallets.filter(
@@ -118,52 +116,25 @@
         label={review.wallets.length === 1 ? "Trade totals" : `Trade totals ${wallet.currency}`}
       />
     {/each}
+    <p class="bx--type-helper-text-01 secondary order-note">{review.orderNote}</p>
     <Table size="short" class="trades" aria-label="Proposed trades">
       <TableHead>
         <TableRow>
-          <TableHeader class="nowrap">Action</TableHeader>
+          <TableHeader>Step and action</TableHeader>
           <TableHeader>Ticker</TableHeader>
           <TableHeader class="numeric">Amount</TableHeader>
           <TableHeader class="numeric">Fee</TableHeader>
         </TableRow>
       </TableHead>
       <TableBody>
-        {#each sells as row (row.id)}
+        {#each review.rows as row (row.id)}
           {@const bar = weightBarFor(row.ticker)}
           {@const flag = feeFlag(row)}
           <TableRow>
-            <TableCell class="side {row.side}">{row.sideLabel}</TableCell>
-            <TableCell>
-              <strong class="ticker">{row.ticker}</strong>
-              {#if bar}<TradeWeightBar {bar} />{/if}
+            <TableCell class="side {row.side}">
+              <span class="step">{row.step}</span>
+              {row.sideLabel}
             </TableCell>
-            <TableCell class="numeric amount {row.side}">
-              <span class="figure">
-                {#if row.side === "buy"}<ArrowUp size={16} aria-hidden="true" />{:else}<ArrowDown
-                    size={16}
-                    aria-hidden="true"
-                  />{/if}
-                <span class="money"
-                  >{signedAmount(row.side, money(row.grossAmount, row.currency))}</span
-                >
-              </span>
-              <span
-                class="databar {row.side}"
-                style="inline-size: {amountShare(row.grossAmount, largest[row.currency])}%"
-                aria-hidden="true"
-              ></span>
-            </TableCell>
-            <TableCell class="numeric fee">
-              {money(row.estimatedFeeAmount, row.currency)}
-              {#if flag}<span class="flag">{flag}</span>{/if}
-            </TableCell>
-          </TableRow>
-        {/each}
-        {#each buys as row (row.id)}
-          {@const bar = weightBarFor(row.ticker)}
-          {@const flag = feeFlag(row)}
-          <TableRow>
-            <TableCell class="side {row.side}">{row.sideLabel}</TableCell>
             <TableCell>
               <strong class="ticker">{row.ticker}</strong>
               {#if bar}<TradeWeightBar {bar} />{/if}
@@ -227,6 +198,10 @@
   .ticker {
     display: block;
     font-weight: 600;
+  }
+  .step {
+    font-variant-numeric: tabular-nums;
+    margin-inline-end: var(--cds-spacing-02);
   }
   section :global(td.side) {
     font-weight: 600;

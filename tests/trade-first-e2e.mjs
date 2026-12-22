@@ -101,9 +101,13 @@ try {
     const table = page.getByRole("region", { name: "Proposed trades (ZAR)" }).getByRole("table");
     const sell = table.getByRole("row").filter({ hasText: "Sell" }).filter({ hasText: "AAA" });
     await sell.waitFor();
-    // Sells first, then buys; every visible cell sits inside the viewport.
+    // Rows carry their step, from 1, in order; every visible cell sits inside the viewport.
     const body = await table.locator("tbody tr").allInnerTexts();
-    assert.match(body[0], /^Sell/, `sells come first: ${body}`);
+    assert.deepEqual(
+      body.map((text) => text.match(/^\d+/)?.[0]),
+      body.map((_, i) => String(i + 1)),
+      `steps count up: ${body}`,
+    );
     for (const cell of await table.getByRole("cell").all())
       if (await cell.isVisible()) await inView(cell, width);
     const scrolls = await table.evaluate((t) => {
@@ -126,8 +130,8 @@ try {
     await totals.getByRole("img", { name: /^Purchases and buy fees paid from/ }).waitFor();
     // Each row carries its meaning as text and in accessible names, not colour alone.
     const rows = table.locator("tbody tr");
-    assert.match(await rows.first().innerText(), /^Sell\s+AAA[\s\S]*\u2212ZAR\s[\d,]+\.\d\d/);
-    assert.match(await rows.last().innerText(), /^Buy\s+(BBB|CCC)[\s\S]*\+ZAR\s[\d,]+\.\d\d/);
+    assert.match(await rows.first().innerText(), /^\d+\s+Sell\s+AAA[\s\S]*\u2212ZAR\s[\d,]+\.\d\d/);
+    assert.match(await rows.last().innerText(), /^\d+\s+Buy\s+(BBB|CCC)[\s\S]*\+ZAR\s[\d,]+\.\d\d/);
     const bars = table.getByRole("img", {
       name: /^Weight [\d.]+% now, [\d.]+% after trades, target [\d.]+%, /,
     });
@@ -137,8 +141,8 @@ try {
     for (const tr of await rows.all()) {
       const text = await tr.innerText();
       const delta = text.match(/([+\u2212])(?:<)?[\d.]+ pt/)?.[1];
-      if (text.startsWith("Buy")) assert.equal(delta, "+", `a Buy shows a rising weight: ${text}`);
-      if (text.startsWith("Sell"))
+      if (/^\d+\s+Buy/.test(text)) assert.equal(delta, "+", `a Buy shows a rising weight: ${text}`);
+      if (/^\d+\s+Sell/.test(text))
         assert.equal(delta, "\u2212", `a Sell shows a falling weight: ${text}`);
     }
     assert.doesNotMatch(await main.innerText(), /ZAR from sales/);
@@ -148,7 +152,7 @@ try {
     assert.match(await bars.first().getAttribute("aria-label"), /decrease [\d.<]+ points$/);
     assert.match(await main.innerText(), /sales may not settle first/);
     const headers = await table.getByRole("columnheader").allInnerTexts();
-    assert.deepEqual(headers.slice(0, 4), ["Action", "Ticker", "Amount", "Fee"]);
+    assert.deepEqual(headers.slice(0, 4), ["Step and action", "Ticker", "Amount", "Fee"]);
     assert.ok((await overflow(page)) <= 0, `no horizontal overflow at ${width}px`);
     if (shots) await page.screenshot({ path: `${shots}/${width}-sale-funded.png`, fullPage: true });
     assert.deepEqual(external, []);
@@ -211,8 +215,8 @@ try {
     for (const tr of await rows.all()) {
       const text = await tr.innerText();
       const delta = text.match(/([+\u2212])(?:<)?[\d.]+ pt/)?.[1];
-      if (text.startsWith("Buy")) assert.equal(delta, "+", text);
-      if (text.startsWith("Sell")) assert.equal(delta, "\u2212", text);
+      if (/^\d+\s+Buy/.test(text)) assert.equal(delta, "+", text);
+      if (/^\d+\s+Sell/.test(text)) assert.equal(delta, "\u2212", text);
     }
     if (shots) await page.screenshot({ path: `${shots}/${width}-eight.png`, fullPage: true });
     await context.close();
@@ -320,7 +324,7 @@ try {
     await context.close();
   }
   console.log(
-    "PASS trade table at 320/390/1440: sells first, no sideways scroll, totals strip, weight bars, signed amounts, one proceeds notice, no expanders, keyboard, no-trade and skipped-sell states, no overflow",
+    "PASS trade table at 320/390/1440: numbered steps, no sideways scroll, totals strip, weight bars, signed amounts, one proceeds notice, no expanders, keyboard, no-trade and skipped-sell states, no overflow",
   );
 } finally {
   await browser.close();

@@ -19,10 +19,10 @@ test("a buy funded by planned sales is flagged with the amount drawn from sale p
   const review = buildTradeReview(plan);
   assert.equal(review.kind, "ready");
   assert.deepEqual(
-    review.rows.map((row) => [row.sideLabel, row.ticker]),
+    review.rows.map((row) => [row.step, row.sideLabel, row.ticker]),
     [
-      ["Sell", "A"],
-      ["Buy", "B"],
+      [1, "Sell", "A"],
+      [2, "Buy", "B"],
     ],
   );
   const [sell, buy] = review.rows;
@@ -183,5 +183,36 @@ test("funds from sales are named in the currency they were sold in", () => {
   assert.equal(
     buildTradeReview(plan).settlementNote,
     "Buys use JP¥200 from sales; sales may not settle first.",
+  );
+});
+
+test("the review carries the step numbers and one plain line about the order", () => {
+  const review = buildTradeReview(
+    planWallets({
+      homeCurrency: "ZAR",
+      fxRates: { USD: 10 },
+      holdings: [
+        { ticker: "A", value: 320, currency: "ZAR" },
+        { ticker: "B", value: 30, currency: "ZAR" },
+        { ticker: "D", value: 50, currency: "ZAR" },
+        { ticker: "C", value: 0, currency: "USD" },
+      ],
+      targetWeights: { A: 0.4, B: 0.2, D: 0.2, C: 0.2 },
+      wallets: [{ currency: "USD", amount: 10 }],
+      feeSchedules: { ZAR: schedule, USD: schedule },
+    }),
+  );
+  assert.deepEqual(
+    review.rows.map((row) => [row.step, row.ticker]),
+    [
+      [1, "A"],
+      [2, "C"],
+      [3, "B"],
+      [4, "D"],
+    ],
+  );
+  assert.equal(
+    review.orderNote,
+    "Placing trades in this order keeps your portfolio as balanced as possible if you stop part-way.",
   );
 });

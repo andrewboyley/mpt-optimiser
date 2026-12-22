@@ -150,7 +150,7 @@ try {
     const table = page.getByRole("region", { name: "Proposed trades (ZAR)" }).getByRole("table");
     await assertTableFits(page, "320 three rows");
     const tradeRows = await table.locator("tbody tr").allInnerTexts();
-    assert.ok(tradeRows.length >= 2 && /^Sell\s+AAA/.test(tradeRows[0]), tradeRows.join("|"));
+    assert.ok(tradeRows.length >= 2 && /^1\s+Sell\s+AAA/.test(tradeRows[0]), tradeRows.join("|"));
 
     await page.getByRole("button", { name: "Copy trades" }).click();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
@@ -162,7 +162,7 @@ try {
     const csv = decodeURIComponent(
       (await page.getByRole("link", { name: "Download CSV" }).getAttribute("href")).split(",")[1],
     );
-    assert.match(csv, /^side,ticker,currency,amount,estimated_fee\nsell,AAA,ZAR,/);
+    assert.match(csv, /^step,side,ticker,currency,amount,estimated_fee\n1,sell,AAA,ZAR,/);
     assert.equal(
       await page.getByRole("link", { name: "Download CSV" }).getAttribute("download"),
       "trades.csv",

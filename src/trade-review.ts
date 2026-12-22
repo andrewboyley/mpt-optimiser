@@ -3,6 +3,8 @@ import type { TradePlan, WalletTotals } from "./trade-plan.ts";
 
 export type TradeReviewRow = {
   id: string;
+  /** Position in the recommended order of placing trades, from 1. */
+  step: number;
   ticker: string;
   currency: string;
   side: "buy" | "sell";
@@ -28,6 +30,8 @@ export type PlannedTradeReview = {
   cashToInvestAmount: number;
   netSaleProceedsAmount: number;
   dependsOnSales: boolean;
+  /** One line of help on why the trades are in this order. */
+  orderNote: string;
   /** Present only when kind is "none". */
   noTradeMessage?: string;
   /** Present only when sells were left out because their fee is not below their value. */
@@ -46,12 +50,15 @@ export type UnavailableTradeReview = {
 
 export type TradeReview = PlannedTradeReview | UnavailableTradeReview;
 
+const orderNote =
+  "Placing trades in this order keeps your portfolio as balanced as possible if you stop part-way.";
 const noTradeMessage = "No trades needed. Your portfolio already matches the target.";
 
 /** Presents a plan; the funding attribution is the plan's, not re-derived here. */
 export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
   const rows = plan.trades.map((trade): TradeReviewRow => ({
     id: `${trade.side}-${trade.ticker}`,
+    step: trade.step,
     ticker: trade.ticker,
     currency: trade.currency,
     side: trade.side,
@@ -93,6 +100,7 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     cashToInvestAmount: plan.cashToInvestAmount,
     netSaleProceedsAmount: plan.netSaleProceedsAmount,
     dependsOnSales,
+    orderNote,
     skippedNote,
     noTradeMessage: rows.length ? undefined : noTradeMessage,
     settlementNote: dependsOnSales
