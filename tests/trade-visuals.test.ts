@@ -2,6 +2,7 @@ import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import {
   amountShare,
+  conversionText,
   fundingSegments,
   feeFlag,
   fundingText,
@@ -70,6 +71,7 @@ test("the scale is the largest weight and amounts are relative to the largest tr
 const buy = (grossAmount: number, fee: number, fundedBySalesAmount: number): TradeReviewRow => ({
   id: "b",
   ticker: "B",
+  currency: "XTS",
   side: "buy",
   sideLabel: "Buy",
   grossAmount,
@@ -133,7 +135,7 @@ test("every funding figure reconciles with a labelled summary figure", () => {
     feeSchedule: schedule,
   });
   const review = buildTradeReview(plan);
-  const figures = Object.fromEntries(summaryFigures(review).map((f) => [f.label, f.amount]));
+  const figures = Object.fromEntries(summaryFigures(review.wallets[0]).map((f) => [f.label, f.amount]));
   const [cash, sales, left] = fundingSegments(review.rows, review.residualCashAmount);
   const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.011, `${a} vs ${b}`);
   close(cash.amount + sales.amount, figures["Purchases"] + figures["Buy fees"]);
@@ -143,5 +145,12 @@ test("every funding figure reconciles with a labelled summary figure", () => {
   close(
     figures["Sales"] - figures["Sell fees"] + review.cashToInvestAmount,
     figures["Purchases"] + figures["Buy fees"] + figures["Residual cash"],
+  );
+});
+
+test("a conversion reads as one line with both amounts, the rate and the fee in the paying currency", () => {
+  assert.equal(
+    conversionText({ kind: "convert", from: "ZAR", to: "USD", fromAmount: 1000, toAmount: 54.05, rate: 18.5, fee: 5 }),
+    "Convert ZAR\u00a01,000.00 \u2192 US$54.05 at 18.5, fee ZAR\u00a05.00",
   );
 });
