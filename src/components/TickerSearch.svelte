@@ -48,7 +48,9 @@
   $: items = rows.map((row) => ({
     id: row.symbol,
     text: row.symbol,
-    label: [row.name, row.exchange, row.type].filter(Boolean).join(" · "),
+    name: row.name,
+    exchange: row.exchange,
+    type: row.type,
   }));
 
   onDestroy(() => {
@@ -72,11 +74,67 @@
     bind:value
     let:item
   >
-    {item.id} — {item.label}
+    <span class="option">
+      <span class="symbol-text">{item.id}</span>
+      <span class="detail">{[item.name, item.exchange].filter(Boolean).join(", ")}</span>
+      {#if item.type}<span class="kind">{item.type}</span>{/if}
+    </span>
   </ComboBox>
 </div>
 
 <style>
+  .symbol :global(.bx--list-box--expanded .bx--list-box__menu) {
+    max-block-size: 21rem;
+  }
+  .symbol :global(.bx--list-box__menu-item) {
+    block-size: auto;
+    border-block-end: 1px solid var(--cds-border-subtle);
+  }
+  .symbol :global(.bx--list-box__menu-item__option) {
+    padding-block: var(--cds-spacing-03);
+    margin-block: 0;
+    border-block-start: 0;
+  }
+  .option {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "symbol kind" "detail detail";
+    column-gap: var(--cds-spacing-04);
+    row-gap: var(--cds-spacing-01);
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .symbol-text {
+    grid-area: symbol;
+    color: var(--cds-text-primary);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kind {
+    grid-area: kind;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+  }
+  .detail {
+    grid-area: detail;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kind,
+  .detail {
+    color: var(--cds-text-secondary);
+  }
+  /* Secondary grey is under 7:1 on the hover fill. */
+  .symbol :global(.bx--list-box__menu-item:hover .kind),
+  .symbol :global(.bx--list-box__menu-item:hover .detail),
+  .symbol :global(.bx--list-box__menu-item--highlighted .kind),
+  .symbol :global(.bx--list-box__menu-item--highlighted .detail) {
+    color: var(--cds-text-primary);
+  }
   /* An empty list has nothing to pick; its "No results" row would sit over the button below. */
   .empty :global(.bx--list-box__menu) {
     display: none;
