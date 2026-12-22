@@ -27,7 +27,7 @@ try {
       return route.abort();
     }
     const symbol = url.searchParams.get("symbol");
-    if (url.pathname === "/api/search") return route.fulfill({ status: 503, body: "{}" });
+    if (url.pathname === "/api/search") return json(route, { results: [] });
     if (url.pathname === "/api/fx") {
       assert.equal(`${url.searchParams.get("base")}${url.searchParams.get("quote")}`, "USDZAR");
       return json(route, {

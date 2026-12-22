@@ -57,19 +57,28 @@
   });
 </script>
 
-<ComboBox
-  id="holding-ticker"
-  labelText="Symbol"
-  {items}
-  itemToString={(item) => item?.id ?? ""}
-  shouldFilterItem={() => true}
-  {loading}
-  allowCustomValue
-  helperText={failed ? "Search unavailable. Type a symbol, like AAPL." : ""}
-  {invalid}
-  {invalidText}
-  bind:value
-  let:item
->
-  {item.id} — {item.label}
-</ComboBox>
+<div class="symbol" class:empty={!items.length}>
+  <ComboBox
+    id="holding-ticker"
+    labelText="Symbol"
+    {items}
+    itemToString={(item) => item?.id ?? ""}
+    shouldFilterItem={() => true}
+    {loading}
+    allowCustomValue
+    helperText={failed ? "Search unavailable. Type a symbol, like AAPL." : ""}
+    {invalid}
+    {invalidText}
+    bind:value
+    let:item
+  >
+    {item.id} — {item.label}
+  </ComboBox>
+</div>
+
+<style>
+  /* An empty list has nothing to pick; its "No results" row would sit over the button below. */
+  .empty :global(.bx--list-box__menu) {
+    display: none;
+  }
+</style>

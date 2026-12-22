@@ -97,6 +97,19 @@ try {
     await context.close();
   }
   {
+    const { context, page } = await openApp({
+      search: { status: 200, body: JSON.stringify({ results: [] }) },
+    });
+    const ticker = page.getByRole("combobox", { name: "Symbol" });
+    await ticker.fill("AAPL");
+    await page.getByLabel(/^Value/).fill("50");
+    await page.getByRole("combobox", { name: "Symbol" }).press("ArrowDown");
+    await page.waitForTimeout(400);
+    await page.getByRole("button", { name: "Add holding" }).click({ timeout: 5000 });
+    await page.getByRole("cell", { name: "AAPL", exact: true }).waitFor();
+    await context.close();
+  }
+  {
     const { context, page, external } = await openApp({ width: 320 });
     await page.getByRole("combobox", { name: "Symbol" }).fill("bit");
     await page.getByRole("option", { name: /BTC-USD — Bitcoin USD/ }).waitFor();

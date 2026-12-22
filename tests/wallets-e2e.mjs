@@ -6,7 +6,7 @@ import { assertAAA } from "./contrast.mjs";
 import { historyMeta } from "./fixtures/history-meta.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
 
-// Wallets, per-currency fees, mixed-currency block and legacy migration. Needs the Vite server.
+// Wallets, per-currency fees, a ZAR wallet with a USD holding analysing in the home currency and legacy migration. Needs the Vite server.
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4179";
 const systemChromium = spawnSync("which", ["chromium"], { encoding: "utf8" }).stdout.trim();
 const browser = await chromium.launch({
@@ -183,7 +183,7 @@ try {
     }
   }
   console.log(
-    "PASS wallets at 320/390/1440: default and auto wallets, per-currency fees, mixed-currency block, USD analysis, crypto refused, legacy migration, no external requests",
+    "PASS wallets at 320/390/1440: default and auto wallets, per-currency fees, ZAR wallet with a USD holding analysing in ZAR, USD-only analysis, crypto refused, legacy migration, no external requests",
   );
 } finally {
   await browser.close();
