@@ -2,7 +2,7 @@
 
 ### Requirement: Portfolio charts
 
-The application SHALL show a collapsed "Charts" item after the target weights, with a chart chosen from a list: price history of every holding rebased to 100 at the analysis window start; rolling 60-session annualised volatility for current and target weights; weight now, target and after trades per ticker; a correlation heatmap in HRP order with the dendrogram; and risk share against target weight. Every chart SHALL be computed from the same aligned daily history as the analysis, SHALL say it covers the analysis window and past data only, SHALL NOT show forecasts or return figures, and SHALL use at most five hues each paired with a dash pattern or marker.
+The application SHALL show a collapsed "Charts" item after the target weights, with a chart chosen from a list: price history of every holding rebased to 100 at the analysis window start; rolling 60-session annualised volatility for current and target weights; a correlation heatmap in HRP order with the dendrogram; and risk share against target weight. Every chart SHALL be computed from the same aligned daily history as the analysis, SHALL say it covers the analysis window and past data only, SHALL NOT show forecasts or return figures, and SHALL use at most five hues each paired with a dash pattern or marker.
 
 #### Scenario: Read prices from the window start
 
@@ -17,7 +17,7 @@ The application SHALL show a collapsed "Charts" item after the target weights, w
 #### Scenario: Charts without trades
 
 - **WHEN** trades could not be planned or none are needed
-- **THEN** the Charts item SHALL still be shown, and the weights chart SHALL say no after-trades weight exists
+- **THEN** the Charts item SHALL still be shown
 
 ### Requirement: Correlation heatmap size limit
 
