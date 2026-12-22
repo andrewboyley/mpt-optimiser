@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { planSingle as planTrades } from "./fixtures/single-wallet-plan.ts";
-import { reviewAllocation, weightMoves } from "../src/allocation-review.ts";
+import { reviewAllocation, targetMoves, weightMoves } from "../src/allocation-review.ts";
 import { StandardFeeSchedule, type FeeAssumption } from "../src/fees/standard-fee-schedule.ts";
 
 const fee = (ratePercent: number, minimum = 0): FeeAssumption => ({ ratePercent, minimum });
@@ -91,4 +91,14 @@ test("a move under 0.05 points reads as no change", () => {
   });
   assert.equal(row.moveText, "0.0 pt");
   assert.equal(row.label, "AAA: now 25.0%, target 25.0%, no change");
+});
+
+test("without a plan the moves are target only, sorted, and say no current weight", () => {
+  const rows = targetMoves({ AAA: 0.3, BBB: 0.7 });
+  assert.deepEqual(
+    rows.map((r) => r.ticker),
+    ["BBB", "AAA"],
+  );
+  assert.equal(rows[0].label, "BBB: target 70.0%");
+  assert.equal(rows[0].moveText, "");
 });

@@ -59,7 +59,8 @@ export function reviewAllocation(
 
 export type WeightMove = {
   ticker: string;
-  currentWeight: number;
+  /** Null when no trade plan gives a current weight. */
+  currentWeight: number | null;
   targetWeight: number;
   /** Signed move now to target in points, as text. */
   moveText: string;
@@ -85,4 +86,17 @@ export function weightMoves(review: AllocationReview): WeightMove[] {
         label: `${ticker}: now ${pct1(currentWeight)}, target ${pct1(targetWeight)}, ${change}`,
       };
     });
+}
+
+/** Target-only rows for when no trade plan exists, so there is no current weight to compare. */
+export function targetMoves(targetWeights: Record<string, number>): WeightMove[] {
+  return Object.entries(targetWeights)
+    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+    .map(([ticker, targetWeight]) => ({
+      ticker,
+      currentWeight: null,
+      targetWeight,
+      moveText: "",
+      label: `${ticker}: target ${pct1(targetWeight)}`,
+    }));
 }
