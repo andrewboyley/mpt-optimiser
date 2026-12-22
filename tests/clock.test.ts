@@ -4,20 +4,17 @@ import test, { mock } from "node:test";
 import { IDBFactory } from "fake-indexeddb";
 import { alignHistory } from "../src/alignment.ts";
 import { getHistory } from "../src/history.ts";
-import { interimCalendar } from "../src/market/interim-calendar.ts";
 import { planTrades } from "../src/trade-plan.ts";
 import { StandardFeeSchedule } from "../src/fees/standard-fee-schedule.ts";
 import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
 
 // Nothing in these paths may depend on the real date: run them with the system clock set far ahead.
 for (const iso of ["2031-03-05T10:00:00Z", "2040-09-14T10:00:00Z"]) {
-  test(`calendar, alignment, history cache and trade plan work with the clock at ${iso}`, async (t) => {
+  test(`alignment, history cache and trade plan work with the clock at ${iso}`, async (t) => {
     mock.timers.enable({ apis: ["Date"], now: Date.parse(iso) });
     t.after(() => mock.timers.reset());
-    const series = (ticker: string) => syntheticSeries(ticker);
-    const aligned = alignHistory({ A: series("A"), B: series("B") }, 3, {
-      calendar: interimCalendar,
-    });
+    const series = (ticker: string) => syntheticSeries(ticker, { today: iso.slice(0, 10) });
+    const aligned = alignHistory({ A: series("A"), B: series("B") }, 3);
     assert.ok(aligned.returnDates.length > 700);
     assert.ok(aligned.endDate < iso.slice(0, 10) && aligned.endDate > "2031-02-20");
     assert.equal(aligned.stale, false);

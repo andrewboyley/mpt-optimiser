@@ -48,7 +48,7 @@ async function openApp(viewport, options = {}) {
     return route.continue();
   });
   const page = await context.newPage();
-  await page.clock.install({ time: new Date("2026-12-04T10:00:00Z") });
+  await page.clock.install({ time: new Date("2026-12-08T10:00:00Z") });
   await page.goto(baseURL);
   return { context, page, external, release, hold: () => (held = true) };
 }

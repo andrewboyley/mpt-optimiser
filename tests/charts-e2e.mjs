@@ -53,7 +53,7 @@ async function openApp(viewport, holdings, kind = "sine") {
     });
   });
   const page = await context.newPage();
-  await page.clock.install({ time: new Date("2026-12-04T10:00:00Z") });
+  await page.clock.install({ time: new Date("2026-12-08T10:00:00Z") });
   await page.addInitScript(
     (record) => localStorage.getItem("portfolio") || localStorage.setItem("portfolio", record),
     JSON.stringify(savedRecord(holdings)),

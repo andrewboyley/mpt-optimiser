@@ -16,7 +16,7 @@ const browser = await chromium.launch({
 try {
   const context = await browser.newContext();
   const page = await context.newPage();
-  await page.clock.install({ time: new Date("2026-12-04T10:00:00Z") });
+  await page.clock.install({ time: new Date("2026-12-08T10:00:00Z") });
 
   const historyRequests = [];
   const externalRequests = [];

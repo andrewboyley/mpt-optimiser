@@ -7,7 +7,7 @@ import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
 import { readRecord, writeRecord } from "../src/market/history-cache.ts";
 import { StaleHistoryError } from "../src/stale-history-error.ts";
 
-const today = "2026-12-04";
+const today = "2026-12-08";
 const series = (symbol: string, retrievedAt = new Date().toISOString()) =>
   syntheticSeries(symbol, { today, retrievedAt });
 const respond =

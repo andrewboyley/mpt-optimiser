@@ -1,153 +1,87 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { alignHistory } from "../src/alignment.ts";
+import { convertToHome } from "../src/home-currency.ts";
 import { addDays } from "../src/market/dates.ts";
-import { sessionsBetween } from "../src/market/sessions.ts";
-import { interimCalendar } from "../src/market/interim-calendar.ts";
 import { StaleHistoryError } from "../src/stale-history-error.ts";
-import { fixtureCalendar } from "./fixtures/market/fixture-market.ts";
-import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
-import type { HistorySeries } from "../src/market/series-rule.ts";
 
-const isSession = interimCalendar.isSession;
-const between = (from: string, to: string) => sessionsBetween(interimCalendar, from, to);
-const today = "2026-12-04";
-const jse = (ticker: string, skipLast = 0) => syntheticSeries(ticker, { today, skipLast });
-const both = { ETF5IT: jse("ETF5IT"), STX40: jse("STX40") };
-const options = { calendar: interimCalendar, today };
+type Row = { date: string; close: number };
+const series = (
+  from: string,
+  to: string,
+  weekdaysOnly: boolean,
+  close = (_date: string) => 100,
+) => {
+  const observations: Row[] = [];
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+    if (!weekdaysOnly || (day >= 1 && day <= 5)) observations.push({ date, close: close(date) });
+  }
+  return { observations };
+};
+const today = "2026-12-22";
+const crypto = (close?: (date: string) => number) =>
+  series("2025-12-01", "2026-12-21", false, close);
+const equity = () => series("2025-12-01", "2026-12-21", true, () => 50);
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-12, `${a} vs ${b}`);
 
-test("uses the latest completed session as the end and excludes the in-progress day", () => {
-  const aligned = alignHistory(both, 3, options);
-  assert.equal(aligned.endDate, "2026-12-03");
+test("all-crypto history has one return per calendar day and 365 periods per year", () => {
+  const aligned = alignHistory({ BTC: crypto(), ETH: crypto() }, 1, { today });
+  assert.equal(aligned.endDate, "2026-12-21");
+  assert.equal(aligned.boundaryDate, "2025-12-21");
+  assert.equal(aligned.returnDates.length, 365);
+  assert.equal(aligned.periodsPerYear, 365);
   assert.equal(aligned.stale, false);
-  assert.ok(!aligned.dates.includes(today));
-  assert.equal(aligned.returnDates.length, 749);
-  assert.equal(aligned.dates.length, aligned.returnDates.length + 1);
-  assert.ok(
-    aligned.boundaryDate <= aligned.startDate && aligned.returnDates[0] > aligned.startDate,
-  );
 });
 
-test("returns are equal adjacent-interval returns on shared dates", () => {
-  const aligned = alignHistory(both, 3, options);
-  aligned.returnDates.forEach((_, i) => {
-    assert.equal(
-      aligned.returns.ETF5IT[i],
-      aligned.prices.ETF5IT[i + 1] / aligned.prices.ETF5IT[i] - 1,
-    );
-  });
-  assert.equal(aligned.prices.STX40.length, aligned.dates.length);
+test("equity plus crypto keeps only common dates and never fills the weekend", () => {
+  const bump = (date: string) => (date === "2026-12-18" ? 110 : date === "2026-12-21" ? 121 : 100);
+  const aligned = alignHistory({ BTC: crypto(bump), SPY: equity() }, 1, { today });
+  assert.equal(aligned.boundaryDate, "2025-12-19");
+  assert.equal(aligned.returnDates.length, 261);
+  assert.equal(aligned.periodsPerYear, 261);
+  assert.ok(aligned.dates.every((d) => ![0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay())));
+  near(aligned.returns.BTC.at(-1)!, 0.1);
+  near(aligned.returns.SPY.at(-1)!, 0);
 });
 
-test("a one-year window has its own boundary but the same end", () => {
-  const three = alignHistory(both, 3, options);
-  const one = alignHistory(both, 1, options);
-  assert.equal(one.endDate, three.endDate);
-  assert.ok(one.startDate > three.startDate);
-});
-
-test("a completed Friday stays the end over a weekend", () => {
-  const aligned = alignHistory({ A: syntheticSeries("A", { today: "2026-12-05" }) }, 3, {
-    calendar: interimCalendar,
-    today: "2026-12-05",
-  });
-  assert.equal(aligned.endDate, "2026-12-04");
-});
-
-test("a missing latest session is a StaleHistoryError unless stale data is allowed", () => {
-  const feed = { ETF5IT: jse("ETF5IT"), STX40: jse("STX40", 1) };
+test("a gap over ten calendar days is rejected naming the asset and the dates", () => {
+  const rows = (gapEnd: string) =>
+    crypto().observations.filter((r) => r.date <= "2026-02-28" || r.date >= gapEnd);
   assert.throws(
-    () => alignHistory(feed, 3, options),
-    (error) => {
-      assert.ok(error instanceof StaleHistoryError);
-      assert.match((error as Error).message, /explicitly allow stale/);
-      return true;
-    },
+    () => alignHistory({ BTC: { observations: rows("2026-03-16") }, ETH: crypto() }, 1, { today }),
+    /BTC.*2026-02-28.*2026-03-16/,
   );
-  const stale = alignHistory(feed, 3, { ...options, allowStale: true });
+  alignHistory({ BTC: { observations: rows("2026-03-10") }, ETH: crypto() }, 1, { today });
+});
+
+test("history is stale more than four days after the latest common date, unless allowed", () => {
+  const late = "2026-12-26";
+  assert.throws(() => alignHistory({ BTC: crypto() }, 1, { today: late }), StaleHistoryError);
+  const stale = alignHistory({ BTC: crypto() }, 1, { today: late, allowStale: true });
   assert.equal(stale.stale, true);
-  assert.equal(stale.endDate, "2026-12-02");
-  assert.equal(
-    stale.returnDates.length,
-    between(addDays(stale.startDate, 1), stale.endDate).length,
-  );
+  assert.equal(alignHistory({ BTC: crypto() }, 1, { today: "2026-12-25" }).stale, false);
 });
 
-test("a gap inside the window is rejected even when stale data is allowed", () => {
-  const series = jse("ETF5IT");
-  const aligned = alignHistory({ ETF5IT: series }, 3, options);
-  const gap = aligned.returnDates[20];
-  const gapped = { ...series, observations: series.observations.filter((r) => r.date !== gap) };
+test("a series that is too short for the window is rejected", () => {
   assert.throws(
-    () => alignHistory({ ETF5IT: gapped }, 3, { ...options, allowStale: true }),
-    /missing expected JSE session/,
-  );
-});
-
-test("a price on a non-session date inside the window is ignored and reported, not fatal", () => {
-  const series = jse("ETF5IT");
-  const holiday = "2025-12-25";
-  assert.ok(!isSession(holiday));
-  const observations = [...series.observations, { date: holiday, close: 100 }].sort((a, b) =>
-    a.date.localeCompare(b.date),
-  );
-  const aligned = alignHistory({ ETF5IT: { ...series, observations } }, 3, options);
-  assert.deepEqual(aligned.ignoredDates, { ETF5IT: [holiday] });
-  assert.ok(!aligned.dates.includes(holiday));
-  assert.deepEqual(aligned.returns, alignHistory({ ETF5IT: series }, 3, options).returns);
-});
-
-test("the day before a closure is fresh, not stale", () => {
-  const series = syntheticSeries("A", { today: "2024-12-17" });
-  const aligned = alignHistory({ A: series }, 1, {
-    calendar: interimCalendar,
-    today: "2024-12-17",
-  });
-  assert.equal(aligned.endDate, "2024-12-13");
-  assert.equal(aligned.stale, false);
-});
-
-test("fails closed on short or invalid history", () => {
-  assert.throws(() => alignHistory(both, 3, { ...options, today: "2026-02-30" }), /Invalid/);
-  const short = { ...both.ETF5IT, observations: both.ETF5IT.observations.slice(-100) };
-  assert.throws(() => alignHistory({ A: short }, 3, options));
-  assert.throws(() => alignHistory({}, 3, options), /supported/);
-  assert.throws(() => alignHistory(both, 2 as 1, options), /supported/);
-  const dupe: HistorySeries = {
-    ...both.ETF5IT,
-    observations: [both.ETF5IT.observations[0], both.ETF5IT.observations[0]],
-  };
-  assert.throws(() => alignHistory({ ETF5IT: dupe }, 1, options), /unsupported history/);
-  assert.throws(
-    () => alignHistory({ ETF5IT: { ...both.ETF5IT, symbol: "OTHER" } }, 3, options),
-    /unsupported history/,
-  );
-});
-
-test("a second market aligns through the same code with its own calendar and zone", () => {
-  const day = "2025-06-12"; // Thursday, so the latest completed session is Wednesday the 11th
-  const calendar = fixtureCalendar;
-  const series = (t: string, skipLast = 0) =>
-    syntheticSeries(t, { calendar, today: day, skipLast });
-  const aligned = alignHistory({ ABC: series("ABC"), DEFG: series("DEFG") }, 1, {
-    calendar,
-    today: day,
-  });
-  assert.equal(aligned.endDate, "2025-06-11");
-  assert.ok(
-    aligned.dates.every((d) => [1, 2, 3, 4].includes(new Date(`${d}T00:00:00Z`).getUTCDay())),
-  );
-  assert.equal(
-    aligned.returnDates.length,
-    sessionsBetween(calendar, addDays(aligned.startDate, 1), aligned.endDate).length,
-  );
-  assert.throws(
-    () => alignHistory({ ABC: series("ABC", 1) }, 1, { calendar, today: day }),
-    StaleHistoryError,
-  );
-  const shortHistory = syntheticSeries("ABC", { calendar, today: day, from: "2025-01-01" });
-  assert.throws(
-    () => alignHistory({ ABC: shortHistory }, 3, { calendar, today: day }),
+    () => alignHistory({ BTC: series("2026-06-01", "2026-12-21", false) }, 1, { today }),
     /too short/,
   );
+});
+
+test("prices convert into the home currency on dates that have a rate", () => {
+  const usd = {
+    observations: [10, 11, 12].map((close, i) => ({ date: `2026-01-0${i + 1}`, close })),
+  };
+  const usdzar = {
+    observations: [
+      { date: "2026-01-01", close: 18 },
+      { date: "2026-01-03", close: 19 },
+    ],
+  };
+  assert.deepEqual(convertToHome(usd, usdzar).observations, [
+    { date: "2026-01-01", close: 180 },
+    { date: "2026-01-03", close: 228 },
+  ]);
 });

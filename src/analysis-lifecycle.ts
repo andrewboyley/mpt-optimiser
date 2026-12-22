@@ -4,6 +4,7 @@ import {
   type Analysis,
   type AnalysisOptions,
   type AnalysisOutcome,
+  type FxLoader,
   type HistoryLoader,
   type Portfolio,
 } from "./analysis.ts";
@@ -33,7 +34,7 @@ const unexpected: AnalysisOutcome = {
  * `running`, which stops the invoked promise and aborts its signal, so a
  * superseded run can never publish.
  */
-export function createAnalysisLifecycle(loadHistory: HistoryLoader) {
+export function createAnalysisLifecycle(loadHistory: HistoryLoader, loadFx?: FxLoader) {
   const machine = setup({
     types: {
       context: {} as { outcome?: AnalysisOutcome },
@@ -41,7 +42,7 @@ export function createAnalysisLifecycle(loadHistory: HistoryLoader) {
     },
     actors: {
       run: fromPromise<AnalysisOutcome, Input>(({ input, signal }) =>
-        runAnalysis(input, loadHistory, signal),
+        runAnalysis(input, loadHistory, signal, loadFx),
       ),
     },
   }).createMachine({

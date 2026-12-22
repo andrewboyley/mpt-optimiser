@@ -1,7 +1,19 @@
 {
-  "literals": ["ZAR", "JSE", "\\.JO\\b", "Johannesburg", "JNB", "ZAc", "yahoo"],
+  "literals": [
+    "ZAR",
+    "JSE",
+    "\\.JO\\b",
+    "Johannesburg",
+    "JNB",
+    "ZAc",
+    "yahoo"
+  ],
   "flags": "i",
-  "scan": ["src", "netlify", "vite"],
+  "scan": [
+    "src",
+    "netlify",
+    "vite"
+  ],
   "allowlist": [
     {
       "path": "netlify/functions/",
@@ -14,10 +26,6 @@
     {
       "path": "src/portfolio/legacy-migration.ts",
       "reason": "the one-time legacy migration: earlier data is JSE data in ZAR"
-    },
-    {
-      "path": "src/market/interim-calendar.ts",
-      "reason": "interim session calendar, removed by align-across-markets"
     },
     {
       "path": "vite/",

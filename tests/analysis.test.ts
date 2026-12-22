@@ -88,35 +88,36 @@ const never = async () => {
   throw new Error("history must not be requested");
 };
 
-test("holdings and wallets in more than one currency stop before any history request", async () => {
-  const usdHolding = { ticker: "AAPL", value: 100, currency: "USD" };
-  const wallets = [
-    { currency: "USD", amount: 5 },
-    { currency: "ZAR", amount: 0 },
-  ];
-  for (const mixed of [
-    { ...portfolio(), holdings: [usdHolding], wallets, fees: { ZAR: fees, USD: fees } },
-    {
-      ...portfolio(),
-      holdings: [usdHolding, { ticker: "BBB", value: 1, currency: "EUR" }],
-      wallets: [
-        { currency: "USD", amount: 5 },
-        { currency: "EUR", amount: 0 },
-      ],
-      fees: { USD: fees, EUR: fees },
-    },
-  ]) {
-    const outcome = await runAnalysis(
-      { portfolio: mixed, ...options },
-      never,
-      new AbortController().signal,
-    );
-    assert.deepEqual(outcome, {
-      kind: "failure",
-      message: "Mixed currencies need the next update",
-      offerStaleRetry: false,
-    });
-  }
+test("mixed currencies analyse in the home currency; the planner alone waits for the next update", async () => {
+  const mixed = {
+    holdings: [
+      { ticker: "AAA", value: 100, currency: "ZAR" },
+      { ticker: "BB", value: 100, currency: "USD" },
+    ],
+    wallets: [
+      { currency: "ZAR", amount: 0 },
+      { currency: "USD", amount: 5 },
+    ],
+    fees: { ZAR: fees, USD: fees },
+  };
+  const outcome = await runAnalysis(
+    { portfolio: mixed, ...options },
+    async (symbol) => ({
+      series: syntheticSeries(symbol, { currency: symbol === "BB" ? "USD" : "ZAR" }),
+      stale: false,
+      storageAvailable: true,
+    }),
+    new AbortController().signal,
+    async () => ({
+      series: syntheticSeries("USDZAR", { currency: "ZAR" }),
+      stale: false,
+      storageAvailable: true,
+    }),
+  );
+  assert.equal(outcome.kind, "success", outcome.kind === "failure" ? outcome.message : "");
+  if (outcome.kind !== "success") return;
+  assert.equal(outcome.analysis.homeCurrency, "ZAR");
+  assert.equal(outcome.analysis.tradeReview.kind, "unavailable");
 });
 
 test("an all-USD portfolio with a USD wallet analyses and plans in USD", async () => {
@@ -139,7 +140,6 @@ test("an all-USD portfolio with a USD wallet analyses and plans in USD", async (
   );
   assert.equal(outcome.kind, "success");
   if (outcome.kind !== "success") return;
-  assert.equal(outcome.analysis.currency, "USD");
   assert.equal(outcome.analysis.tradeReview.kind === "unavailable", false);
   const { weights } = outcome.analysis;
   assert.ok(Math.abs(weights.AAA + weights.BB - 1) < 1e-9);

@@ -21,7 +21,7 @@
   import Download from "carbon-components-svelte/src/icons/Download.svelte";
   import { onMount, tick } from "svelte";
   import type { LookbackYears } from "./alignment";
-  import { getHistory } from "./history";
+  import { getFx, getHistory } from "./history";
   import { isSymbol, normaliseSymbol } from "./market/symbol";
   import type { Portfolio } from "./portfolio";
   import TickerSearch from "./components/TickerSearch.svelte";
@@ -59,7 +59,7 @@
   $: if (ticker !== undefined) tickerError = "";
   let unsaved = false;
   let adding = false;
-  const lifecycle = createAnalysisLifecycle(getHistory);
+  const lifecycle = createAnalysisLifecycle(getHistory, getFx);
   let lookbackYears: LookbackYears = 3;
   let importFiles: File[] = [];
   let feesOpen = false;

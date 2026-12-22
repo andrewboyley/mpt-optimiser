@@ -36,7 +36,7 @@ test("every failure names the symbol, says nothing changed and gives one next ac
     [
       "empty",
       respond({
-        ...syntheticSeries("STX40", { today: "2026-12-04" }),
+        ...syntheticSeries("STX40", { today: "2026-12-08" }),
         observations: [],
       }),
       /no price history for STX40.*Check the symbol/s,
@@ -76,7 +76,7 @@ test("aborts stay aborts and a cached series still raises the stale error type",
   );
   const database = new IDBFactory();
   const good = syntheticSeries("STX40", {
-    today: "2026-12-04",
+    today: "2026-12-08",
     retrievedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
   });
   await getHistory("STX40", {

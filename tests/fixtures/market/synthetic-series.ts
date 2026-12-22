@@ -1,8 +1,5 @@
 import type { HistorySeries } from "../../../src/market/series-rule.ts";
-import type { TradingCalendar } from "../../../src/market/trading-calendar.ts";
-import { interimCalendar } from "../../../src/market/interim-calendar.ts";
-import { sessionsBetween } from "../../../src/market/sessions.ts";
-import { addDays, localDate } from "../../../src/market/dates.ts";
+import { addDays } from "../../../src/market/dates.ts";
 
 export const closeFor = (index: number, offset: number) =>
   100 +
@@ -10,18 +7,16 @@ export const closeFor = (index: number, offset: number) =>
   Math.sin(index * 0.1 + offset) * 6 +
   Math.cos(index * 0.043 + offset * 2) * 2;
 
-/** A valid series on every calendar session before `today`; `skipLast` drops the latest session (a stale feed). */
+/** A valid series on every weekday before `today`; `skipLast` drops the latest days (a stale feed). */
 export function syntheticSeries(
   symbol: string,
   {
-    calendar = interimCalendar,
     currency = "ZAR",
-    today = localDate(calendar.timezone),
+    today = new Date().toISOString().slice(0, 10),
     skipLast = 0,
     from = addDays(today, -366 * 4),
     retrievedAt = new Date().toISOString(),
   }: {
-    calendar?: TradingCalendar;
     currency?: string;
     today?: string;
     skipLast?: number;
@@ -29,7 +24,11 @@ export function syntheticSeries(
     retrievedAt?: string;
   } = {},
 ): HistorySeries {
-  const expected = sessionsBetween(calendar, from, addDays(today, -1));
+  const expected: string[] = [];
+  for (let date = from; date < today; date = addDays(date, 1)) {
+    const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+    if (day >= 1 && day <= 5) expected.push(date);
+  }
   const dates = skipLast ? expected.slice(0, -skipLast) : expected;
   return {
     provider: "yahoo",
@@ -37,7 +36,7 @@ export function syntheticSeries(
     currency,
     exchange: "Test Exchange",
     type: "EQUITY",
-    timezone: calendar.timezone,
+    timezone: "UTC",
     unadjusted: false,
     retrievedAt,
     observations: dates.map((date, index) => ({ date, close: closeFor(index, symbol.length) })),

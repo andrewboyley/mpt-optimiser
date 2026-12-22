@@ -27,6 +27,20 @@ async function openApp(width, { seed } = {}) {
       external.push(url.href);
       return route.abort();
     }
+    if (url.pathname === "/api/fx") {
+      const base = url.searchParams.get("base");
+      const quote = url.searchParams.get("quote");
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          ...historyMeta(`${base}${quote}`, { currency: quote }),
+          observations: syntheticSessionDates.map((date, i) => ({
+            date,
+            close: 18 + (i % 5) / 10,
+          })),
+        }),
+      });
+    }
     if (url.pathname !== "/api/history") return route.continue();
     const symbol = url.searchParams.get("symbol");
     history.push(symbol);
@@ -43,7 +57,7 @@ async function openApp(width, { seed } = {}) {
     });
   });
   const page = await context.newPage();
-  await page.clock.install({ time: new Date("2026-12-04T10:00:00Z") });
+  await page.clock.install({ time: new Date("2026-12-08T10:00:00Z") });
   if (seed)
     await page.addInitScript(
       (record) => localStorage.getItem("portfolio") || localStorage.setItem("portfolio", record),
@@ -102,11 +116,12 @@ try {
         [["AAPL", "USD", "Test Exchange", "EQUITY"]],
       );
 
-      // The ZAR wallet and the USD holding are different currencies: analysis is blocked up front.
+      // The ZAR wallet and the USD holding analyse in the ZAR home currency; only trades wait for the planner.
       history.length = 0;
       await page.getByRole("button", { name: "Analyse portfolio" }).click();
-      await page.getByText("Mixed currencies need the next update").waitFor();
-      assert.deepEqual(history, [], "blocked before any history request");
+      await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
+      await page.getByText("Home currency: ZAR").waitFor();
+      await page.getByText("Trades for several currencies need the next update").waitFor();
 
       // Removing the unused ZAR wallet leaves one currency, and analysis runs.
       await page.getByRole("button", { name: "Remove ZAR wallet" }).click();

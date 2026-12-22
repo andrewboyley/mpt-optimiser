@@ -1,7 +1,6 @@
 import type { HrpMerge } from "./hrp.ts";
-import { SESSIONS_PER_YEAR } from "./risk.ts";
 
-/** Sessions in the rolling volatility window. */
+/** Observations in the rolling volatility window. */
 export const ROLLING_WINDOW = 60;
 
 export type ChartInput = {
@@ -9,6 +8,7 @@ export type ChartInput = {
   prices: Record<string, number[]>;
   returns: Record<string, number[]>;
   returnDates: string[];
+  periodsPerYear: number;
 };
 
 export type ChartData = {
@@ -47,13 +47,17 @@ export function portfolioReturns(
 }
 
 /** Annualised sample volatility of each full trailing window; empty when the series is shorter. */
-export function rollingVolatility(series: readonly number[], window: number): number[] {
+export function rollingVolatility(
+  series: readonly number[],
+  window: number,
+  periodsPerYear: number,
+): number[] {
   const out: number[] = [];
   for (let end = window; end <= series.length; end++) {
     const slice = series.slice(end - window, end);
     const m = mean(slice);
     const variance = slice.reduce((sum, v) => sum + (v - m) ** 2, 0) / (window - 1);
-    out.push(Math.sqrt(variance * SESSIONS_PER_YEAR));
+    out.push(Math.sqrt(variance * periodsPerYear));
   }
   return out;
 }
@@ -79,7 +83,11 @@ export function buildChartData(
   const tickers = Object.keys(aligned.returns);
   const hasHoldings = tickers.some((name) => (holdings[name] ?? 0) > 0);
   const volatility = (weights: Record<string, number>) =>
-    rollingVolatility(portfolioReturns(tickers, aligned.returns, weights), ROLLING_WINDOW);
+    rollingVolatility(
+      portfolioReturns(tickers, aligned.returns, weights),
+      ROLLING_WINDOW,
+      aligned.periodsPerYear,
+    );
   return {
     tickers,
     dates: aligned.dates,

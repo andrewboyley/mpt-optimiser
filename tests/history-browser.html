@@ -9,7 +9,6 @@
     <script type="module">
       import { alignHistory } from "/src/alignment.ts";
       import { getHistory } from "/src/history.ts";
-      import { interimCalendar } from "/src/market/interim-calendar.ts";
       import adapterOutput from "./fixtures/synthetic-history-series.json";
       import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
 
@@ -37,7 +36,7 @@
           "browser must accept the adapter-output fixture unchanged",
         );
         await deleteDatabase();
-        const today = "2026-12-04";
+        const today = "2026-12-08";
         const series = syntheticSeries("ETF5IT.JO", { today });
         let calls = 0;
         const fetcher = async () => {
@@ -62,11 +61,8 @@
           stale.stale && stale.series.observations.length === series.observations.length,
           "stale reuse",
         );
-        const aligned = alignHistory({ "ETF5IT.JO": series }, 3, {
-          calendar: interimCalendar,
-          today,
-        });
-        assert(aligned.endDate === "2026-12-03" && aligned.returnDates.length === 749, "alignment");
+        const aligned = alignHistory({ "ETF5IT.JO": series }, 3, { today });
+        assert(aligned.endDate === "2026-12-07" && aligned.returnDates.length === 782, "alignment");
         result.textContent = `PASS browser IndexedDB reuse, stale opt-in and alignment (${aligned.returnDates.length} returns through ${aligned.endDate})`;
       } catch (error) {
         result.textContent = "FAIL " + error.message;

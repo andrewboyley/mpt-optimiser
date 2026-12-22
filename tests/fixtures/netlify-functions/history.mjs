@@ -12,7 +12,7 @@ export default async function handler(request) {
       { error: "unknown_instrument", message: "The provider has no history for this symbol." },
       { status: 404 },
     );
-  return Response.json(syntheticSeries(symbol, { skipLast: symbol === "STX40.JO" ? 1 : 0 }), {
+  return Response.json(syntheticSeries(symbol, { skipLast: symbol === "STX40.JO" ? 10 : 0 }), {
     headers: { "cache-control": "no-store" },
   });
 }
