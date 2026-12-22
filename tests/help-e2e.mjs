@@ -93,7 +93,7 @@ try {
     assert.deepEqual(
       steps.map((s) => s.replace(/^\d\s*/, "")),
       [
-        "Enter holdings and cash",
+        "Set up wallets with holdings and cash",
         "Analyse",
         "Review trades",
         "Place orders yourself at your broker",

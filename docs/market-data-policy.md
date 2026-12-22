@@ -45,7 +45,7 @@ it; nothing hardcodes 252.
 Every price series is multiplied by the daily FX close (`BASEQUOTE=X`, for
 example `USDZAR=X`) on the same date before returns are computed, so FX risk is
 included and changing the home currency changes the weights. The home currency
-defaults to the first wallet's currency. FX series take part in the common-date
+defaults to the first wallet's currency (stored as `homeCurrency`). FX series take part in the common-date
 intersection.
 
 ## Symbol search

@@ -37,7 +37,7 @@ npm exec --yes --package=agent-browser@0.45.0 -- agent-browser --session "$SESSI
 npm exec --yes --package=agent-browser@0.45.0 -- agent-browser --session "$SESSION" snapshot -i
 ```
 
-The symbol, value, wallet and fee field labels and the add/analyse controls were
+The symbol, value, wallet name, cash and fee field labels and the add/analyse controls were
 discovered with this flow and used as semantic Playwright locators in
 `tests/playwright-e2e.mjs`. Exploratory browsing is local only; do not submit a
 live market-data request unless explicitly opting into the recipe below.
@@ -60,9 +60,10 @@ separate risks.
 5. Stop the server and record the symbol, request count, and effective date.
    Do not repeat or expand the live request to explore other tickers.
 
-`npm run test:wallets` covers wallets, auto wallets, per-currency fees, the
-mixed-currency block, a USD analysis, crypto refused as a wallet and migration of
-an earlier saved record, at 320, 390 and 1440px. Holdings added in the browser
+`npm run test:wallets` covers wallet cards: adding a holding inside a card, a
+currency mismatch offering a USD wallet, two ZAR wallets with separate trade
+groups, per-wallet fees, crypto refused as a wallet and both migrations (the
+earlier JSE record and the per-currency record), at 320, 390 and 1440px. Holdings added in the browser
 suites are looked up through a stubbed `/api/history`, so each suite answers with
 the currency its symbol reports (`tests/fixtures/history-meta.mjs`).
 

@@ -8,7 +8,7 @@
   import "./help.css";
 
   const steps = [
-    "Enter holdings and cash",
+    "Set up wallets with holdings and cash",
     "Analyse",
     "Review trades",
     "Place orders yourself at your broker",
