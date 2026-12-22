@@ -105,8 +105,8 @@ try {
       await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
       const totals = page.getByRole("group", { name: "Trade totals" });
       await totals.waitFor();
-      assert.match(await totals.innerText(), /Sell fees\s+0\.00/);
-      assert.match(await totals.innerText(), /Buy fees\s+0\.00/);
+      assert.match(await totals.innerText(), /Sell fees\s+ZAR\s0\.00/);
+      assert.match(await totals.innerText(), /Buy fees\s+ZAR\s0\.00/);
       assert.ok(calls.length > 0, "analysis ran without any fee input");
       await shot(page, `${width}-default-fees`);
       await page.getByLabel("Buy fee (%)").fill("");

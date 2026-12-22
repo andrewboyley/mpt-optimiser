@@ -29,6 +29,10 @@
   import TradeSummary from "./TradeSummary.svelte";
   import TradeWeightBar from "./TradeWeightBar.svelte";
 
+  /** A plain space after the currency code lets a narrow cell wrap it. */
+  const money = (amount: number, currency: string) =>
+    formatMoney(amount, currency).replace("\u00a0", " ");
+
   export let review: TradeReview;
   export let allocation: AllocationReview | undefined = undefined;
   export let heading: HTMLElement | undefined = undefined;
@@ -136,7 +140,7 @@
                     size={16}
                     aria-hidden="true"
                   />{/if}
-                {signedAmount(row.side, formatMoney(row.grossAmount, row.currency))}
+                {signedAmount(row.side, money(row.grossAmount, row.currency))}
               </span>
               <span
                 class="databar {row.side}"
@@ -145,7 +149,7 @@
               ></span>
             </TableCell>
             <TableCell class="numeric fee">
-              {formatMoney(row.estimatedFeeAmount, row.currency)}
+              {money(row.estimatedFeeAmount, row.currency)}
               {#if flag}<span class="flag">{flag}</span>{/if}
             </TableCell>
           </TableRow>
@@ -171,7 +175,7 @@
                     size={16}
                     aria-hidden="true"
                   />{/if}
-                {signedAmount(row.side, formatMoney(row.grossAmount, row.currency))}
+                {signedAmount(row.side, money(row.grossAmount, row.currency))}
               </span>
               <span
                 class="databar {row.side}"
@@ -180,7 +184,7 @@
               ></span>
             </TableCell>
             <TableCell class="numeric fee">
-              {formatMoney(row.estimatedFeeAmount, row.currency)}
+              {money(row.estimatedFeeAmount, row.currency)}
               {#if flag}<span class="flag">{flag}</span>{/if}
             </TableCell>
           </TableRow>
@@ -328,13 +332,16 @@
       padding-inline: 0.25rem;
     }
     .figure :global(svg) {
-      inline-size: 0.625rem;
-      block-size: 0.625rem;
+      display: none;
     }
     section :global(td.amount),
     section :global(td.fee),
     section :global(.bx--data-table th) {
       font-size: 0.75rem;
+    }
+    section :global(.bx--data-table td.amount),
+    section :global(.bx--data-table td.fee) {
+      white-space: normal;
     }
   }
 </style>

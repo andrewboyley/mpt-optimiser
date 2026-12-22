@@ -131,12 +131,12 @@ try {
       .getByRole("group", { name: "Trade totals" });
     const totalsText = await totals.innerText();
     for (const label of ["Sales", "Sell fees", "Purchases", "Buy fees", "Residual cash"])
-      assert.match(totalsText, new RegExp(`${label}\\s+[\\d,]+\\.\\d\\d`));
+      assert.match(totalsText, new RegExp(`${label}\\s+ZAR\\s[\\d,]+\\.\\d\\d`));
     await totals.getByRole("img", { name: /^Purchases and buy fees paid from/ }).waitFor();
     // Each row carries its meaning as text and in accessible names, not colour alone.
     const rows = table.locator("tbody tr");
-    assert.match(await rows.first().innerText(), /^Sell\s+AAA[\s\S]*\u2212[\d,]+\.\d\d/);
-    assert.match(await rows.last().innerText(), /^Buy\s+(BBB|CCC)[\s\S]*\+[\d,]+\.\d\d/);
+    assert.match(await rows.first().innerText(), /^Sell\s+AAA[\s\S]*\u2212ZAR\s[\d,]+\.\d\d/);
+    assert.match(await rows.last().innerText(), /^Buy\s+(BBB|CCC)[\s\S]*\+ZAR\s[\d,]+\.\d\d/);
     const bars = table.getByRole("img", {
       name: /^Weight [\d.]+% now, [\d.]+% after trades, target [\d.]+%, /,
     });
@@ -180,17 +180,17 @@ try {
     const totals = page.getByRole("group", { name: "Trade totals" });
     const funding = totals.getByRole("img", { name: /^Purchases and buy fees paid from/ });
     const name = await funding.getAttribute("aria-label");
-    assert.match(name, /cash to invest 300\.00/);
+    assert.match(name, /cash to invest ZAR\s300\.00/);
     // The funding figures reconcile with labelled summary figures on screen.
     const figure = async (label) => {
       const text = await totals
         .locator("dt", { hasText: new RegExp(`^${label}$`) })
         .locator("xpath=following-sibling::dd")
         .innerText();
-      return Number(text.replaceAll(",", ""));
+      return Number(text.replace(/[^\d.]/g, ""));
     };
     const named = (label) =>
-      Number(name.match(new RegExp(`${label} ([\\d,]+\\.\\d\\d)`))[1].replaceAll(",", ""));
+      Number(name.match(new RegExp(`${label} ZAR\\s([\\d,]+\\.\\d\\d)`))[1].replaceAll(",", ""));
     const near = (a, b, what) => assert.ok(Math.abs(a - b) < 0.011, `${what}: ${a} vs ${b}`);
     near(
       named("cash to invest") + named("sales after sell fees"),
@@ -203,10 +203,10 @@ try {
       (await figure("Purchases")) + (await figure("Buy fees")) + (await figure("Residual cash")),
       "cash plus sales after sell fees pays for purchases, buy fees and what is left",
     );
-    assert.match(name, /sales after sell fees [1-9]\d*\.\d\d/);
-    assert.match(name, /residual cash [1-9]\d*\.\d\d/);
+    assert.match(name, /sales after sell fees ZAR\s[1-9]\d*\.\d\d/);
+    assert.match(name, /residual cash ZAR\s[1-9]\d*\.\d\d/);
     assert.equal(await funding.locator(".seg").count(), 3, "one segment per funding source");
-    assert.match(await totals.innerText(), /Residual cash\s+[1-9]\d*\.\d\d/);
+    assert.match(await totals.innerText(), /Residual cash\sZAR\s[1-9]\d*\.\d\d/);
     assert.ok((await overflow(page)) <= 0, "no horizontal overflow");
     await context.close();
   }
