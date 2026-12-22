@@ -56,3 +56,33 @@ export function reviewAllocation(
     projectedCashWeight: share(plan.residualCashAmount, projectedTotal),
   };
 }
+
+export type WeightMove = {
+  ticker: string;
+  currentWeight: number;
+  targetWeight: number;
+  /** Signed move now to target in points, as text. */
+  moveText: string;
+  label: string;
+};
+
+const pct1 = (weight: number) => `${(weight * 100).toFixed(1)}%`;
+
+/** Each holding's move from its current to its target weight, largest target first. */
+export function weightMoves(review: AllocationReview): WeightMove[] {
+  return [...review.rows]
+    .sort((a, b) => b.targetWeight - a.targetWeight || a.ticker.localeCompare(b.ticker))
+    .map(({ ticker, currentWeight, targetWeight }) => {
+      const points = (targetWeight - currentWeight) * 100;
+      const size = Math.abs(points).toFixed(1);
+      const flat = size === "0.0";
+      const change = flat ? "no change" : `${points > 0 ? "increase" : "decrease"} ${size} points`;
+      return {
+        ticker,
+        currentWeight,
+        targetWeight,
+        moveText: flat ? "0.0 pt" : `${points > 0 ? "+" : "\u2212"}${size} pt`,
+        label: `${ticker}: now ${pct1(currentWeight)}, target ${pct1(targetWeight)}, ${change}`,
+      };
+    });
+}
