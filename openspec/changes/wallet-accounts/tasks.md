@@ -1,0 +1,21 @@
+## 1. Portfolio rules (S4)
+
+- [ ] 1.1 Wallet entity with id, unique case-insensitive name, fees and holdings; default wallet from `src/defaults.ts`.
+- [ ] 1.2 Add, edit, remove holdings inside a wallet; refuse a currency mismatch; remove only empty wallets, never the last.
+- [ ] 1.3 Decode the current shape; chain the earlier JSE migration and the per-currency migration.
+- [ ] 1.4 CSV `wallet,symbol,currency,value` export; import of it and both earlier formats; unknown wallet names create wallets.
+
+## 2. Planner (S9)
+
+- [ ] 2.1 Plan per wallet id toward global targets; a shared symbol is one asset; earlier wallets' buys are visible to later ones.
+- [ ] 2.2 Group by wallet id, same-currency wallets kept apart; names unused in ordering.
+
+## 3. UI (S6, S10)
+
+- [ ] 3.1 Wallet cards replace the wallets, fees and holdings sections; per-card search and add; mismatch offer.
+- [ ] 3.2 Trade sections headed by wallet name and currency; copy text and CSV carry the wallet.
+- [ ] 3.3 Browser tests: add in card, mismatch, two ZAR wallets, both migrations, 320px, no external requests.
+
+## 4. Docs and verify
+
+- [ ] 4.1 DESIGN.md card pattern, README, Help; `just verify`, `just browser`, `npm run lint:market`.

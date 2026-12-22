@@ -80,17 +80,12 @@ The application SHALL keep the clear-all action out of the primary controls and 
 
 ### Requirement: Wallets
 
-The application SHALL let users hold one wallet per currency, each `{ currency, amount }`, replacing "Cash to invest". Users SHALL be able to add a wallet in any ISO currency the browser knows and remove one, but SHALL NOT remove the last wallet. Crypto SHALL NOT be a wallet currency. The application SHALL add an empty wallet automatically for every holding currency that has none, and SHALL NOT remove a wallet whose currency is still held. Amounts SHALL be capped at 1e12 major units.
+The application SHALL hold cash in wallets, each `{ currency, amount }` here and a full account card with a name, fees and holdings in `wallet-accounts`, which supersedes the one-wallet-per-currency and automatic-wallet rules of this change. Users SHALL be able to add a wallet in any ISO currency the browser knows and remove an empty one, but SHALL NOT remove the last wallet. Crypto SHALL NOT be a wallet currency. Amounts SHALL be capped at 1e12 major units.
 
 #### Scenario: Default wallet
 
 - **WHEN** a user starts a new portfolio
 - **THEN** the portfolio has one wallet with amount 0 in the default currency
-
-#### Scenario: Holding in a new currency
-
-- **WHEN** a user adds a holding whose currency has no wallet
-- **THEN** an empty wallet in that currency appears and cannot be removed while the currency is held
 
 #### Scenario: Remove the last wallet
 
