@@ -47,19 +47,41 @@ const twoWallets = {
   feeSchedules,
 };
 
-test("steps interleave across currencies by how much each trade closes the gap", () => {
+test("trades are grouped by wallet, the wallet that closes the most distance first", () => {
   // Total R500 (the US$10 wallet is R100). Targets A 200, B 100, D 100, C 100, so the gaps are
-  // A +120 over, B -70, D -50, C -100: distance 120² + 70² + 50² + 100² = 31 800.
-  // Step 1: sell A closes 14 400; buy C (paid by the US$10 wallet) closes 10 000; buys B and D
-  //   have no ZAR yet. Sell A. Distance is now 17 400.
-  // Step 2: buy C closes 10 000, B 4 900, D 2 500. The USD buy beats the next ZAR trades.
-  // Steps 3 and 4: B, then D, paid by the R120 from the sale.
+  // A +120 over, B -70, D -50, C -100.
+  // Group reduction (all of a wallet's trades): ZAR 120² + 70² + 50² = 21 800; USD 100² = 10 000.
+  // So the ZAR group comes first. Inside it the R0 wallet needs the sale first (A, 14 400), then
+  // buy B (4 900) before buy D (2 500). USD has one trade. Steps restart at 1 in each wallet.
   const plan = planTrades(twoWallets);
   assert.deepEqual(steps(plan), [
     [1, "sell", "A", "ZAR", 120],
-    [2, "buy", "C", "USD", 10],
-    [3, "buy", "B", "ZAR", 70],
-    [4, "buy", "D", "ZAR", 50],
+    [2, "buy", "B", "ZAR", 70],
+    [3, "buy", "D", "ZAR", 50],
+    [1, "buy", "C", "USD", 10],
+  ]);
+});
+
+test("the wallet with the larger total reduction goes first, whatever its code", () => {
+  // Total R400 (R100 and US$30 = R300), targets 200 each. ZAR can buy only A 100: 200² - 100² =
+  // 30 000. USD buys C US$20 = R200: 200² = 40 000. USD first.
+  const plan = planTrades({
+    homeCurrency: "ZAR",
+    fxRates: { USD: 10 },
+    holdings: [
+      { ticker: "A", value: 0, currency: "ZAR" },
+      { ticker: "C", value: 0, currency: "USD" },
+    ],
+    targetWeights: { A: 0.5, C: 0.5 },
+    wallets: [
+      { currency: "ZAR", amount: 100 },
+      { currency: "USD", amount: 30 },
+    ],
+    feeSchedules,
+  });
+  assert.deepEqual(steps(plan), [
+    [1, "buy", "C", "USD", 20],
+    [1, "buy", "A", "ZAR", 100],
   ]);
 });
 
@@ -120,8 +142,8 @@ test("order and names do not matter, including between equal trades", () => {
     plan.trades.map((t) => [t.step, t.side, t.currency, t.grossAmount]);
   assert.deepEqual(shape(planTrades(flip)), shape(planTrades(twoWallets)));
 
-  // R100 and US$10 (R100) wallets, two empty holdings with equal gaps. The tie goes to the larger
-  // native amount (100 before 10), whatever the tickers are called.
+  // R100 and US$10 (R100) wallets, two empty holdings with equal gaps: equal reductions and equal
+  // home totals, so the currency code decides (USD before ZAR), whatever the tickers are called.
   const tie = (zar: string, usd: string) =>
     planTrades({
       homeCurrency: "ZAR",
@@ -144,8 +166,8 @@ test("order and names do not matter, including between equal trades", () => {
     assert.deepEqual(
       tie(zar, usd).trades.map((t) => [t.step, t.currency, t.grossAmount]),
       [
+        [1, "USD", 10],
         [1, "ZAR", 100],
-        [2, "USD", 10],
       ],
     );
   }

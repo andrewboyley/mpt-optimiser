@@ -206,9 +206,9 @@ test("the review carries the step numbers and one plain line about the order", (
     review.rows.map((row) => [row.step, row.ticker]),
     [
       [1, "A"],
-      [2, "C"],
-      [3, "B"],
-      [4, "D"],
+      [2, "B"],
+      [3, "D"],
+      [1, "C"],
     ],
   );
   assert.equal(

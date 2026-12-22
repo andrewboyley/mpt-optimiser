@@ -17,7 +17,7 @@ export type TradePlanInput = {
 };
 
 export type Trade = {
-  /** 1-based position in the recommended order of placing trades. */
+  /** 1-based position in the order of placing this wallet's trades; restarts in each wallet. */
   step: number;
   ticker: string;
   currency: string;
@@ -246,13 +246,15 @@ export function planTrades(input: TradePlanInput): TradePlan {
     fee: number;
   };
   /**
-   * Greedy order: each step places the eligible trade that most reduces the squared distance to
-   * the targets (holdings in home value). A buy is eligible once its wallet, plus sales already
-   * placed, covers gross plus fee; sells always are. Ties: larger home amount, then larger native
-   * amount, then currency code, sells before buys, and last ticker (only between trades that are
-   * otherwise identical, so the sequence of amounts never depends on names or input order).
+   * Trades are grouped by wallet, because money cannot move between wallets. The wallet whose
+   * trades together close the most distance to target comes first; ties go to the larger home total,
+   * then the currency code. Within a wallet each step places the eligible trade that most reduces
+   * the squared distance (holdings in home value). A buy is eligible once the wallet's start amount
+   * plus sales already placed covers gross plus fee; sells always are. Ties: larger amount, sells
+   * before buys, then ticker (only between otherwise identical trades, so the sequence of amounts
+   * never depends on names or input order).
    */
-  function orderTrades(sellList: Pending[], buyList: Pending[]): Pending[] {
+  function orderTrades(all: Pending[]): Pending[] {
     const gap = new Map<string, number>();
     for (const ticker of tickers) {
       const { currency, value } = holdingOf.get(ticker)!;
@@ -261,7 +263,6 @@ export function planTrades(input: TradePlanInput): TradePlan {
         home(toMinor(value, currency), currency) - home(targetMinor[ticker], currency),
       );
     }
-    const balance = new Map([...books.values()].map((b) => [b.currency, b.start]));
     const homeGross = (t: Pending) => home(t.gross, t.currency);
     const reduction = (t: Pending) => {
       const before = gap.get(t.ticker)!;
@@ -276,29 +277,39 @@ export function planTrades(input: TradePlanInput): TradePlan {
       if (!near(rx, ry)) return rx > ry;
       const [hx, hy] = [homeGross(x), homeGross(y)];
       if (!near(hx, hy)) return hx > hy;
-      return (
-        (y.gross - x.gross ||
-          text(x.currency, y.currency) ||
-          (x.side === y.side ? 0 : x.side === "sell" ? -1 : 1) ||
-          text(x.ticker, y.ticker)) < 0
-      );
+      return ((x.side === y.side ? 0 : x.side === "sell" ? -1 : 1) || text(x.ticker, y.ticker)) < 0;
     };
-    const left = [...sellList, ...buyList];
+    const groups = [...books.values()].map((b) => {
+      const mine = all.filter((t) => t.currency === b.currency);
+      return {
+        currency: b.currency,
+        mine,
+        closes: mine.reduce((sum, t) => sum + reduction(t), 0),
+        homeTotal: mine.reduce((sum, t) => sum + homeGross(t), 0),
+      };
+    });
+    groups.sort(
+      (x, y) =>
+        (near(x.closes, y.closes) ? 0 : y.closes - x.closes) ||
+        (near(x.homeTotal, y.homeTotal) ? 0 : y.homeTotal - x.homeTotal) ||
+        text(x.currency, y.currency),
+    );
     const ordered: Pending[] = [];
-    while (left.length) {
-      let pick = -1;
-      left.forEach((t, i) => {
-        if (t.side === "buy" && t.gross + t.fee > balance.get(t.currency)!) return;
-        if (pick < 0 || better(t, left[pick])) pick = i;
-      });
-      if (pick < 0) throw new Error("Planned buys exceed their wallets");
-      const [t] = left.splice(pick, 1);
-      balance.set(
-        t.currency,
-        balance.get(t.currency)! + (t.side === "buy" ? -(t.gross + t.fee) : t.gross - t.fee),
-      );
-      gap.set(t.ticker, gap.get(t.ticker)! + (t.side === "buy" ? 1 : -1) * homeGross(t));
-      ordered.push(t);
+    for (const group of groups) {
+      let balance = book(group.currency).start;
+      const left = [...group.mine];
+      while (left.length) {
+        let pick = -1;
+        left.forEach((t, i) => {
+          if (t.side === "buy" && t.gross + t.fee > balance) return;
+          if (pick < 0 || better(t, left[pick])) pick = i;
+        });
+        if (pick < 0) throw new Error("Planned buys exceed their wallets");
+        const [t] = left.splice(pick, 1);
+        balance += t.side === "buy" ? -(t.gross + t.fee) : t.gross - t.fee;
+        gap.set(t.ticker, gap.get(t.ticker)! + (t.side === "buy" ? 1 : -1) * homeGross(t));
+        ordered.push(t);
+      }
     }
     return ordered;
   }
@@ -318,15 +329,17 @@ export function planTrades(input: TradePlanInput): TradePlan {
       }));
     });
     const trades: Trade[] = [];
-    for (const order of orderTrades(
-      sells.map((s) => ({ ...s, side: "sell" as const })),
-      buys.map(({ b, ...rest }) => ({ ...rest, currency: b.currency, side: "buy" as const })),
-    )) {
+    const stepIn = new Map<string, number>();
+    for (const order of orderTrades([
+      ...sells.map((s) => ({ ...s, side: "sell" as const })),
+      ...buys.map(({ b, ...rest }) => ({ ...rest, currency: b.currency, side: "buy" as const })),
+    ])) {
+      stepIn.set(order.currency, (stepIn.get(order.currency) ?? 0) + 1);
       const b = book(order.currency);
       const { ticker, gross, fee, side } = order;
       if (side === "sell") {
         trades.push({
-          step: trades.length + 1,
+          step: stepIn.get(order.currency)!,
           ticker,
           currency: b.currency,
           side,
@@ -346,7 +359,7 @@ export function planTrades(input: TradePlanInput): TradePlan {
       b.purchases += gross;
       b.buyFees += fee;
       trades.push({
-        step: trades.length + 1,
+        step: stepIn.get(order.currency)!,
         ticker,
         currency: b.currency,
         side,

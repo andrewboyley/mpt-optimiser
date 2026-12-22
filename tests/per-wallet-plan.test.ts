@@ -36,6 +36,8 @@ test("each wallet funds only its own currency and sale proceeds stay in it", () 
       ["buy", "AAA", "ZAR", 495, 5],
     ],
   );
+  // Home gaps (R3 810 total; targets AAA 1 524, BBB 381, CCC 1 143, DDD 762): JPY closes 1 143² =
+  // 1 306 449, USD about 531 441 + 575 756, ZAR 524² - 29² = 273 735. Wallets in that order.
   const ddd = plan.trades.find((t) => t.ticker === "DDD")!;
   assert.deepEqual([ddd.fundedByCashAmount, ddd.fundedBySalesAmount], [0, 38.41]);
 });
@@ -101,11 +103,11 @@ const bought = (plan: ReturnType<typeof planTrades>) =>
   plan.trades.map((t) => [t.side, t.ticker, t.grossAmount, t.estimatedFeeAmount]);
 
 test("a short wallet is spent on the most underweight holding first and levelled, not in ticker order", () => {
-  // Gaps are R60 and R300 against R300: level 30 leaves R30 and R270, not R60 and R240.
+  // Gaps are R60 and R300 against R300 (the ZAR group closes 91 800, the USD sale 3 600, so ZAR is first): level 30 leaves R30 and R270, not R60 and R240.
   assert.deepEqual(bought(planTrades(stranded)), [
     ["buy", "BBB", 270, 0],
-    ["sell", "CCC", 6, 0],
     ["buy", "AAA", 30, 0],
+    ["sell", "CCC", 6, 0],
   ]);
   const tiny = planTrades({ ...stranded, wallets: [{ currency: "ZAR", amount: 100 }] });
   assert.deepEqual(bought(tiny), [
@@ -196,12 +198,12 @@ test("amounts do not depend on ticker names or input order", () => {
 test("rows follow the step order: closest to target at every step, never by name", () => {
   const plan = planTrades(base);
   assert.deepEqual(
-    plan.trades.map((t) => [t.step, t.ticker]),
+    plan.trades.map((t) => [t.currency, t.step, t.ticker]),
     [
-      [1, "CCC"],
-      [2, "BBB"],
-      [3, "DDD"],
-      [4, "AAA"],
+      ["JPY", 1, "CCC"],
+      ["USD", 1, "BBB"],
+      ["USD", 2, "DDD"],
+      ["ZAR", 1, "AAA"],
     ],
   );
 });
