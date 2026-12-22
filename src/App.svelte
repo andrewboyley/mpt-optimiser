@@ -24,6 +24,7 @@
   import { getHistory } from "./history";
   import { isSymbol, normaliseSymbol } from "./market/symbol";
   import type { Portfolio } from "./portfolio";
+  import TickerSearch from "./components/TickerSearch.svelte";
   import { createAnalysisLifecycle } from "./analysis-lifecycle";
   import {
     PortfolioSession,
@@ -55,6 +56,7 @@
   let valueText = "";
   let valueError = "";
   let tickerError = "";
+  $: if (ticker !== undefined) tickerError = "";
   let unsaved = false;
   let adding = false;
   const lifecycle = createAnalysisLifecycle(getHistory);
@@ -295,13 +297,10 @@
                       addHolding();
                     }}
                   >
-                    <TextInput
-                      id="holding-ticker"
-                      labelText="Symbol"
+                    <TickerSearch
                       invalid={!!tickerError}
                       invalidText={tickerError}
                       bind:value={ticker}
-                      on:input={() => (tickerError = "")}
                     />
                     <TextInput
                       id="holding-value"

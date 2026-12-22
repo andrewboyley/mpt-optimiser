@@ -26,6 +26,17 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   align-items: end;
 }
+/* WCAG 2.5.8 AAA target size; Carbon's default text field is 40px. */
+.holding-form .bx--text-input,
+.bx--list-box__field,
+.bx--list-box__menu-item {
+  min-block-size: 2.75rem;
+}
+.bx--list-box__menu-item__option {
+  height: auto;
+  min-block-size: 2.75rem;
+  white-space: normal;
+}
 .button-row {
   display: flex;
   flex-wrap: wrap;

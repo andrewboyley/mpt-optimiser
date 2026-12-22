@@ -1,14 +1,14 @@
 ## 1. Provider adapter
 
 - [x] 1.1 `/api/history`: any symbol, metadata confirmation, sub-unit normalisation, close fallback, error mapping.
-- [ ] 1.2 `/api/search`: query to rows, one-day cache headers, errors. (moved to `mm-search`)
+- [x] 1.2 `/api/search`: query to rows, one-day cache headers, errors.
 - [x] 1.3 `/api/fx`: pair to series.
 
 ## 2. Browser data
 
 - [x] 2.1 Symbol and series rules without a market profile.
 - [x] 2.2 History and FX loading with a cache key per full symbol.
-- [ ] 2.3 Search client. (moved to `mm-search`)
+- [x] 2.3 Search client.
 
 ## 3. Money and portfolio
 
@@ -23,7 +23,7 @@
 
 ## 5. UI
 
-- [x] 5.1 Add loads the symbol's metadata and stores it; the search-as-you-type box is `mm-search`.
+- [x] 5.1 Add loads the symbol's metadata and stores it; search-as-you-type box.
 - [x] 5.2 Wallets list, fees per currency, currency in tables and results.
 - [x] 5.3 Generic wording in the page and README.
 

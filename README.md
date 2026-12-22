@@ -135,6 +135,9 @@ flowchart TD
 
 ### Market data status
 
+Ticker search as you type uses `/api/search`, a cached Yahoo symbol search.
+Typing a symbol still works when search is unavailable.
+
 The Netlify endpoint confirms the symbol, currency and instrument type in
 Yahoo's chart metadata, converts pence-style sub-unit quotes to the major
 currency, and uses adjusted closes (plain closes, labelled unadjusted, when a
