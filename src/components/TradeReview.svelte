@@ -16,7 +16,7 @@
   import type { AllocationReview } from "../allocation-review.ts";
   import { formatMoney } from "../format.ts";
   import { tradesCsv, tradesText } from "../trade-export.ts";
-  import type { TradeReview } from "../trade-review.ts";
+  import type { TradeReview, TradeReviewRow } from "../trade-review.ts";
   import {
     amountShare,
     feeFlag,
@@ -37,15 +37,13 @@
   export let heading: HTMLElement | undefined = undefined;
 
   $: largest = review.kind === "ready" ? largestByCurrency(review.rows) : {};
-  $: shown =
+  $: groups =
     review.kind === "ready"
-      ? review.wallets.filter(
-          (w) =>
-            review.wallets.length === 1 ||
-            w.startAmount > 0 ||
-            w.purchasesAmount > 0 ||
-            w.salesAmount > 0,
-        )
+      ? [...new Set(review.rows.map((r) => r.currency))].map((currency) => ({
+          currency,
+          wallet: review.wallets.find((w) => w.currency === currency)!,
+          rows: review.rows.filter((r) => r.currency === currency),
+        }))
       : [];
   $: scale = weightScale(allocation?.rows ?? []);
   const weightBarFor = (ticker: string) => {
@@ -53,6 +51,55 @@
     return row ? weightBar(row, scale) : undefined;
   };
 </script>
+
+{#snippet trades(rows: TradeReviewRow[], name: string)}
+  <Table size="short" class="trades" aria-label={name}>
+    <TableHead>
+      <TableRow>
+        <TableHeader>Step and action</TableHeader>
+        <TableHeader>Ticker</TableHeader>
+        <TableHeader class="numeric">Amount</TableHeader>
+        <TableHeader class="numeric">Fee</TableHeader>
+      </TableRow>
+    </TableHead>
+    <TableBody>
+      {#each rows as row (row.id)}
+        {@const bar = weightBarFor(row.ticker)}
+        {@const flag = feeFlag(row)}
+        <TableRow>
+          <TableCell class="side {row.side}">
+            <span class="step">{row.step}</span>
+            {row.sideLabel}
+          </TableCell>
+          <TableCell>
+            <strong class="ticker">{row.ticker}</strong>
+            {#if bar}<TradeWeightBar {bar} />{/if}
+          </TableCell>
+          <TableCell class="numeric amount {row.side}">
+            <span class="figure">
+              {#if row.side === "buy"}<ArrowUp size={16} aria-hidden="true" />{:else}<ArrowDown
+                  size={16}
+                  aria-hidden="true"
+                />{/if}
+              <span class="money"
+                >{signedAmount(row.side, money(row.grossAmount, row.currency))}</span
+              >
+            </span>
+            <span
+              class="databar {row.side}"
+              style="inline-size: {amountShare(row.grossAmount, largest[row.currency])}%"
+              aria-hidden="true"
+            ></span>
+          </TableCell>
+          <TableCell class="numeric fee">
+            {money(row.estimatedFeeAmount, row.currency)}
+            {#if flag}<span class="flag">{flag}</span>{/if}
+          </TableCell>
+        </TableRow>
+      {/each}
+    </TableBody>
+  </Table>
+{/snippet}
 
 <section aria-labelledby="proposed-trades">
   <div class="head">
@@ -103,66 +150,34 @@
         subtitle={review.settlementNote}
       />
     {/if}
-    {#if review.limitedNote}
+    {#if groups.length === 1 && review.limitedNote}
       <p class="bx--type-helper-text-01 secondary">{review.limitedNote}</p>
     {/if}
     {#if review.skippedNote}
       <p class="bx--type-helper-text-01 secondary">{review.skippedNote}</p>
     {/if}
-    {#each shown as wallet (wallet.currency)}
-      <TradeSummary
-        {wallet}
-        rows={review.rows.filter((r) => r.currency === wallet.currency)}
-        label={review.wallets.length === 1 ? "Trade totals" : `Trade totals ${wallet.currency}`}
-      />
-    {/each}
     <p class="bx--type-helper-text-01 secondary order-note">{review.orderNote}</p>
-    <Table size="short" class="trades" aria-label="Proposed trades">
-      <TableHead>
-        <TableRow>
-          <TableHeader>Step and action</TableHeader>
-          <TableHeader>Ticker</TableHeader>
-          <TableHeader class="numeric">Amount</TableHeader>
-          <TableHeader class="numeric">Fee</TableHeader>
-        </TableRow>
-      </TableHead>
-      <TableBody>
-        {#each review.rows as row (row.id)}
-          {@const bar = weightBarFor(row.ticker)}
-          {@const flag = feeFlag(row)}
-          <TableRow>
-            <TableCell class="side {row.side}">
-              <span class="step">{row.step}</span>
-              {row.sideLabel}
-            </TableCell>
-            <TableCell>
-              <strong class="ticker">{row.ticker}</strong>
-              {#if bar}<TradeWeightBar {bar} />{/if}
-            </TableCell>
-            <TableCell class="numeric amount {row.side}">
-              <span class="figure">
-                {#if row.side === "buy"}<ArrowUp size={16} aria-hidden="true" />{:else}<ArrowDown
-                    size={16}
-                    aria-hidden="true"
-                  />{/if}
-                <span class="money"
-                  >{signedAmount(row.side, money(row.grossAmount, row.currency))}</span
-                >
-              </span>
-              <span
-                class="databar {row.side}"
-                style="inline-size: {amountShare(row.grossAmount, largest[row.currency])}%"
-                aria-hidden="true"
-              ></span>
-            </TableCell>
-            <TableCell class="numeric fee">
-              {money(row.estimatedFeeAmount, row.currency)}
-              {#if flag}<span class="flag">{flag}</span>{/if}
-            </TableCell>
-          </TableRow>
-        {/each}
-      </TableBody>
-    </Table>
+    {#each groups as group (group.currency)}
+      {#if groups.length > 1}
+        <section class="wallet" aria-labelledby={`wallet-${group.currency}`}>
+          <h4 id={`wallet-${group.currency}`} class="bx--type-heading-01">
+            {group.currency} wallet
+          </h4>
+          <TradeSummary
+            wallet={group.wallet}
+            rows={group.rows}
+            label={`Trade totals ${group.currency}`}
+          />
+          {#if review.limitedNotes[group.currency]}
+            <p class="bx--type-helper-text-01 secondary">{review.limitedNotes[group.currency]}</p>
+          {/if}
+          {@render trades(group.rows, `${group.currency} trades`)}
+        </section>
+      {:else}
+        <TradeSummary wallet={group.wallet} rows={group.rows} />
+        {@render trades(group.rows, "Proposed trades")}
+      {/if}
+    {/each}
   {/if}
 </section>
 
@@ -172,6 +187,12 @@
   }
   .none {
     margin-block: var(--cds-spacing-03);
+  }
+  .wallet {
+    margin-block-end: var(--cds-spacing-06);
+  }
+  .wallet h4 {
+    margin: 0 0 var(--cds-spacing-03);
   }
   .head {
     display: flex;

@@ -3,7 +3,7 @@ import type { TradePlan, WalletTotals } from "./trade-plan.ts";
 
 export type TradeReviewRow = {
   id: string;
-  /** Position in the recommended order of placing trades, from 1. */
+  /** Position in the order of placing this wallet's trades, from 1 in each wallet. */
   step: number;
   ticker: string;
   currency: string;
@@ -40,6 +40,8 @@ export type PlannedTradeReview = {
   settlementNote?: string;
   /** Present only when a currency's money cannot take its holdings to target. */
   limitedNote?: string;
+  /** The same note split by currency, to sit inside that wallet's section. */
+  limitedNotes: Record<string, string>;
 };
 
 export type UnavailableTradeReview = {
@@ -51,7 +53,7 @@ export type UnavailableTradeReview = {
 export type TradeReview = PlannedTradeReview | UnavailableTradeReview;
 
 const orderNote =
-  "Placing trades in this order keeps your portfolio as balanced as possible if you stop part-way.";
+  "Place each wallet's trades in this order. If you stop part-way, your portfolio stays as balanced as it can be.";
 const noTradeMessage = "No trades needed. Your portfolio already matches the target.";
 
 /** Presents a plan; the funding attribution is the plan's, not re-derived here. */
@@ -74,15 +76,17 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
       fromSales.set(row.currency, (fromSales.get(row.currency) ?? 0) + row.fundedBySalesAmount);
   const dependsOnSales = fromSales.size > 0;
   const list = (parts: string[]) => parts.join(", ").replace(/, ([^,]*)$/, " and $1");
-  const limitedNote = plan.limited.length
-    ? plan.limited
-        .map((l) => {
-          const wallet = plan.walletTotals.find((w) => w.currency === l.currency)!;
-          const where = wallet.salesAmount > 0 ? "wallet and sales" : "wallet";
-          return `${l.currency} buys are limited to the ${formatMoney(l.availableAmount, l.currency)} in your ${l.currency} ${where}.`;
-        })
-        .join(" ")
-    : undefined;
+  const limitedNotes = Object.fromEntries(
+    plan.limited.map((l) => {
+      const wallet = plan.walletTotals.find((w) => w.currency === l.currency)!;
+      const where = wallet.salesAmount > 0 ? "wallet and sales" : "wallet";
+      return [
+        l.currency,
+        `${l.currency} buys are limited to the ${formatMoney(l.availableAmount, l.currency)} in your ${l.currency} ${where}.`,
+      ];
+    }),
+  );
+  const limitedNote = plan.limited.length ? Object.values(limitedNotes).join(" ") : undefined;
   const skippedNote = plan.skipped.length
     ? `Not planned because the estimated fee is not below the sale value: ${plan.skipped.map((s) => s.ticker).join(", ")}.`
     : undefined;
@@ -107,6 +111,7 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
       ? `Buys use ${list([...fromSales].map(([currency, amount]) => formatMoney(amount, currency)))} from sales; sales may not settle first.`
       : undefined,
     limitedNote,
+    limitedNotes,
   };
 }
 

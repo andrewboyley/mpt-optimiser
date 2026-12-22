@@ -32,15 +32,20 @@ try {
   for (const width of [320, 1440]) {
     const { context, page, external } = await open(width);
     const region = page.getByRole("region", { name: "Proposed trades" });
-    const table = region.getByRole("table");
-    const rows = (await table.locator("tbody tr").allInnerTexts()).map(flat);
-    // Step order: the JPY and ZAR buys close the most distance, so the USD sale is third.
-    assert.deepEqual(
-      rows.map((r) => r.split(" ").slice(0, 3).join(" ")),
-      ["1 Buy CCC", "2 Buy AAA", "3 Sell BBB", "4 Buy DDD"],
-      `step order: ${rows}`,
-    );
-    assert.deepEqual(await table.getByRole("columnheader").allInnerTexts(), [
+    // One section per wallet, each with its own table and steps from 1. Distance closed by each
+    // wallet's trades (home value): JPY about 2.74m, ZAR 1.75m, USD 1.18m, so JPY, ZAR, USD.
+    const headings = await region.getByRole("heading", { level: 4 }).allInnerTexts();
+    assert.deepEqual(headings, ["JPY wallet", "ZAR wallet", "USD wallet"]);
+    const section = (currency) => region.getByRole("region", { name: `${currency} wallet` });
+    const tableOf = (currency) => section(currency).getByRole("table");
+    const rowsOf = async (currency) =>
+      (await tableOf(currency).locator("tbody tr").allInnerTexts()).map(flat);
+    const head = (list) => list.map((r) => r.split(" ").slice(0, 3).join(" "));
+    assert.deepEqual(head(await rowsOf("JPY")), ["1 Buy CCC"]);
+    assert.deepEqual(head(await rowsOf("ZAR")), ["1 Buy AAA"]);
+    assert.deepEqual(head(await rowsOf("USD")), ["1 Sell BBB", "2 Buy DDD"]);
+    const rows = [...(await rowsOf("JPY")), ...(await rowsOf("ZAR")), ...(await rowsOf("USD"))];
+    assert.deepEqual(await tableOf("USD").getByRole("columnheader").allInnerTexts(), [
       "Step and action",
       "Ticker",
       "Amount",
@@ -48,18 +53,21 @@ try {
     ]);
     assert.equal(
       flat(await region.locator("p.order-note").innerText()),
-      "Placing trades in this order keeps your portfolio as balanced as possible if you stop part-way.",
+      "Place each wallet's trades in this order. If you stop part-way, your portfolio stays as balanced as it can be.",
     );
     assert.doesNotMatch(rows.join(" "), /Convert/);
-    const note = flat(await region.locator("p.secondary").first().innerText());
     assert.equal(
-      note,
-      "JPY buys are limited to the JP¥10,000 in your JPY wallet. USD buys are limited to the US$27.59 in your USD wallet and sales.",
+      flat(await section("JPY").locator("p.secondary").innerText()),
+      "JPY buys are limited to the JP¥10,000 in your JPY wallet.",
     );
-    assert.match(rows[2], /^3 Sell BBB .*US\$28\.59.*US\$1\.00/, rows[2]);
-    assert.match(rows[1], /^2 Buy AAA .*ZAR 1,324\.00.*ZAR 13\.24$/, rows[1]);
+    assert.equal(
+      flat(await section("USD").locator("p.secondary").innerText()),
+      "USD buys are limited to the US$27.59 in your USD wallet and sales.",
+    );
+    assert.match(rows[2], /^1 Sell BBB .*US\$28\.59.*US\$1\.00/, rows[2]);
+    assert.match(rows[1], /^1 Buy AAA .*ZAR 1,324\.00.*ZAR 13\.24$/, rows[1]);
     assert.match(rows[0], /^1 Buy CCC .*JP¥9,950.*JP¥50$/, "whole yen, no decimals");
-    assert.match(rows[3], /^4 Buy DDD .*US\$26\.59 US\$1\.00 Fee over 1%$/, rows[3]);
+    assert.match(rows[3], /^2 Buy DDD .*US\$26\.59 US\$1\.00 Fee over 1%$/, rows[3]);
     // Per-wallet totals, each in its own currency.
     const group = (name) => region.getByRole("group", { name: `Trade totals ${name}` });
     const jpy = flat(await group("JPY").innerText());
@@ -76,10 +84,14 @@ try {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     assert.ok(over <= 0, `page scrolls sideways by ${over}px at ${width}px`);
-    const scrolls = await table.evaluate((t) => {
-      const box = t.closest(".bx--data-table-content");
-      return box.scrollWidth - box.clientWidth;
-    });
+    const scrolls = await region.getByRole("table").evaluateAll((tables) =>
+      Math.max(
+        ...tables.map((t) => {
+          const box = t.closest(".bx--data-table-content");
+          return box.scrollWidth - box.clientWidth;
+        }),
+      ),
+    );
     assert.ok(scrolls <= 0, `table scrolls by ${scrolls}px at ${width}px`);
     assert.deepEqual(await lowContrastText(page), [], "AAA contrast");
     // Keyboard: the export buttons are reachable and at least 44px.

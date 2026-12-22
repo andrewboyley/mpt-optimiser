@@ -21,7 +21,6 @@
 </script>
 
 <div class="summary" role="group" aria-label={label}>
-  {#if label !== "Trade totals"}<h4 class="bx--type-heading-01">{wallet.currency} wallet</h4>{/if}
   <dl>
     {#each items as item (item.label)}
       <div>
@@ -91,9 +90,6 @@
   }
   dl div:last-child {
     grid-column: 1 / -1;
-  }
-  h4 {
-    margin: 0 0 var(--cds-spacing-04);
   }
   .funding {
     margin-block-start: var(--cds-spacing-03);

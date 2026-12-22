@@ -213,6 +213,6 @@ test("the review carries the step numbers and one plain line about the order", (
   );
   assert.equal(
     review.orderNote,
-    "Placing trades in this order keeps your portfolio as balanced as possible if you stop part-way.",
+    "Place each wallet's trades in this order. If you stop part-way, your portfolio stays as balanced as it can be.",
   );
 });
