@@ -1,10 +1,9 @@
-import { defaultMarket as market } from "../../src/market/default.ts";
-import { isTicker } from "../../src/market/profile.ts";
-import { parseHistorySeries } from "../../src/market/series-rule.ts";
+import { isSymbol } from "../../src/market/symbol.ts";
+import { observationsSchema } from "../../src/market/series-rule.ts";
 import { localDate } from "../../src/market/dates.ts";
 
-const validTicker = (symbol) => isTicker(market, symbol);
-const yahooSymbol = (symbol) => market.symbolFor(symbol);
+// Yahoo quotes some lines in a minor unit; the adapter divides them into the major currency.
+const SUB_UNITS = { GBp: ["GBP", 100], ZAc: ["ZAR", 100], ILA: ["ILS", 100] };
 
 const json = (status, body) =>
   new Response(JSON.stringify(body), {
@@ -47,65 +46,69 @@ export const config = {
 };
 
 export function historyFromYahoo(data, symbol, now = new Date()) {
-  if (!validTicker(symbol)) throw new Error("Malformed JSE ticker identifier.");
+  if (!isSymbol(symbol)) throw new Error("Malformed symbol.");
   const result = data?.chart?.result?.[0];
   const meta = result?.meta;
   if (
     !result ||
-    meta?.symbol !== yahooSymbol(symbol) ||
-    meta?.exchangeName !== market.providerExchange ||
-    !Object.hasOwn(market.sourceCurrencies, meta?.currency) ||
-    meta?.exchangeTimezoneName !== market.calendar.timezone
+    meta?.symbol !== symbol ||
+    typeof meta?.currency !== "string" ||
+    !meta.currency ||
+    typeof meta?.instrumentType !== "string" ||
+    !meta.instrumentType ||
+    typeof meta?.exchangeTimezoneName !== "string"
   ) {
     throw new Error("Yahoo returned unexpected instrument or market metadata.");
   }
+  const [currency, divisor] = SUB_UNITS[meta.currency] ?? [meta.currency, 1];
 
   const timestamps = result.timestamp;
-  const closes = result.indicators?.adjclose?.[0]?.adjclose;
+  const adjusted = result.indicators?.adjclose?.[0]?.adjclose;
+  const unadjusted = !Array.isArray(adjusted);
+  const closes = unadjusted ? result.indicators?.quote?.[0]?.close : adjusted;
   if (
     !Array.isArray(timestamps) ||
     !Array.isArray(closes) ||
     timestamps.length !== closes.length ||
     timestamps.length > 1500
   ) {
-    throw new Error("Yahoo returned malformed or oversized adjusted history.");
+    throw new Error("Yahoo returned malformed or oversized history.");
   }
 
   const observations = [];
   const seenDates = new Set();
   for (let i = 0; i < timestamps.length; i += 1) {
     const close = closes[i];
-    if (!Number.isFinite(timestamps[i]))
-      throw new Error("Yahoo returned an invalid adjusted-close timestamp.");
+    if (!Number.isFinite(timestamps[i])) throw new Error("Yahoo returned an invalid timestamp.");
     if (close == null) continue;
     if (!Number.isFinite(close) || close <= 0)
-      throw new Error("Yahoo returned an invalid adjusted-close observation.");
-    const date = localDate(market.calendar.timezone, new Date(timestamps[i] * 1000));
-    if (seenDates.has(date))
-      throw new Error("Yahoo returned duplicate exchange-local session dates.");
+      throw new Error("Yahoo returned an invalid close observation.");
+    const date = localDate(meta.exchangeTimezoneName, new Date(timestamps[i] * 1000));
+    if (seenDates.has(date)) throw new Error("Yahoo returned duplicate local session dates.");
     seenDates.add(date);
-    observations.push({ date, close: close / market.sourceCurrencies[meta.currency] });
+    observations.push({ date, close: close / divisor });
   }
-  if (!observations.length)
-    throw new Error("Yahoo returned no usable adjusted-close observations.");
   observations.sort((a, b) => a.date.localeCompare(b.date));
+  const parsed = observationsSchema.min(1).safeParse(observations);
+  if (!parsed.success) throw new Error("Yahoo returned no usable close observations.");
 
-  return parseHistorySeries(market, symbol, {
-    provider: market.provider,
-    symbol: yahooSymbol(symbol),
-    currency: market.currency,
-    sourceCurrency: meta.currency,
-    timezone: market.calendar.timezone,
-    adjustment: market.adjustment,
+  return {
+    provider: "yahoo",
+    symbol,
+    currency,
+    exchange: meta.fullExchangeName ?? meta.exchangeName ?? "",
+    type: meta.instrumentType,
+    timezone: meta.exchangeTimezoneName,
+    unadjusted,
     retrievedAt: now.toISOString(),
     observations,
-  });
+  };
 }
 
 export async function fetchYahooHistory(symbol, fetchImpl = fetch) {
-  if (!validTicker(symbol)) throw new Error("Malformed JSE ticker identifier.");
+  if (!isSymbol(symbol)) throw new Error("Malformed symbol.");
   const upstream = new URL(
-    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol(symbol))}`,
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}`,
   );
   upstream.search = new URLSearchParams({
     range: "5y",
@@ -145,7 +148,7 @@ export async function fetchYahooHistory(symbol, fetchImpl = fetch) {
       });
     }
     if (data?.chart?.error) {
-      throw Object.assign(new Error("Yahoo could not provide history for this JSE ticker."), {
+      throw Object.assign(new Error("Yahoo could not provide history for this symbol."), {
         code: "unknown_instrument",
       });
     }
@@ -173,10 +176,10 @@ export default async function handler(request) {
     });
   }
   const symbol = url.searchParams.get("symbol");
-  if (!validTicker(symbol)) {
+  if (!isSymbol(symbol)) {
     return json(400, {
-      error: "invalid_ticker",
-      message: "Enter a JSE ticker using letters, numbers, dots or hyphens.",
+      error: "invalid_symbol",
+      message: "Enter a symbol using letters, numbers, dots, hyphens, = or ^.",
     });
   }
 
