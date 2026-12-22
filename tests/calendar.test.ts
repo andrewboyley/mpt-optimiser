@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { alignHistory } from "../src/alignment.ts";
-import { defaultMarket } from "../src/market/default.ts";
+import { jseCalendar } from "../src/market/calendars/jse.ts";
 import { sessionsBetween } from "../src/market/sessions.ts";
 import type { HistorySeries } from "../src/market/series-rule.ts";
-import { fixtureMarket } from "./fixtures/market/fixture-market.ts";
+import { fixtureCalendar } from "./fixtures/market/fixture-market.ts";
 import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
 
-const jse = defaultMarket.calendar;
+const jse = jseCalendar;
 const closedOn = (series: HistorySeries, date: string): HistorySeries => ({
   ...series,
   observations: series.observations.filter((row) => row.date !== date),
@@ -39,9 +39,9 @@ test("a session no instrument priced is a closure: dropped and reported", () => 
   const today = "2030-06-10";
   const day = "2030-05-14";
   assert.ok(jse.isSession(day));
-  const make = (t: string) => syntheticSeries(defaultMarket, t, { today });
+  const make = (t: string) => syntheticSeries(t, { today });
   const aligned = alignHistory({ A: closedOn(make("A"), day), B: closedOn(make("B"), day) }, 1, {
-    market: defaultMarket,
+    calendar: jseCalendar,
     today,
   });
   assert.deepEqual(aligned.closedDates, [day]);
@@ -52,11 +52,11 @@ test("a session no instrument priced is a closure: dropped and reported", () => 
 test("a session missing for only some instruments stays a data error", () => {
   const today = "2030-06-10";
   const day = "2030-05-14";
-  const make = (t: string) => syntheticSeries(defaultMarket, t, { today });
+  const make = (t: string) => syntheticSeries(t, { today });
   assert.throws(
     () =>
       alignHistory({ A: closedOn(make("A"), day), B: make("B") }, 1, {
-        market: defaultMarket,
+        calendar: jseCalendar,
         today,
       }),
     new RegExp(`A is missing expected JSE session ${day}`),
@@ -66,30 +66,30 @@ test("a session missing for only some instruments stays a data error", () => {
 test("a single instrument cannot tell a closure from a gap and fails closed naming the date", () => {
   const today = "2030-06-10";
   const day = "2030-05-14";
-  const series = closedOn(syntheticSeries(defaultMarket, "A", { today }), day);
+  const series = closedOn(syntheticSeries("A", { today }), day);
   assert.throws(
-    () => alignHistory({ A: series }, 1, { market: defaultMarket, today }),
+    () => alignHistory({ A: series }, 1, { calendar: jseCalendar, today }),
     new RegExp(`${day}.*single instrument`),
   );
 });
 
 test("a missing latest session is stale, not a closure", () => {
   const today = "2030-06-10";
-  const make = (t: string) => syntheticSeries(defaultMarket, t, { today, skipLast: 1 });
+  const make = (t: string) => syntheticSeries(t, { today, skipLast: 1 });
   assert.throws(
-    () => alignHistory({ A: make("A"), B: make("B") }, 1, { market: defaultMarket, today }),
+    () => alignHistory({ A: make("A"), B: make("B") }, 1, { calendar: jseCalendar, today }),
     /latest completed/,
   );
 });
 
 test("exchange calendars are isolated: each market keeps its own week and holiday", () => {
-  assert.ok(jse.isSession("2025-06-13") && !fixtureMarket.calendar.isSession("2025-06-13")); // Friday
-  assert.ok(jse.isSession("2025-06-03") && !fixtureMarket.calendar.isSession("2025-06-03")); // fixture holiday
+  assert.ok(jse.isSession("2025-06-13") && !fixtureCalendar.isSession("2025-06-13")); // Friday
+  assert.ok(jse.isSession("2025-06-03") && !fixtureCalendar.isSession("2025-06-03")); // fixture holiday
   const aligned = alignHistory(
-    { abc: syntheticSeries(fixtureMarket, "abc", { today: "2040-06-12" }) },
+    { ABC: syntheticSeries("ABC", { calendar: fixtureCalendar, today: "2040-06-12" }) },
     1,
-    { market: fixtureMarket, today: "2040-06-12" },
+    { calendar: fixtureCalendar, today: "2040-06-12" },
   );
   assert.deepEqual(aligned.closedDates, []);
-  assert.ok(aligned.dates.every((d) => fixtureMarket.calendar.isSession(d)));
+  assert.ok(aligned.dates.every((d) => fixtureCalendar.isSession(d)));
 });

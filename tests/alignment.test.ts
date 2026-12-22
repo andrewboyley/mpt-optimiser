@@ -3,19 +3,18 @@ import test from "node:test";
 import { alignHistory } from "../src/alignment.ts";
 import { addDays } from "../src/market/dates.ts";
 import { sessionsBetween } from "../src/market/sessions.ts";
-import { defaultMarket } from "../src/market/default.ts";
+import { jseCalendar } from "../src/market/calendars/jse.ts";
 import { StaleHistoryError } from "../src/stale-history-error.ts";
-import { fixtureMarket } from "./fixtures/market/fixture-market.ts";
+import { fixtureCalendar } from "./fixtures/market/fixture-market.ts";
 import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
 import type { HistorySeries } from "../src/market/series-rule.ts";
 
-const isSession = defaultMarket.calendar.isSession;
-const between = (from: string, to: string) => sessionsBetween(defaultMarket.calendar, from, to);
+const isSession = jseCalendar.isSession;
+const between = (from: string, to: string) => sessionsBetween(jseCalendar, from, to);
 const today = "2026-12-04";
-const jse = (ticker: string, skipLast = 0) =>
-  syntheticSeries(defaultMarket, ticker, { today, skipLast });
+const jse = (ticker: string, skipLast = 0) => syntheticSeries(ticker, { today, skipLast });
 const both = { ETF5IT: jse("ETF5IT"), STX40: jse("STX40") };
-const options = { market: defaultMarket, today };
+const options = { calendar: jseCalendar, today };
 
 test("uses the latest completed session as the end and excludes the in-progress day", () => {
   const aligned = alignHistory(both, 3, options);
@@ -49,9 +48,9 @@ test("a one-year window has its own boundary but the same end", () => {
 
 test("a completed Friday stays the end over a weekend", () => {
   const aligned = alignHistory(
-    { A: syntheticSeries(defaultMarket, "A", { today: "2026-12-05" }) },
+    { A: syntheticSeries("A", { today: "2026-12-05" }) },
     3,
-    { market: defaultMarket, today: "2026-12-05" },
+    { calendar: jseCalendar, today: "2026-12-05" },
   );
   assert.equal(aligned.endDate, "2026-12-04");
 });
@@ -100,8 +99,8 @@ test("a price on a non-session date inside the window is ignored and reported, n
 });
 
 test("the day before a closure is fresh, not stale", () => {
-  const series = syntheticSeries(defaultMarket, "A", { today: "2024-12-17" });
-  const aligned = alignHistory({ A: series }, 1, { market: defaultMarket, today: "2024-12-17" });
+  const series = syntheticSeries("A", { today: "2024-12-17" });
+  const aligned = alignHistory({ A: series }, 1, { calendar: jseCalendar, today: "2024-12-17" });
   assert.equal(aligned.endDate, "2024-12-13");
   assert.equal(aligned.stale, false);
 });
@@ -118,17 +117,18 @@ test("fails closed on short or invalid history", () => {
   };
   assert.throws(() => alignHistory({ ETF5IT: dupe }, 1, options), /unsupported history/);
   assert.throws(
-    () => alignHistory({ ETF5IT: { ...both.ETF5IT, currency: "USD" } }, 3, options),
+    () => alignHistory({ ETF5IT: { ...both.ETF5IT, symbol: "OTHER" } }, 3, options),
     /unsupported history/,
   );
 });
 
 test("a second market aligns through the same code with its own calendar and zone", () => {
   const day = "2025-06-12"; // Thursday, so the latest completed session is Wednesday the 11th
-  const market = fixtureMarket;
-  const series = (t: string, skipLast = 0) => syntheticSeries(market, t, { today: day, skipLast });
-  const aligned = alignHistory({ abc: series("abc"), defg: series("defg") }, 1, {
-    market,
+  const calendar = fixtureCalendar;
+  const series = (t: string, skipLast = 0) =>
+    syntheticSeries(t, { calendar, today: day, skipLast });
+  const aligned = alignHistory({ ABC: series("ABC"), DEFG: series("DEFG") }, 1, {
+    calendar,
     today: day,
   });
   assert.equal(aligned.endDate, "2025-06-11");
@@ -137,12 +137,12 @@ test("a second market aligns through the same code with its own calendar and zon
   );
   assert.equal(
     aligned.returnDates.length,
-    sessionsBetween(market.calendar, addDays(aligned.startDate, 1), aligned.endDate).length,
+    sessionsBetween(calendar, addDays(aligned.startDate, 1), aligned.endDate).length,
   );
   assert.throws(
-    () => alignHistory({ abc: series("abc", 1) }, 1, { market, today: day }),
+    () => alignHistory({ ABC: series("ABC", 1) }, 1, { calendar, today: day }),
     StaleHistoryError,
   );
-  const shortHistory = syntheticSeries(market, "abc", { today: day, from: "2025-01-01" });
-  assert.throws(() => alignHistory({ abc: shortHistory }, 3, { market, today: day }), /too short/);
+  const shortHistory = syntheticSeries("ABC", { calendar, today: day, from: "2025-01-01" });
+  assert.throws(() => alignHistory({ ABC: shortHistory }, 3, { calendar, today: day }), /too short/);
 });

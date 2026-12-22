@@ -1,13 +1,14 @@
 import { addDays, isIsoDate, localDate } from "./market/dates.ts";
-import type { MarketProfile } from "./market/profile.ts";
+import type { TradingCalendar } from "./market/trading-calendar.ts";
 import { parseHistorySeries, type HistorySeries } from "./market/series-rule.ts";
 import { sessionsBetween } from "./market/sessions.ts";
 import { StaleHistoryError } from "./stale-history-error.ts";
 
 export type LookbackYears = 1 | 3;
 export type AlignmentOptions = {
-  market: MarketProfile;
-  /** Exchange-local date of the analysis; defaults to today in the market's time zone. */
+  /** Interim: the session calendar the history is aligned on, until alignment needs none. */
+  calendar: TradingCalendar;
+  /** Calendar-local date of the analysis; defaults to today in the calendar's time zone. */
   today?: string;
   allowStale?: boolean;
 };
@@ -36,9 +37,9 @@ const addYears = (date: string, years: number) => {
 export function alignHistory(
   seriesByAsset: Record<string, HistorySeries>,
   years: LookbackYears,
-  { market, today = localDate(market.calendar.timezone), allowStale = false }: AlignmentOptions,
+  { calendar, today = localDate(calendar.timezone), allowStale = false }: AlignmentOptions,
 ): AlignedHistory {
-  const { name, timezone } = market.calendar;
+  const { name, timezone } = calendar;
   const assets = Object.keys(seriesByAsset);
   if (!assets.length || ![1, 3].includes(years))
     throw new Error("Choose a supported one- or three-year history window.");
@@ -47,7 +48,7 @@ export function alignHistory(
   const observations = assets.map((asset) => {
     let series: HistorySeries;
     try {
-      series = parseHistorySeries(market, asset, seriesByAsset[asset]);
+      series = parseHistorySeries(asset, seriesByAsset[asset]);
     } catch (error) {
       throw new Error(`${asset} has unsupported history: ${(error as Error).message}`);
     }
@@ -61,7 +62,7 @@ export function alignHistory(
     throw new Error(`No ${name} prices exist before ${today}.`);
   const firstDay = priced.map((dates) => dates[0]).sort();
   const lastDay = priced.map((dates) => dates.at(-1)!).sort();
-  const ruleSessions = sessionsBetween(market.calendar, firstDay[0], addDays(today, -1));
+  const ruleSessions = sessionsBetween(calendar, firstDay[0], addDays(today, -1));
   // A session no instrument priced, once all have started and while any still trades afterwards, is a
   // closure the rules do not know yet. A lone instrument cannot tell a closure from a gap: it fails closed.
   const closedDates =
