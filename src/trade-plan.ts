@@ -35,10 +35,10 @@ export type Trade = {
 export type SkippedTrade = {
   ticker: string;
   currency: string;
-  side: "sell";
+  side: "buy" | "sell";
   grossAmount: number;
   estimatedFeeAmount: number;
-  /** A sell that nets nothing (fee at or above its value) is not worth ordering. */
+  /** A trade that nets nothing (fee at or above its value) is not worth ordering. */
   reason: "fee-not-below-value";
 };
 
@@ -53,10 +53,18 @@ export type WalletTotals = {
   residualAmount: number;
 };
 
-/** Plan-wide figures are in the home currency. */
+/** A currency whose money cannot take every holding to target. */
+export type LimitedCurrency = {
+  currency: string;
+  /** Wallet plus net sale proceeds, in `currency`, available to its buys. */
+  availableAmount: number;
+};
+
+/** Per-trade and per-wallet figures are in their own currency; plan-wide cash is home currency, for weights only. */
 export type TradePlan = {
   trades: Trade[];
   skipped: SkippedTrade[];
+  limited: LimitedCurrency[];
   walletTotals: WalletTotals[];
   homeCurrency: string;
   totalFeesAmount: number;
@@ -200,6 +208,34 @@ export function planTrades(input: TradePlanInput): TradePlan {
 
   const buyCost = (b: Book, ticker: string, gross: number) =>
     gross + feeMinor(b.currency, { side: "buy", ticker, grossCents: gross });
+  /**
+   * Spends one wallet on its most underweight holdings first: every buy takes a holding down to the
+   * same remaining shortfall (`level`), the smallest one the money allows, which minimises the sum of
+   * squared weight deviations. A buy whose fee is not below its value is left out.
+   */
+  function waterFill(b: Book) {
+    const amountsAt = (level: number) => {
+      const amounts = new Map<string, number>();
+      let cost = 0;
+      for (const { ticker, amount } of b.needs) {
+        const gross = amount - level;
+        if (gross <= 0) continue;
+        const fee = feeMinor(b.currency, { side: "buy", ticker, grossCents: gross });
+        if (fee >= gross) continue;
+        amounts.set(ticker, gross);
+        cost += gross + fee;
+      }
+      return { amounts, cost };
+    };
+    let low = 0,
+      high = Math.max(0, ...b.needs.map((n) => n.amount));
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (amountsAt(mid).cost <= b.cash) high = mid;
+      else low = mid + 1;
+    }
+    return { level: low, amounts: amountsAt(low).amounts };
+  }
   return finish();
 
   function finish(): TradePlan {
@@ -213,19 +249,17 @@ export function planTrades(input: TradePlanInput): TradePlan {
       fundedByCashAmount: 0,
       fundedBySalesAmount: 0,
     }));
-    const buys = [...books.values()]
-      .flatMap((b) => b.needs.map((n) => ({ b, ...n })))
-      .sort((x, y) => (x.ticker < y.ticker ? -1 : 1));
-    for (const { b, ticker, amount } of buys) {
-      // Binary search prevents a fee-inclusive purchase from exceeding the wallet.
-      let low = 0,
-        high = Math.min(amount, b.cash);
-      while (low < high) {
-        const mid = Math.ceil((low + high) / 2);
-        if (buyCost(b, ticker, mid) <= b.cash) low = mid;
-        else high = mid - 1;
-      }
-      if (low <= 0) continue;
+    const limited: LimitedCurrency[] = [];
+    const buys = [...books.values()].flatMap((b) => {
+      const { level, amounts } = waterFill(b);
+      if (level > 0)
+        limited.push({ currency: b.currency, availableAmount: fromMinor(b.cash, b.currency) });
+      return [...amounts].map(([ticker, gross]) => ({ b, ticker, gross }));
+    });
+    // Rows order by home value, the one comparable figure; amounts are never converted.
+    const size = ({ b, gross }: { b: Book; gross: number }) => home(gross, b.currency);
+    buys.sort((x, y) => size(y) - size(x) || (x.ticker < y.ticker ? -1 : 1));
+    for (const { b, ticker, gross: low } of buys) {
       const cost = buyCost(b, ticker, low);
       const fee = cost - low;
       const fromCash = Math.min(cost, b.ownCash);
@@ -271,6 +305,7 @@ export function planTrades(input: TradePlanInput): TradePlan {
     return {
       trades,
       skipped,
+      limited,
       walletTotals,
       homeCurrency,
       totalFeesAmount: homeRounded(fees),

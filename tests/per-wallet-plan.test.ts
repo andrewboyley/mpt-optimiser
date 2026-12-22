@@ -31,9 +31,9 @@ test("each wallet funds only its own currency and sale proceeds stay in it", () 
     plan.trades.map((t) => [t.side, t.ticker, t.currency, t.grossAmount, t.estimatedFeeAmount]),
     [
       ["sell", "BBB", "USD", 39.41, 1],
-      ["buy", "AAA", "ZAR", 495, 5],
       ["buy", "CCC", "JPY", 9525, 50],
       ["buy", "DDD", "USD", 37.41, 1],
+      ["buy", "AAA", "ZAR", 495, 5],
     ],
   );
   const ddd = plan.trades.find((t) => t.ticker === "DDD")!;
@@ -83,4 +83,123 @@ test("a currency with no money buys nothing", () => {
 
 test("a currency without an FX rate fails closed", () => {
   assert.throws(() => planTrades({ ...base, fxRates: { USD: 18.5 } }), /FX rate for JPY/);
+});
+
+const stranded = {
+  homeCurrency: "ZAR",
+  fxRates: { USD: 10 },
+  holdings: [
+    { ticker: "AAA", value: 0, currency: "ZAR" },
+    { ticker: "BBB", value: 0, currency: "ZAR" },
+    { ticker: "CCC", value: 70, currency: "USD" },
+  ],
+  targetWeights: { AAA: 0.06, BBB: 0.3, CCC: 0.64 },
+  wallets: [{ currency: "ZAR", amount: 300 }],
+  feeSchedules: { ZAR: schedule(0, 0), USD: schedule(0, 0) },
+};
+const bought = (plan: ReturnType<typeof planTrades>) =>
+  plan.trades.map((t) => [t.side, t.ticker, t.grossAmount, t.estimatedFeeAmount]);
+
+test("a short wallet is spent on the most underweight holding first and levelled, not in ticker order", () => {
+  // Gaps are R60 and R300 against R300: level 30 leaves R30 and R270, not R60 and R240.
+  assert.deepEqual(bought(planTrades(stranded)), [
+    ["sell", "CCC", 6, 0],
+    ["buy", "BBB", 270, 0],
+    ["buy", "AAA", 30, 0],
+  ]);
+  const tiny = planTrades({ ...stranded, wallets: [{ currency: "ZAR", amount: 100 }] });
+  assert.deepEqual(bought(tiny), [
+    ["sell", "CCC", 18.8, 0],
+    ["buy", "BBB", 100, 0],
+  ]);
+});
+
+test("the buy fee rate comes out of the money before the level is found", () => {
+  const plan = planTrades({
+    ...stranded,
+    holdings: [...stranded.holdings.slice(0, 2), { ticker: "CCC", value: 69.7, currency: "USD" }],
+    wallets: [{ currency: "ZAR", amount: 303 }],
+    feeSchedules: { ZAR: schedule(1, 0), USD: schedule(0, 0) },
+  });
+  assert.deepEqual(bought(plan).slice(1), [
+    ["buy", "BBB", 270, 2.7],
+    ["buy", "AAA", 30, 0.3],
+  ]);
+  assert.equal(plan.walletTotals[0].residualAmount, 0);
+});
+
+test("a per-currency minimum fee shrinks the level", () => {
+  const plan = planTrades({
+    ...stranded,
+    feeSchedules: { ZAR: schedule(0, 5), USD: schedule(0, 0) },
+  });
+  assert.deepEqual(bought(plan).slice(1), [
+    ["buy", "BBB", 265, 5],
+    ["buy", "AAA", 25, 5],
+  ]);
+});
+
+test("a buy whose fee is at least its value is skipped", () => {
+  const plan = planTrades({
+    ...stranded,
+    holdings: [
+      { ticker: "AAA", value: 0, currency: "ZAR" },
+      { ticker: "BBB", value: 0, currency: "ZAR" },
+    ],
+    targetWeights: { AAA: 0.003, BBB: 0.997 },
+    wallets: [{ currency: "ZAR", amount: 1000 }],
+    feeSchedules: { ZAR: schedule(0, 5) },
+  });
+  assert.deepEqual(bought(plan), [["buy", "BBB", 995, 5]]);
+});
+
+test("amounts do not depend on ticker names or input order", () => {
+  const input = {
+    ...base,
+    wallets: [
+      { currency: "ZAR", amount: 120 },
+      { currency: "JPY", amount: 3000 },
+    ],
+    feeSchedules: { ZAR: schedule(1, 2), USD: schedule(0.5, 1), JPY: schedule(0.1, 50) },
+  };
+  const rename: Record<string, string> = { AAA: "ZZZ", BBB: "YYY", CCC: "XXX", DDD: "WWW" };
+  const shuffled = planTrades({
+    ...input,
+    holdings: [...input.holdings].reverse().map((h) => ({ ...h, ticker: rename[h.ticker] })),
+    targetWeights: Object.fromEntries(
+      Object.entries(input.targetWeights)
+        .reverse()
+        .map(([ticker, weight]) => [rename[ticker], weight]),
+    ),
+    wallets: [...input.wallets].reverse(),
+  });
+  const named = (plan: ReturnType<typeof planTrades>, back: (t: string) => string) =>
+    Object.fromEntries(
+      plan.trades.map((t) => [
+        `${t.side}-${back(t.ticker)}`,
+        [t.currency, t.grossAmount, t.estimatedFeeAmount, t.fundedBySalesAmount],
+      ]),
+    );
+  const unname = Object.fromEntries(Object.entries(rename).map(([from, to]) => [to, from]));
+  assert.deepEqual(
+    named(shuffled, (t) => unname[t]),
+    named(planTrades(input), (t) => t),
+  );
+});
+
+test("rows are sells first, then buys by home value, largest first, never by name", () => {
+  const plan = planTrades(base);
+  assert.deepEqual(
+    plan.trades.map((t) => t.ticker),
+    ["BBB", "CCC", "DDD", "AAA"],
+  );
+});
+
+test("a currency whose money cannot reach target says so, in its own currency", () => {
+  // At R360 the ZAR targets need R381.60; at R400 they fit.
+  const short = planTrades({ ...stranded, wallets: [{ currency: "ZAR", amount: 360 }] });
+  assert.deepEqual(short.limited, [{ currency: "ZAR", availableAmount: 360 }]);
+  const fits = planTrades({ ...stranded, wallets: [{ currency: "ZAR", amount: 400 }] });
+  // USD still needs US$0.40 of CCC and has no wallet; ZAR is no longer limited.
+  assert.deepEqual(fits.limited, [{ currency: "USD", availableAmount: 0 }]);
 });
