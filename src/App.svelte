@@ -22,9 +22,8 @@
   import { onMount, tick } from "svelte";
   import type { LookbackYears } from "./alignment";
   import { getHistory } from "./history";
-  import { defaultMarket as market } from "./market/default";
-  import { isTicker, normaliseTicker } from "./market/profile";
-  import type { Portfolio } from "./analysis";
+  import { isSymbol, normaliseSymbol } from "./market/symbol";
+  import type { Portfolio } from "./portfolio";
   import { createAnalysisLifecycle } from "./analysis-lifecycle";
   import {
     PortfolioSession,
@@ -32,8 +31,8 @@
     type EditResult,
     LEGACY_RESET_PROMPT,
     browserStorage,
-    editField,
     type EditableField,
+    type FeeField,
     emptyPortfolio,
     holdingsCsv,
     parseHoldingsCsv,
@@ -44,9 +43,9 @@
   import GithubIcon from "./components/GithubIcon.svelte";
   import AnalysisResults from "./components/AnalysisResults.svelte";
   import FeeAssumptions from "./components/FeeAssumptions.svelte";
+  import Wallets from "./components/Wallets.svelte";
   import HoldingsTable from "./components/HoldingsTable.svelte";
   import UndoNotice from "./components/UndoNotice.svelte";
-  import NumberField from "./components/NumberField.svelte";
   const session = new PortfolioSession(new PortfolioStorage(browserStorage()));
   let storageError = "";
   let message = "";
@@ -57,6 +56,7 @@
   let valueError = "";
   let tickerError = "";
   let unsaved = false;
+  let adding = false;
   const lifecycle = createAnalysisLifecycle(getHistory);
   let lookbackYears: LookbackYears = 3;
   let importFiles: File[] = [];
@@ -126,20 +126,20 @@
       window.removeEventListener("hashchange", route);
     };
   });
-  function addHolding() {
-    const symbol = normaliseTicker(market, ticker);
+  async function addHolding() {
+    const symbol = normaliseSymbol(ticker);
     const amount = parseAmount(valueText);
-    tickerError = isTicker(market, symbol)
-      ? ""
-      : `Enter a valid ${market.name} ticker, like STX40.`;
+    tickerError = isSymbol(symbol) ? "" : "Enter a symbol, like AAPL, VOD.L or BTC-USD.";
     valueError = amount === undefined ? AMOUNT_HINT : "";
     if (tickerError || amount === undefined) {
       document.getElementById(tickerError ? "holding-ticker" : "holding-value")?.focus();
       return;
     }
-    const result = session.add(ticker, amount, (held) =>
+    adding = true;
+    const result = await session.add(ticker, amount, (held) =>
       confirm(`Replace the ${held} holding value?`),
     );
+    adding = false;
     if (result.status === "invalid") message = result.message;
     if (!applied(result)) return;
     ticker = "";
@@ -162,26 +162,35 @@
     await tick();
     document.getElementById(`edit-button-${restored}`)?.focus();
   }
-  function updateField(input: HTMLInputElement, field: EditableField) {
-    const result = session.edit(field, { text: input.value });
-    inputErrors = { ...inputErrors, [field]: result.status === "invalid" ? result.message : "" };
+  /** Errors and input ids are keyed `field-CURRENCY`; wallets come first on the page, then fees. */
+  function updateField(input: HTMLInputElement, field: EditableField, currency: string) {
+    const result = session.edit(field, { text: input.value }, currency);
+    inputErrors = {
+      ...inputErrors,
+      [`${field}-${currency}`]: result.status === "invalid" ? result.message : "",
+    };
     applied(result);
   }
-  const feeFieldIds = {
-    buyFee: "buy-fee-rate",
-    buyMinimum: "buy-fee-minimum",
-    sellFee: "sell-fee-rate",
-    sellMinimum: "sell-fee-minimum",
+  const updateFee = (input: HTMLInputElement, field: FeeField, currency: string) =>
+    updateField(input, field, currency);
+  const updateWallet = (input: HTMLInputElement, currency: string) =>
+    updateField(input, "walletAmount", currency);
+  /** Runs a wallet change; returns the refusal message, or "" when it was saved. */
+  const walletChange = (result: EditResult) => {
+    applied(result);
+    return result.status === "invalid" ? result.message : "";
   };
-  /** Inputs in page order. */
   function firstInvalidVisibleInput() {
-    const visible = [["cashToInvest", "cash-to-invest"], ...Object.entries(feeFieldIds)];
-    return visible.find(([field]) => inputErrors[field])?.[1];
+    const walletError = portfolio.wallets.find((w) => inputErrors[`walletAmount-${w.currency}`]);
+    if (walletError) return `wallet-${walletError.currency}`;
+    for (const { currency } of portfolio.wallets)
+      for (const field of ["buyFee", "buyMinimum", "sellFee", "sellMinimum"])
+        if (inputErrors[`${field}-${currency}`]) return `${field}-${currency}`;
   }
   async function analyse(refresh = false, allowStale = false) {
     const invalid = firstInvalidVisibleInput();
     if (invalid) {
-      feesOpen ||= invalid !== "cash-to-invest";
+      feesOpen ||= !invalid.startsWith("wallet-");
       lifecycle.reset();
       await tick();
       document.getElementById(invalid)?.focus();
@@ -249,7 +258,7 @@
   {#if helpOpen}<Help bind:h1={helpHeading} />{/if}
   <div class="workspace" hidden={helpOpen}>
     <Stack gap={5}>
-      <h1 class="bx--type-heading-05">Rebalance a {market.name} portfolio</h1>
+      <h1 class="bx--type-heading-05">Rebalance a portfolio</h1>
       {#if storageError}
         <InlineNotification
           role="alert"
@@ -288,7 +297,7 @@
                   >
                     <TextInput
                       id="holding-ticker"
-                      labelText="Ticker"
+                      labelText="Symbol"
                       invalid={!!tickerError}
                       invalidText={tickerError}
                       bind:value={ticker}
@@ -296,7 +305,7 @@
                     />
                     <TextInput
                       id="holding-value"
-                      labelText="Value ({market.currency})"
+                      labelText="Value"
                       inputmode="decimal"
                       autocomplete="off"
                       invalid={!!valueError}
@@ -304,11 +313,10 @@
                       bind:value={valueText}
                       on:input={() => (valueError = "")}
                     />
-                    <Button type="submit" icon={Add}>Add holding</Button>
+                    <Button type="submit" icon={Add} disabled={adding}>Add holding</Button>
                   </form>
                   <HoldingsTable
                     holdings={portfolio.holdings}
-                    currency={market.currency}
                     onUpdate={updateHoldingValue}
                     onRemove={removeHoldingRow}
                     onClear={() => {
@@ -348,17 +356,25 @@
                   </div>
                 </Stack>
               </section>
-              <NumberField
-                id="cash-to-invest"
-                labelText="Cash to invest ({market.currency})"
-                value={portfolio.cashToInvest}
-                invalidText={inputErrors.cashToInvest ?? ""}
-                onInput={(input) => updateField(input, "cashToInvest")}
+              <Wallets
+                wallets={portfolio.wallets}
+                holdings={portfolio.holdings}
+                errors={inputErrors}
+                onAmount={updateWallet}
+                onAdd={(currency) => walletChange(session.addWallet(currency))}
+                onRemove={(currency) => walletChange(session.removeWallet(currency))}
               />
               <Accordion>
                 <AccordionItem bind:open={feesOpen} title="Fees">
                   <Stack gap={6}>
-                    <FeeAssumptions fees={portfolio} errors={inputErrors} onInput={updateField} />
+                    {#each portfolio.wallets as { currency } (currency)}
+                      <FeeAssumptions
+                        {currency}
+                        fees={portfolio.fees[currency]}
+                        errors={inputErrors}
+                        onInput={updateFee}
+                      />
+                    {/each}
                   </Stack>
                 </AccordionItem>
               </Accordion>

@@ -73,7 +73,7 @@
     };
   });
   const H2 = 22 + steps.length * 30 + 4;
-  const stepDescription = `Money in and out, in the market currency. ${steps
+  const stepDescription = `Money in and out, in one currency. ${steps
     .map((s) => `${s.label} ${s.sign}${formatGrouped(Math.abs(s.amount))}`)
     .join("; ")}. Sale proceeds are after sell fees of ${formatGrouped(sellFees)}.`;
 </script>

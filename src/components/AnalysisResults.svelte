@@ -13,7 +13,6 @@
     Tag,
   } from "carbon-components-svelte";
   import type { Analysis } from "../analysis";
-  import { defaultMarket as market } from "../market/default";
   import ChartsPanel from "./ChartsPanel.svelte";
   import AllocationTable from "./AllocationTable.svelte";
   import RiskReview from "./RiskReview.svelte";
@@ -23,7 +22,6 @@
   /** Bound by the parent so focus can move to the trades heading after an analysis. */
   export let tradesHeading: HTMLElement | undefined = undefined;
 
-  const provider = market.provider[0].toUpperCase() + market.provider.slice(1);
 </script>
 
 <Stack gap={5}>
@@ -79,7 +77,7 @@
     </AccordionItem>
   </Accordion>
   <p class="bx--type-helper-text-01 secondary">
-    {provider} prices to {result.endDate}. Estimate only; no orders.
+    Prices to {result.endDate}. Estimate only; no orders.
   </p>
 </Stack>
 

@@ -13,11 +13,10 @@
   import Edit from "carbon-components-svelte/src/icons/Edit.svelte";
   import { tick } from "svelte";
   import type { Holding } from "../analysis";
-  import { formatGrouped } from "../format";
+  import { formatMoney } from "../format";
   import { AMOUNT_HINT, parseAmount } from "../portfolio";
 
   export let holdings: Holding[];
-  export let currency: string;
   /** Returns true when the new value was accepted and saved. */
   export let onUpdate: (ticker: string, value: number | null) => boolean;
   export let onRemove: (ticker: string) => void;
@@ -47,7 +46,7 @@
   }
   function commit(viaKeyboard = false) {
     if (!editing) return;
-    const amount = parseAmount(draft);
+    const amount = parseAmount(draft, holdings.find((h) => h.ticker === editing)?.currency);
     if (amount !== undefined && onUpdate(editing, amount)) cancel(viaKeyboard);
     else error = AMOUNT_HINT;
   }
@@ -62,8 +61,9 @@
 <DataTable
   size="lg"
   headers={[
-    { key: "ticker", value: "Ticker" },
-    { key: "value", value: `Value (${currency})` },
+    { key: "ticker", value: "Symbol" },
+    { key: "currency", value: "Currency" },
+    { key: "value", value: "Value" },
     { key: "actions", empty: true },
   ]}
   rows={holdings.map((holding) => ({ id: holding.ticker, ...holding }))}
@@ -95,7 +95,7 @@
           on:blur={() => commit()}
         />
       {:else}
-        <span class="numeric">{formatGrouped(Number(cell.value))}</span>
+        <span class="numeric">{formatMoney(Number(cell.value), row.currency)}</span>
       {/if}
     {:else if cell.key === "actions"}
       <div class="actions">
@@ -140,7 +140,7 @@
     onClear();
   }}
 >
-  <p>Cash and fee settings are kept.</p>
+  <p>Wallets and fee settings are kept.</p>
 </Modal>
 
 <style>

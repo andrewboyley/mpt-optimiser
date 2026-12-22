@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatGrouped } from "../format.ts";
+  import { formatMoney } from "../format.ts";
   import type { PlannedTradeReview } from "../trade-review.ts";
   import {
     fundingSegments,
@@ -30,7 +30,7 @@
     <div
       class="funding"
       role="img"
-      aria-label={`Purchases and buy fees paid from ${segments.map((s) => `${s.label.toLowerCase()} ${formatGrouped(s.amount)}`).join(", ")}`}
+      aria-label={`Purchases and buy fees paid from ${segments.map((s) => `${s.label.toLowerCase()} ${formatMoney(s.amount, review.currency)}`).join(", ")}`}
     >
       <p class="bx--type-label-01 caption" aria-hidden="true">
         Purchases plus buy fees, paid from:
@@ -48,7 +48,7 @@
             {#if segment.amount > 0}
               <li>
                 <span class="swatch {segment.key}"></span>{segment.label}
-                {formatGrouped(segment.amount)}
+                {formatMoney(segment.amount, review.currency)}
               </li>
             {/if}
           {/each}

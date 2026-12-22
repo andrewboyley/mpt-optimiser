@@ -14,8 +14,7 @@
   import ArrowUp from "carbon-components-svelte/src/icons/ArrowUp.svelte";
   import Download from "carbon-components-svelte/src/icons/Download.svelte";
   import type { AllocationReview } from "../allocation-review.ts";
-  import { formatGrouped } from "../format.ts";
-  import { defaultMarket } from "../market/default.ts";
+  import { formatMoney } from "../format.ts";
   import { tradesCsv, tradesText } from "../trade-export.ts";
   import type { TradeReview } from "../trade-review.ts";
   import { amountShare, feeFlag, signedAmount, weightBar, weightScale } from "../trade-visuals.ts";
@@ -37,14 +36,14 @@
 <section aria-labelledby="proposed-trades">
   <div class="head">
     <h3 id="proposed-trades" class="bx--type-heading-02" tabindex="-1" bind:this={heading}>
-      Proposed trades ({defaultMarket.currency})
+      Proposed trades{review.kind === "unavailable" ? "" : ` (${review.currency})`}
     </h3>
     {#if review.kind === "ready"}
       <div class="toolbar">
         <CopyButton
           iconDescription="Copy trades"
           feedback="Copied"
-          text={tradesText(review.rows, defaultMarket.currency)}
+          text={tradesText(review.rows, review.currency)}
         />
         <Button
           kind="ghost"
@@ -109,7 +108,7 @@
                     size={16}
                     aria-hidden="true"
                   />{/if}
-                {signedAmount(row.side, formatGrouped(row.grossAmount))}
+                {signedAmount(row.side, formatMoney(row.grossAmount, review.currency))}
               </span>
               <span
                 class="databar {row.side}"
@@ -118,7 +117,7 @@
               ></span>
             </TableCell>
             <TableCell class="numeric fee">
-              {formatGrouped(row.estimatedFeeAmount)}
+              {formatMoney(row.estimatedFeeAmount, review.currency)}
               {#if flag}<span class="flag">{flag}</span>{/if}
             </TableCell>
           </TableRow>

@@ -1,39 +1,30 @@
 <script lang="ts">
   import { FormGroup } from "carbon-components-svelte";
-  import { defaultMarket } from "../market/default.ts";
+  import type { FeeField } from "../portfolio";
   import NumberField from "./NumberField.svelte";
 
-  type FeeField = "buyFee" | "buyMinimum" | "sellFee" | "sellMinimum";
-
+  export let currency: string;
   export let fees: Record<FeeField, number>;
   export let errors: Record<string, string>;
-  export let onInput: (input: HTMLInputElement, field: FeeField) => void;
+  export let onInput: (input: HTMLInputElement, field: FeeField, currency: string) => void;
 
-  const fields: { field: FeeField; id: string; label: string }[] = [
-    { field: "buyFee", id: "buy-fee-rate", label: "Buy fee (%)" },
-    {
-      field: "buyMinimum",
-      id: "buy-fee-minimum",
-      label: `Buy minimum fee (${defaultMarket.currency})`,
-    },
-    { field: "sellFee", id: "sell-fee-rate", label: "Sell fee (%)" },
-    {
-      field: "sellMinimum",
-      id: "sell-fee-minimum",
-      label: `Sell minimum fee (${defaultMarket.currency})`,
-    },
-  ];
+  $: fields = [
+    { field: "buyFee", label: "Buy fee (%)" },
+    { field: "buyMinimum", label: `Buy minimum fee (${currency})` },
+    { field: "sellFee", label: "Sell fee (%)" },
+    { field: "sellMinimum", label: `Sell minimum fee (${currency})` },
+  ] as { field: FeeField; label: string }[];
 </script>
 
-<FormGroup legendText="Your rates">
+<FormGroup legendText="{currency} rates">
   <div class="fee-grid">
-    {#each fields as { field, id, label } (field)}
+    {#each fields as { field, label } (field)}
       <NumberField
-        {id}
+        id="{field}-{currency}"
         labelText={label}
         value={fees[field]}
-        invalidText={errors[field] ?? ""}
-        onInput={(input) => onInput(input, field)}
+        invalidText={errors[`${field}-${currency}`] ?? ""}
+        onInput={(input) => onInput(input, field, currency)}
       />
     {/each}
   </div>
