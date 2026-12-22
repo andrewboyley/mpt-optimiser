@@ -19,7 +19,6 @@
   import type { TradeReview } from "../trade-review.ts";
   import {
     amountShare,
-    conversionText,
     feeFlag,
     largestByCurrency,
     signedAmount,
@@ -47,8 +46,7 @@
             review.wallets.length === 1 ||
             w.startAmount > 0 ||
             w.purchasesAmount > 0 ||
-            w.salesAmount > 0 ||
-            w.convertedInAmount > 0,
+            w.salesAmount > 0,
         )
       : [];
   $: scale = weightScale(allocation?.rows ?? []);
@@ -68,15 +66,14 @@
         <CopyButton
           iconDescription="Copy trades"
           feedback="Copied"
-          text={tradesText(review.rows, review.conversions)}
+          text={tradesText(review.rows)}
         />
         <Button
           kind="ghost"
           icon={Download}
           iconDescription="Download CSV"
           tooltipPosition="left"
-          href={"data:text/csv;charset=utf-8," +
-            encodeURIComponent(tradesCsv(review.rows, review.conversions))}
+          href={"data:text/csv;charset=utf-8," + encodeURIComponent(tradesCsv(review.rows))}
           download="trades.csv"
         />
       </div>
@@ -156,12 +153,6 @@
             </TableCell>
           </TableRow>
         {/each}
-        {#each review.conversions as conversion (conversion.from + conversion.to)}
-          <TableRow>
-            <TableCell class="side convert">Convert</TableCell>
-            <TableCell colspan={3} class="convert-text">{conversionText(conversion)}</TableCell>
-          </TableRow>
-        {/each}
         {#each buys as row (row.id)}
           {@const bar = weightBarFor(row.ticker)}
           {@const flag = feeFlag(row)}
@@ -230,9 +221,6 @@
   .ticker {
     display: block;
     font-weight: 600;
-  }
-  section :global(td.convert-text) {
-    white-space: normal;
   }
   section :global(td.side) {
     font-weight: 600;

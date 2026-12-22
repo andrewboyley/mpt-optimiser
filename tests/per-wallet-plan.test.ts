@@ -36,7 +36,6 @@ test("each wallet funds only its own currency and sale proceeds stay in it", () 
       ["buy", "DDD", "USD", 37.41, 1],
     ],
   );
-  assert.deepEqual(plan.conversions, []);
   const ddd = plan.trades.find((t) => t.ticker === "DDD")!;
   assert.deepEqual([ddd.fundedByCashAmount, ddd.fundedBySalesAmount], [0, 38.41]);
 });
@@ -68,7 +67,7 @@ test("plan-wide figures are in the home currency", () => {
   assert.equal(plan.targetValuesAmount.CCC, 1143);
 });
 
-test("without conversion a currency with no money buys nothing", () => {
+test("a currency with no money buys nothing", () => {
   const plan = planTrades({
     ...base,
     holdings: [
@@ -80,124 +79,6 @@ test("without conversion a currency with no money buys nothing", () => {
   });
   assert.deepEqual(plan.trades, []);
   assert.equal(plan.walletTotals.find((w) => w.currency === "ZAR")!.residualAmount, 1000);
-});
-
-const convertible = {
-  ...base,
-  holdings: [
-    { ticker: "AAA", value: 1000, currency: "ZAR" },
-    { ticker: "BBB", value: 0, currency: "USD" },
-  ],
-  targetWeights: { AAA: 0.5, BBB: 0.5 },
-  allowConversion: true,
-};
-
-test("conversion funds a shortfall before the buys, at the latest rate", () => {
-  const plan = planTrades({
-    ...convertible,
-    wallets: [{ currency: "ZAR", amount: 2500 }],
-    feeSchedules: { ZAR: schedule(0, 0), USD: schedule(0, 0) },
-  });
-  assert.deepEqual(plan.conversions, [
-    {
-      kind: "convert",
-      from: "ZAR",
-      to: "USD",
-      fromAmount: 1749.92,
-      toAmount: 94.59,
-      rate: 18.5,
-      fee: 0,
-    },
-  ]);
-  assert.deepEqual(
-    plan.trades.map((t) => [t.side, t.ticker, t.currency, t.grossAmount]),
-    [
-      ["buy", "AAA", "ZAR", 750],
-      ["buy", "BBB", "USD", 94.59],
-    ],
-  );
-  const zar = plan.walletTotals.find((w) => w.currency === "ZAR")!;
-  assert.deepEqual([zar.convertedOutAmount, zar.residualAmount], [1749.92, 0.08]);
-});
-
-test("conversion fee comes on top, spare money caps it and the buy keeps its minimum fee", () => {
-  const plan = planTrades({
-    ...convertible,
-    wallets: [{ currency: "ZAR", amount: 1000 }],
-    conversionFeePercent: 0.5,
-    feeSchedules: { ZAR: schedule(0, 0), USD: schedule(0, 1) },
-  });
-  assert.deepEqual(plan.conversions, [
-    {
-      kind: "convert",
-      from: "ZAR",
-      to: "USD",
-      fromAmount: 995.02,
-      toAmount: 53.78,
-      rate: 18.5,
-      fee: 4.98,
-    },
-  ]);
-  assert.deepEqual(
-    plan.trades.map((t) => [t.side, t.ticker, t.grossAmount, t.estimatedFeeAmount]),
-    [["buy", "BBB", 52.78, 1]],
-  );
-  const usd = plan.walletTotals.find((w) => w.currency === "USD")!;
-  assert.deepEqual([usd.convertedInAmount, usd.residualAmount], [53.78, 0]);
-  assert.equal(plan.totalFeesAmount, 23.48);
-});
-
-test("spare money caps the conversion and the buy shrinks to what it covers", () => {
-  const plan = planTrades({
-    ...convertible,
-    holdings: [
-      { ticker: "AAA", value: 0, currency: "ZAR" },
-      { ticker: "BBB", value: 0, currency: "USD" },
-    ],
-    wallets: [{ currency: "ZAR", amount: 1000 }],
-    conversionFeePercent: 0.5,
-    feeSchedules: { ZAR: schedule(0, 0), USD: schedule(0, 1) },
-  });
-  assert.deepEqual(plan.conversions, [
-    {
-      kind: "convert",
-      from: "ZAR",
-      to: "USD",
-      fromAmount: 497.51,
-      toAmount: 26.89,
-      rate: 18.5,
-      fee: 2.49,
-    },
-  ]);
-  assert.deepEqual(
-    plan.trades.map((t) => [t.ticker, t.grossAmount, t.estimatedFeeAmount]),
-    [
-      ["AAA", 500, 0],
-      ["BBB", 25.89, 1],
-    ],
-  );
-  assert.equal(plan.totalFeesAmount, 20.99);
-  assert.equal(plan.residualCashAmount, 0);
-});
-
-test("conversion allowed but not needed adds no rows", () => {
-  const plan = planTrades({
-    ...convertible,
-    fxRates: { USD: 20 },
-    wallets: [
-      { currency: "ZAR", amount: 500 },
-      { currency: "USD", amount: 75 },
-    ],
-    feeSchedules: { ZAR: schedule(0, 0), USD: schedule(0, 0) },
-  });
-  assert.deepEqual(plan.conversions, []);
-  assert.deepEqual(
-    plan.trades.map((t) => [t.ticker, t.grossAmount]),
-    [
-      ["AAA", 500],
-      ["BBB", 75],
-    ],
-  );
 });
 
 test("a currency without an FX rate fails closed", () => {

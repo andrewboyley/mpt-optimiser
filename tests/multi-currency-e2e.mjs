@@ -5,7 +5,7 @@ import { chromium } from "playwright";
 import { historyMeta } from "./fixtures/history-meta.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
 
-// A ZAR and a USD holding with a wallet each: home-currency analysis, conversion rows and
+// A ZAR and a USD holding with a wallet each: home-currency analysis and
 // per-wallet totals. /api/history, /api/fx and /api/search are stubbed. Needs the Vite server.
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4179";
 const systemChromium = spawnSync("which", ["chromium"], { encoding: "utf8" }).stdout.trim();
@@ -14,7 +14,6 @@ const browser = await chromium.launch({
   ...(existsSync(chromium.executablePath()) ? {} : { executablePath: systemChromium || undefined }),
 });
 const currencies = { "NPN.JO": "ZAR", AAPL: "USD" };
-const flat = (text) => text.replace(/\s+/g, " ").trim();
 const json = (route, body) =>
   route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
 
@@ -67,19 +66,8 @@ try {
   await page.getByRole("heading", { name: "Proposed trades" }).waitFor();
   assert.equal(await page.getByText(/need the next update/).count(), 0, "no interim block");
 
-  // Without conversion each wallet funds only its own currency.
   const region = page.getByRole("region", { name: "Proposed trades" });
-  assert.equal(await region.getByRole("cell", { name: "Convert", exact: true }).count(), 0);
 
-  await page.getByText("Allow currency conversion").click();
-  await page.getByRole("button", { name: "Analyse portfolio" }).click();
-  await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
-  await region.getByRole("cell", { name: "Convert", exact: true }).first().waitFor();
-  const rows = (await region.getByRole("table").locator("tbody tr").allInnerTexts()).map(flat);
-  assert.ok(
-    rows.some((row) => /^Convert Convert .+ \u2192 .+ at [\d.]+, fee /.test(row)),
-    `a conversion row: ${rows}`,
-  );
   for (const currency of ["ZAR", "USD"])
     await region.getByRole("group", { name: `Trade totals ${currency}` }).waitFor();
   assert.deepEqual(external, [], "no external requests");

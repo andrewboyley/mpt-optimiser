@@ -20,8 +20,6 @@ export type AnalysisOptions = {
   allowStale: boolean;
   /** Defaults to the first wallet's currency. */
   homeCurrency?: string;
-  allowConversion?: boolean;
-  conversionFeePercent?: number;
 };
 /** Everything a run reads; the lifecycle copies the portfolio before the first await. */
 export type AnalysisInput = { portfolio: Portfolio } & AnalysisOptions;
@@ -84,15 +82,7 @@ function tryPlanTrades(input: TradePlanInput) {
 }
 
 export async function runAnalysis(
-  {
-    portfolio,
-    lookbackYears,
-    refresh,
-    allowStale,
-    homeCurrency,
-    allowConversion = false,
-    conversionFeePercent = 0,
-  }: AnalysisInput,
+  { portfolio, lookbackYears, refresh, allowStale, homeCurrency }: AnalysisInput,
   loadHistory: HistoryLoader,
   signal: AbortSignal,
   loadFx?: FxLoader,
@@ -176,8 +166,6 @@ export async function runAnalysis(
       feeSchedules: schedules,
       fxRates,
       homeCurrency: home,
-      allowConversion,
-      conversionFeePercent,
     });
     return {
       kind: "success",

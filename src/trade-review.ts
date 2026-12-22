@@ -1,5 +1,5 @@
 import { formatMoney } from "./format.ts";
-import type { Conversion, TradePlan, WalletTotals } from "./trade-plan.ts";
+import type { TradePlan, WalletTotals } from "./trade-plan.ts";
 
 export type TradeReviewRow = {
   id: string;
@@ -17,8 +17,6 @@ export type TradeReviewRow = {
 export type PlannedTradeReview = {
   kind: "ready" | "none";
   rows: TradeReviewRow[];
-  /** Conversions come before the buys; empty unless conversion was allowed and needed. */
-  conversions: Conversion[];
   /** One group of totals per wallet, each in its own currency. */
   wallets: WalletTotals[];
   homeCurrency: string;
@@ -66,9 +64,8 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     ? `Not planned because the estimated fee is not below the sale value: ${plan.skipped.map((s) => s.ticker).join(", ")}.`
     : undefined;
   return {
-    kind: rows.length || plan.conversions.length ? "ready" : "none",
+    kind: rows.length ? "ready" : "none",
     rows,
-    conversions: plan.conversions,
     wallets: plan.walletTotals,
     homeCurrency: plan.homeCurrency,
     title:

@@ -1,5 +1,5 @@
 import { formatMoney, formatWeight } from "./format.ts";
-import type { Conversion, WalletTotals } from "./trade-plan.ts";
+import type { WalletTotals } from "./trade-plan.ts";
 import type { TradeReviewRow } from "./trade-review.ts";
 
 const MINUS = "\u2212";
@@ -75,12 +75,6 @@ export function largestByCurrency(rows: TradeReviewRow[]) {
   return largest;
 }
 
-const rateFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 4, useGrouping: false });
-
-/** "Convert R1,000.00 → $54.11 at 18.5, fee R5.00" */
-export const conversionText = (c: Conversion) =>
-  `Convert ${formatMoney(c.fromAmount, c.from)} \u2192 ${formatMoney(c.toAmount, c.to)} at ${rateFormat.format(c.rate)}, fee ${formatMoney(c.fee, c.from)}`;
-
 /** Plain-text warning when a trade's fee is large against the trade itself. */
 export function feeFlag(row: TradeReviewRow) {
   if (row.grossAmount <= 0) return undefined;
@@ -129,7 +123,7 @@ export function fundingText(segments: FundingSegment[]) {
 
 export type SummaryFigure = { label: string; amount: number; text: string };
 
-/** The labelled figures of one wallet's summary, in its own currency; conversion lines only when used. */
+/** The labelled figures of one wallet's summary, in its own currency; residual included. */
 export function summaryFigures(wallet: WalletTotals): SummaryFigure[] {
   const figure = (label: string, amount: number): SummaryFigure => ({
     label,
@@ -141,13 +135,6 @@ export function summaryFigures(wallet: WalletTotals): SummaryFigure[] {
     figure("Sell fees", wallet.sellFeesAmount),
     figure("Purchases", wallet.purchasesAmount),
     figure("Buy fees", wallet.buyFeesAmount),
-    ...(wallet.convertedInAmount > 0 ? [figure("Converted in", wallet.convertedInAmount)] : []),
-    ...(wallet.convertedOutAmount > 0
-      ? [
-          figure("Converted out", wallet.convertedOutAmount),
-          figure("Conversion fees", wallet.conversionFeesAmount),
-        ]
-      : []),
     figure("Residual cash", wallet.residualAmount),
   ];
 }

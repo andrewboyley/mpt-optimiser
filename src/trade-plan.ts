@@ -1,5 +1,5 @@
 import { FeeUnavailableError, type FeeOrder, type FeeSchedule } from "./fees/fee-schedule.ts";
-import { fromMinor, minorDigits, toMinor } from "./fees/money.ts";
+import { fromMinor, toMinor } from "./fees/money.ts";
 
 export type PlanHolding = { ticker: string; value: number; currency: string };
 export type PlanWallet = { currency: string; amount: number };
@@ -14,9 +14,6 @@ export type TradePlanInput = {
   /** Home-currency value of one unit of each currency; the home currency itself is 1. */
   fxRates: Record<string, number>;
   homeCurrency: string;
-  allowConversion?: boolean;
-  /** Percentage of the converted amount, charged on top in the paying currency. */
-  conversionFeePercent?: number;
 };
 
 export type Trade = {
@@ -28,22 +25,10 @@ export type Trade = {
   estimatedFeeAmount: number;
   /** Buys are negative cash impact; sells are net proceeds. */
   cashImpactAmount: number;
-  /** Part of a buy's cost (gross plus fee) paid from the wallet (with converted money); zero for sells. */
+  /** Part of a buy's cost (gross plus fee) paid from the wallet; zero for sells. */
   fundedByCashAmount: number;
   /** Part of a buy's cost paid from net proceeds of planned sales; zero for sells. */
   fundedBySalesAmount: number;
-};
-
-export type Conversion = {
-  kind: "convert";
-  from: string;
-  to: string;
-  fromAmount: number;
-  toAmount: number;
-  /** Units of `from` paid for one unit of `to`. */
-  rate: number;
-  /** Charged in `from`, on top of `fromAmount`. */
-  fee: number;
 };
 
 /** A rebalancing order left out of the plan, with the reason. */
@@ -65,16 +50,12 @@ export type WalletTotals = {
   sellFeesAmount: number;
   purchasesAmount: number;
   buyFeesAmount: number;
-  convertedInAmount: number;
-  convertedOutAmount: number;
-  conversionFeesAmount: number;
   residualAmount: number;
 };
 
 /** Plan-wide figures are in the home currency. */
 export type TradePlan = {
   trades: Trade[];
-  conversions: Conversion[];
   skipped: SkippedTrade[];
   walletTotals: WalletTotals[];
   homeCurrency: string;
@@ -105,9 +86,6 @@ type Book = {
   sellFees: number;
   purchases: number;
   buyFees: number;
-  inMinor: number;
-  outMinor: number;
-  conversionFees: number;
   fundedBySales: number;
   needs: { ticker: string; amount: number }[];
 };
@@ -118,8 +96,6 @@ type Book = {
  */
 export function planTrades(input: TradePlanInput): TradePlan {
   const { homeCurrency, fxRates } = input;
-  const conversionFee = input.conversionFeePercent ?? 0;
-  validateMoney(conversionFee, "Conversion fee");
   const rateOf = (currency: string) => {
     const rate = currency === homeCurrency ? 1 : fxRates[currency];
     if (!(Number.isFinite(rate) && rate > 0)) throw new Error(`No FX rate for ${currency}`);
@@ -141,9 +117,6 @@ export function planTrades(input: TradePlanInput): TradePlan {
         sellFees: 0,
         purchases: 0,
         buyFees: 0,
-        inMinor: 0,
-        outMinor: 0,
-        conversionFees: 0,
         fundedBySales: 0,
         needs: [],
       });
@@ -227,54 +200,6 @@ export function planTrades(input: TradePlanInput): TradePlan {
 
   const buyCost = (b: Book, ticker: string, gross: number) =>
     gross + feeMinor(b.currency, { side: "buy", ticker, grossCents: gross });
-  const conversions: Conversion[] = [];
-  if (input.allowConversion) {
-    const need = (b: Book) => b.needs.reduce((sum, n) => sum + buyCost(b, n.ticker, n.amount), 0);
-    const short = [...books.values()].filter((b) => need(b) > b.cash).sort(byCurrency);
-    const spareOf = (b: Book) => b.cash - need(b);
-    for (const target of short) {
-      const donors = [...books.values()]
-        .filter((d) => d !== target && spareOf(d) > 0)
-        .sort((a, b) => home(spareOf(b), b.currency) - home(spareOf(a), a.currency));
-      for (const donor of donors) {
-        const shortfall = need(target) - target.cash;
-        if (shortfall <= 0) break;
-        const rate = target.rate / donor.rate;
-        const feeOn = (from: number) => Math.round((from * conversionFee) / 100);
-        const receive = (from: number) =>
-          Math.floor(
-            (fromMinor(from, donor.currency) / rate) * 10 ** minorDigits(target.currency) + 1e-9,
-          );
-        const spare = spareOf(donor);
-        let from = Math.ceil(
-          fromMinor(shortfall, target.currency) * rate * 10 ** minorDigits(donor.currency) - 1e-9,
-        );
-        while (receive(from) < shortfall) from++;
-        if (from + feeOn(from) > spare) {
-          from = Math.floor((spare * 100) / (100 + conversionFee));
-          while (from > 0 && from + feeOn(from) > spare) from--;
-        }
-        const toMinorAmount = receive(from);
-        if (from <= 0 || toMinorAmount <= 0) continue;
-        const fee = feeOn(from);
-        donor.cash -= from + fee;
-        donor.outMinor += from;
-        donor.conversionFees += fee;
-        target.cash += toMinorAmount;
-        target.ownCash += toMinorAmount;
-        target.inMinor += toMinorAmount;
-        conversions.push({
-          kind: "convert",
-          from: donor.currency,
-          to: target.currency,
-          fromAmount: fromMinor(from, donor.currency),
-          toAmount: fromMinor(toMinorAmount, target.currency),
-          rate,
-          fee: fromMinor(fee, donor.currency),
-        });
-      }
-    }
-  }
   return finish();
 
   function finish(): TradePlan {
@@ -328,7 +253,7 @@ export function planTrades(input: TradePlanInput): TradePlan {
       bySales = 0;
     const walletTotals = [...books.values()].map((b): WalletTotals => {
       const m = (minor: number) => fromMinor(minor, b.currency);
-      fees += home(b.sellFees + b.buyFees + b.conversionFees, b.currency);
+      fees += home(b.sellFees + b.buyFees, b.currency);
       cashIn += home(b.start, b.currency);
       residual += home(b.cash, b.currency);
       netSales += home(b.sales - b.sellFees, b.currency);
@@ -340,15 +265,11 @@ export function planTrades(input: TradePlanInput): TradePlan {
         sellFeesAmount: m(b.sellFees),
         purchasesAmount: m(b.purchases),
         buyFeesAmount: m(b.buyFees),
-        convertedInAmount: m(b.inMinor),
-        convertedOutAmount: m(b.outMinor),
-        conversionFeesAmount: m(b.conversionFees),
         residualAmount: m(b.cash),
       };
     });
     return {
       trades,
-      conversions,
       skipped,
       walletTotals,
       homeCurrency,
@@ -367,6 +288,3 @@ export function planTrades(input: TradePlanInput): TradePlan {
     };
   }
 }
-
-const byCurrency = (a: { currency: string }, b: { currency: string }) =>
-  a.currency < b.currency ? -1 : 1;

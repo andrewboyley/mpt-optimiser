@@ -11,9 +11,8 @@ import { buildTradeReview } from "../../src/trade-review.ts";
 const fee = (ratePercent: number, minimum: number) => ({ ratePercent, minimum });
 const schedule = (rate: number, min: number) =>
   new StandardFeeSchedule(fee(rate, min), fee(rate, min));
-const params = new URLSearchParams(location.search);
 
-// Hand-written case: ZAR wallet funds a USD buy by conversion, a JPY wallet buys in whole yen.
+// Hand-written case: each wallet funds its own currency; the JPY wallet buys in whole yen.
 const plan = planTrades({
   homeCurrency: "ZAR",
   fxRates: { USD: 18.5, JPY: 0.12 },
@@ -29,8 +28,6 @@ const plan = planTrades({
     { currency: "JPY", amount: 10000 },
   ],
   feeSchedules: { ZAR: schedule(1, 5), USD: schedule(0.5, 1), JPY: schedule(0.1, 50) },
-  allowConversion: params.get("conversion") !== "off",
-  conversionFeePercent: 0.5,
 });
 (window as unknown as { plan: unknown }).plan = plan;
 mount(TradeReview, {
