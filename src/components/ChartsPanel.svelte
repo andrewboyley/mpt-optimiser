@@ -7,7 +7,7 @@
 
   export let result: Analysis;
 
-  const views = ["Prices", "Volatility", "Weights", "Correlation", "Risk share"] as const;
+  const views = ["Prices", "Volatility", "Correlation", "Risk share"] as const;
   let selected = 0;
 
   $: charts = result.charts;
@@ -18,10 +18,6 @@
     ...(vol.current ? [{ name: "Current weights", values: vol.current, style: 0 }] : []),
     { name: "Target weights", values: vol.target, style: 1 },
   ];
-  $: weightRows = result.review?.rows.map((row) => ({
-    label: row.ticker,
-    values: [row.currentWeight, row.targetWeight, row.projectedWeight],
-  }));
   $: riskRows = result.risk.rows.map((row) => ({
     label: row.ticker,
     values: [row.weight, row.riskShare],
@@ -73,28 +69,6 @@
       {/if}
     </section>
   {:else if selected === 2}
-    <section aria-label="Weights before, target and after trades">
-      {#if weightRows}
-        <p class="bx--type-helper-text-01 secondary">
-          Each ticker's weight now, at target and after the proposed trades. Arrows show now to
-          after.
-        </p>
-        <DotPlot
-          name="Weight now, target and after trades by ticker"
-          rows={weightRows}
-          series={[
-            { name: "Now", mark: "circle" },
-            { name: "Target", mark: "diamond" },
-            { name: "After trades", mark: "triangle" },
-          ]}
-          change={[0, 2]}
-          axisLabel="Share of holdings plus cash to invest. Points of change, now to after, at the right."
-        />
-      {:else}
-        <p class="bx--type-body-01">No trades were planned, so there is no after-trades weight.</p>
-      {/if}
-    </section>
-  {:else if selected === 3}
     <section aria-label="Correlation of your holdings">
       <p class="bx--type-helper-text-01 secondary">
         Daily return correlation in {span}, grouped as HRP groups them. Past data only.

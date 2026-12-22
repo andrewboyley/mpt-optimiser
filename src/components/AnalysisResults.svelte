@@ -4,17 +4,12 @@
     AccordionItem,
     InlineNotification,
     Stack,
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
     Tag,
   } from "carbon-components-svelte";
   import type { Analysis } from "../analysis";
   import ChartsPanel from "./ChartsPanel.svelte";
-  import AllocationTable from "./AllocationTable.svelte";
+  import WeightMoves from "./WeightMoves.svelte";
+  import { targetMoves, weightMoves } from "../allocation-review.ts";
   import RiskReview from "./RiskReview.svelte";
   import TradeReview from "./TradeReview.svelte";
 
@@ -53,26 +48,10 @@
   />
   <Accordion>
     <AccordionItem title="Target weights">
-      {#if result.review}
-        <AllocationTable review={result.review} />
-      {:else}
-        <Table size="short" useStaticWidth>
-          <TableHead>
-            <TableRow>
-              <TableHeader>Ticker</TableHeader>
-              <TableHeader class="numeric">Target</TableHeader>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {#each Object.entries(result.weights) as [symbol, weight]}
-              <TableRow>
-                <TableCell>{symbol}</TableCell>
-                <TableCell class="numeric">{(weight * 100).toFixed(2)}%</TableCell>
-              </TableRow>
-            {/each}
-          </TableBody>
-        </Table>
-      {/if}
+      <WeightMoves
+        moves={result.review ? weightMoves(result.review) : targetMoves(result.weights)}
+        review={result.review}
+      />
     </AccordionItem>
     <AccordionItem title="Charts">
       <ChartsPanel {result} />
