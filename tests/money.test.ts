@@ -10,7 +10,7 @@ test("decimals come from the currency", () => {
 test("amounts are formatted in currency mode with the currency's own decimals", () => {
   assert.equal(formatMoney(1234.5, "USD"), "US$1,234.50");
   assert.equal(formatMoney(1235, "JPY"), "JP¥1,235");
-  assert.equal(formatMoney(1234.5, "KWD"), "KWD 1,234.500");
+  assert.equal(formatMoney(1234.5, "KWD"), "KWD\u00a01,234.500");
   assert.equal(formatMoney(0, "EUR"), "€0.00");
 });
 
