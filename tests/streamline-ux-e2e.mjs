@@ -162,10 +162,7 @@ try {
     const csv = decodeURIComponent(
       (await page.getByRole("link", { name: "Download CSV" }).getAttribute("href")).split(",")[1],
     );
-    assert.match(
-      csv,
-      /^side,ticker,currency,amount,estimated_fee\nsell,AAA,ZAR,/,
-    );
+    assert.match(csv, /^side,ticker,currency,amount,estimated_fee\nsell,AAA,ZAR,/);
     assert.equal(
       await page.getByRole("link", { name: "Download CSV" }).getAttribute("download"),
       "trades.csv",
