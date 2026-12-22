@@ -22,6 +22,8 @@ export type PlannedTradeReview = {
   /** One group of totals per wallet, each in its own currency. */
   wallets: WalletTotals[];
   homeCurrency: string;
+  /** Heading text; names the currency only when the plan has one. */
+  title: string;
   /** Plan-wide figures are in the home currency. */
   totalFeesAmount: number;
   residualCashAmount: number;
@@ -69,6 +71,8 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     conversions: plan.conversions,
     wallets: plan.walletTotals,
     homeCurrency: plan.homeCurrency,
+    title:
+      plan.walletTotals.length === 1 ? `Proposed trades (${plan.homeCurrency})` : "Proposed trades",
     totalFeesAmount: plan.totalFeesAmount,
     residualCashAmount: plan.residualCashAmount,
     cashToInvestAmount: plan.cashToInvestAmount,

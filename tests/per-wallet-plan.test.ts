@@ -99,7 +99,15 @@ test("conversion funds a shortfall before the buys, at the latest rate", () => {
     feeSchedules: { ZAR: schedule(0, 0), USD: schedule(0, 0) },
   });
   assert.deepEqual(plan.conversions, [
-    { kind: "convert", from: "ZAR", to: "USD", fromAmount: 1749.92, toAmount: 94.59, rate: 18.5, fee: 0 },
+    {
+      kind: "convert",
+      from: "ZAR",
+      to: "USD",
+      fromAmount: 1749.92,
+      toAmount: 94.59,
+      rate: 18.5,
+      fee: 0,
+    },
   ]);
   assert.deepEqual(
     plan.trades.map((t) => [t.side, t.ticker, t.currency, t.grossAmount]),
@@ -120,7 +128,15 @@ test("conversion fee comes on top, spare money caps it and the buy keeps its min
     feeSchedules: { ZAR: schedule(0, 0), USD: schedule(0, 1) },
   });
   assert.deepEqual(plan.conversions, [
-    { kind: "convert", from: "ZAR", to: "USD", fromAmount: 995.02, toAmount: 53.78, rate: 18.5, fee: 4.98 },
+    {
+      kind: "convert",
+      from: "ZAR",
+      to: "USD",
+      fromAmount: 995.02,
+      toAmount: 53.78,
+      rate: 18.5,
+      fee: 4.98,
+    },
   ]);
   assert.deepEqual(
     plan.trades.map((t) => [t.side, t.ticker, t.grossAmount, t.estimatedFeeAmount]),
@@ -143,11 +159,22 @@ test("spare money caps the conversion and the buy shrinks to what it covers", ()
     feeSchedules: { ZAR: schedule(0, 0), USD: schedule(0, 1) },
   });
   assert.deepEqual(plan.conversions, [
-    { kind: "convert", from: "ZAR", to: "USD", fromAmount: 497.51, toAmount: 26.89, rate: 18.5, fee: 2.49 },
+    {
+      kind: "convert",
+      from: "ZAR",
+      to: "USD",
+      fromAmount: 497.51,
+      toAmount: 26.89,
+      rate: 18.5,
+      fee: 2.49,
+    },
   ]);
   assert.deepEqual(
     plan.trades.map((t) => [t.ticker, t.grossAmount, t.estimatedFeeAmount]),
-    [["AAA", 500, 0], ["BBB", 25.89, 1]],
+    [
+      ["AAA", 500, 0],
+      ["BBB", 25.89, 1],
+    ],
   );
   assert.equal(plan.totalFeesAmount, 20.99);
   assert.equal(plan.residualCashAmount, 0);
@@ -166,7 +193,10 @@ test("conversion allowed but not needed adds no rows", () => {
   assert.deepEqual(plan.conversions, []);
   assert.deepEqual(
     plan.trades.map((t) => [t.ticker, t.grossAmount]),
-    [["AAA", 500], ["BBB", 75]],
+    [
+      ["AAA", 500],
+      ["BBB", 75],
+    ],
   );
 });
 

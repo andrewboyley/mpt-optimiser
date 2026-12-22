@@ -70,7 +70,8 @@ export function amountShare(amount: number, largest: number) {
 /** Largest gross trade per currency; sizes only compare within one currency. */
 export function largestByCurrency(rows: TradeReviewRow[]) {
   const largest: Record<string, number> = {};
-  for (const row of rows) largest[row.currency] = Math.max(largest[row.currency] ?? 0, row.grossAmount);
+  for (const row of rows)
+    largest[row.currency] = Math.max(largest[row.currency] ?? 0, row.grossAmount);
   return largest;
 }
 

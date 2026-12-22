@@ -247,7 +247,7 @@ export function planTrades(input: TradePlanInput): TradePlan {
           );
         const spare = spareOf(donor);
         let from = Math.ceil(
-          (fromMinor(shortfall, target.currency) * rate) * 10 ** minorDigits(donor.currency) - 1e-9,
+          fromMinor(shortfall, target.currency) * rate * 10 ** minorDigits(donor.currency) - 1e-9,
         );
         while (receive(from) < shortfall) from++;
         if (from + feeOn(from) > spare) {

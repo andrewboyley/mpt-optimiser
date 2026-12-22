@@ -135,7 +135,9 @@ test("every funding figure reconciles with a labelled summary figure", () => {
     feeSchedule: schedule,
   });
   const review = buildTradeReview(plan);
-  const figures = Object.fromEntries(summaryFigures(review.wallets[0]).map((f) => [f.label, f.amount]));
+  const figures = Object.fromEntries(
+    summaryFigures(review.wallets[0]).map((f) => [f.label, f.amount]),
+  );
   const [cash, sales, left] = fundingSegments(review.rows, review.residualCashAmount);
   const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.011, `${a} vs ${b}`);
   close(cash.amount + sales.amount, figures["Purchases"] + figures["Buy fees"]);
@@ -150,7 +152,15 @@ test("every funding figure reconciles with a labelled summary figure", () => {
 
 test("a conversion reads as one line with both amounts, the rate and the fee in the paying currency", () => {
   assert.equal(
-    conversionText({ kind: "convert", from: "ZAR", to: "USD", fromAmount: 1000, toAmount: 54.05, rate: 18.5, fee: 5 }),
+    conversionText({
+      kind: "convert",
+      from: "ZAR",
+      to: "USD",
+      fromAmount: 1000,
+      toAmount: 54.05,
+      rate: 18.5,
+      fee: 5,
+    }),
     "Convert ZAR\u00a01,000.00 \u2192 US$54.05 at 18.5, fee ZAR\u00a05.00",
   );
 });

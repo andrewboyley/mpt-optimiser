@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { formatGrouped } from "../format.ts";
-  import type { PlannedTradeReview } from "../trade-review.ts";
+  import { formatMoney } from "../format.ts";
+  import type { WalletTotals } from "../trade-plan.ts";
+  import type { TradeReviewRow } from "../trade-review.ts";
   import {
     fundingSegments,
     fundingText,
@@ -8,15 +9,19 @@
     summaryFigures,
   } from "../trade-visuals.ts";
 
-  export let review: PlannedTradeReview;
+  export let wallet: WalletTotals;
+  /** This wallet's trade rows. */
+  export let rows: TradeReviewRow[];
+  /** Names the group when the plan has several wallets. */
+  export let label = "Trade totals";
 
-  $: items = summaryFigures(review);
-  $: segments =
-    review.totalPurchasesAmount > 0 ? fundingSegments(review.rows, review.residualCashAmount) : [];
+  $: items = summaryFigures(wallet);
+  $: segments = wallet.purchasesAmount > 0 ? fundingSegments(rows, wallet.residualAmount) : [];
   $: bar = showFundingBar(segments);
 </script>
 
-<div class="summary" role="group" aria-label="Trade totals">
+<div class="summary" role="group" aria-label={label}>
+  {#if label !== "Trade totals"}<h4 class="bx--type-heading-01">{wallet.currency} wallet</h4>{/if}
   <dl>
     {#each items as item (item.label)}
       <div>
@@ -30,7 +35,7 @@
     <div
       class="funding"
       role="img"
-      aria-label={`Purchases and buy fees paid from ${segments.map((s) => `${s.label.toLowerCase()} ${formatGrouped(s.amount)}`).join(", ")}`}
+      aria-label={`Purchases and buy fees paid from ${segments.map((s) => `${s.label.toLowerCase()} ${formatMoney(s.amount, wallet.currency)}`).join(", ")}`}
     >
       <p class="bx--type-label-01 caption" aria-hidden="true">
         Purchases plus buy fees, paid from:
@@ -48,7 +53,7 @@
             {#if segment.amount > 0}
               <li>
                 <span class="swatch {segment.key}"></span>{segment.label}
-                {formatGrouped(segment.amount)}
+                {formatMoney(segment.amount, wallet.currency)}
               </li>
             {/if}
           {/each}
@@ -86,6 +91,9 @@
   }
   dl div:last-child {
     grid-column: 1 / -1;
+  }
+  h4 {
+    margin: 0 0 var(--cds-spacing-04);
   }
   .funding {
     margin-block-start: var(--cds-spacing-03);

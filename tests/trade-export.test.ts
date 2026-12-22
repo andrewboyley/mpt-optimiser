@@ -23,7 +23,15 @@ const row = (
 });
 const rows = [row("buy", "GLD", "USD", 54, 1), row("sell", "STX40", "ZAR", 25329.67, 63.32)];
 const conversions: Conversion[] = [
-  { kind: "convert", from: "ZAR", to: "USD", fromAmount: 1000, toAmount: 54.05, rate: 18.5, fee: 5 },
+  {
+    kind: "convert",
+    from: "ZAR",
+    to: "USD",
+    fromAmount: 1000,
+    toAmount: 54.05,
+    rate: 18.5,
+    fee: 5,
+  },
 ];
 
 test("copy text lists sells, conversions, then buys, each with its currency", () => {

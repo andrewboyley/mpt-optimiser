@@ -17,6 +17,7 @@
     "test:streamline-ux": "node tests/streamline-ux-e2e.mjs",
     "test:app-ux": "node tests/app-ux-e2e.mjs",
     "test:trade-first": "node tests/trade-first-e2e.mjs",
+    "test:per-wallet": "node tests/per-wallet-trades-e2e.mjs",
     "test:risk": "node tests/risk-e2e.mjs",
     "test:charts": "node tests/charts-e2e.mjs",
     "test:help": "node tests/help-e2e.mjs",

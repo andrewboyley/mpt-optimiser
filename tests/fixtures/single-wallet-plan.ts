@@ -9,9 +9,9 @@ export const planSingle = (input: {
   feeSchedule: FeeSchedule;
 }) =>
   planTrades({
-    holdings: [...new Set([...Object.keys(input.holdings), ...Object.keys(input.targetWeights)])].map(
-      (ticker) => ({ ticker, value: input.holdings[ticker] ?? 0, currency: "XTS" }),
-    ),
+    holdings: [
+      ...new Set([...Object.keys(input.holdings), ...Object.keys(input.targetWeights)]),
+    ].map((ticker) => ({ ticker, value: input.holdings[ticker] ?? 0, currency: "XTS" })),
     targetWeights: input.targetWeights,
     wallets: [{ currency: "XTS", amount: input.cashToInvest }],
     feeSchedules: { XTS: input.feeSchedule },
