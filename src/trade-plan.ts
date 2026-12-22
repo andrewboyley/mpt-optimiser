@@ -35,10 +35,10 @@ export type Trade = {
 export type SkippedTrade = {
   ticker: string;
   currency: string;
-  side: "buy" | "sell";
+  side: "sell";
   grossAmount: number;
   estimatedFeeAmount: number;
-  /** A trade that nets nothing (fee at or above its value) is not worth ordering. */
+  /** A sell that nets nothing (fee at or above its value) is not worth ordering. */
   reason: "fee-not-below-value";
 };
 

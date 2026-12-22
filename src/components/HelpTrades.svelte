@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { buildHelpExample, EXAMPLE_CASH } from "../help-example";
-  import { formatGrouped } from "../format";
+  import { buildHelpExample, EXAMPLE_CASH, EXAMPLE_CURRENCY } from "../help-example";
+  import { formatMoney } from "../format";
 
   const { tickers, currentWeights, hrp, plan } = buildHelpExample();
+  const money = (amount: number) => formatMoney(amount, EXAMPLE_CURRENCY);
   const names = [...tickers].sort();
   const MINUS = "\u2212";
   const left = 40;
@@ -73,9 +74,9 @@
     };
   });
   const H2 = 22 + steps.length * 30 + 4;
-  const stepDescription = `Money in and out, in one currency. ${steps
-    .map((s) => `${s.label} ${s.sign}${formatGrouped(Math.abs(s.amount))}`)
-    .join("; ")}. Sale proceeds are after sell fees of ${formatGrouped(sellFees)}.`;
+  const stepDescription = `Money in and out, in ${EXAMPLE_CURRENCY}. ${steps
+    .map((s) => `${s.label} ${s.sign}${money(Math.abs(s.amount))}`)
+    .join("; ")}. Sale proceeds are after sell fees of ${money(sellFees)}.`;
 </script>
 
 <div class="help-figures">
@@ -159,7 +160,7 @@
           height="20"
           stroke="none"
         />
-        <text x={bar.b + 6} y={bar.y + 4}>{bar.sign}{formatGrouped(Math.abs(bar.amount))}</text>
+        <text x={bar.b + 6} y={bar.y + 4}>{bar.sign}{money(Math.abs(bar.amount))}</text>
       {/each}
     </g>
   </svg>

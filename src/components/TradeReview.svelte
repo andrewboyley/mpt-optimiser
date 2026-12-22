@@ -89,6 +89,9 @@
     />
   {:else if review.kind === "none"}
     <p class="bx--type-body-01 none">{review.noTradeMessage}</p>
+    {#if review.limitedNote}
+      <p class="bx--type-helper-text-01 secondary">{review.limitedNote}</p>
+    {/if}
     {#if review.skippedNote}
       <p class="bx--type-helper-text-01 secondary">{review.skippedNote}</p>
     {/if}
@@ -101,6 +104,9 @@
         title="Sale proceeds:"
         subtitle={review.settlementNote}
       />
+    {/if}
+    {#if review.limitedNote}
+      <p class="bx--type-helper-text-01 secondary">{review.limitedNote}</p>
     {/if}
     {#if review.skippedNote}
       <p class="bx--type-helper-text-01 secondary">{review.skippedNote}</p>

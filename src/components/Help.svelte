@@ -21,7 +21,7 @@
   <p><a class="help-back" href="#/">Back to portfolio</a></p>
   <h1 bind:this={h1} tabindex="-1" class="bx--type-heading-05 help-title">Help</h1>
   <p class="help-kicker">
-    <Tag type="gray">Example portfolio, not yours</Tag> Five made-up tickers. Amounts are in one currency.
+    <Tag type="gray">Example portfolio, not yours</Tag> Five made-up tickers. Amounts are in US dollars.
   </p>
   <p class="help-kicker">The app uses daily price changes over your chosen window.</p>
   <ol class="help-steps" aria-label="How to use the app">

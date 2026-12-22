@@ -132,3 +132,56 @@ test("amounts in the review text carry the plan's currency and its decimals", ()
   assert.equal(review.homeCurrency, "JPY");
   assert.equal(review.settlementNote, "Buys use JP¥500 from sales; sales may not settle first.");
 });
+
+const twoWallets = (usd: number) =>
+  planWallets({
+    holdings: [
+      { ticker: "AAA", value: 0, currency: "ZAR" },
+      { ticker: "BBB", value: 0, currency: "USD" },
+    ],
+    targetWeights: { AAA: 0.5, BBB: 0.5 },
+    wallets: [
+      { currency: "ZAR", amount: 5000 },
+      { currency: "USD", amount: usd },
+    ],
+    feeSchedules: {
+      ZAR: new StandardFeeSchedule(fee(0), fee(0)),
+      USD: new StandardFeeSchedule(fee(0), fee(0)),
+    },
+    fxRates: { USD: 10 },
+    homeCurrency: "ZAR",
+  });
+
+test("a currency short of money says so in its own currency, and only then", () => {
+  assert.equal(
+    buildTradeReview(twoWallets(200)).limitedNote,
+    "USD buys are limited to the US$200.00 in your USD wallet.",
+  );
+  assert.equal(buildTradeReview(twoWallets(500)).limitedNote, undefined);
+});
+
+test("funds from sales are named in the currency they were sold in", () => {
+  assert.equal(buildTradeReview(twoWallets(500)).settlementNote, undefined);
+  const plan = planWallets({
+    holdings: [
+      { ticker: "A", value: 1000, currency: "JPY" },
+      { ticker: "B", value: 0, currency: "JPY" },
+      { ticker: "C", value: 10, currency: "USD" },
+    ],
+    targetWeights: { A: 0.4, B: 0.4, C: 0.2 },
+    wallets: [
+      { currency: "JPY", amount: 0 },
+      { currency: "USD", amount: 0 },
+    ],
+    feeSchedules: {
+      JPY: new StandardFeeSchedule(fee(0), fee(0)),
+      USD: new StandardFeeSchedule(fee(0), fee(0)),
+    },
+    fxRates: { USD: 100 },
+    homeCurrency: "JPY",
+  });
+  assert.equal(
+    buildTradeReview(plan).settlementNote,
+    "Buys use JP¥200 from sales; sales may not settle first.",
+  );
+});

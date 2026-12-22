@@ -34,6 +34,8 @@ export type PlannedTradeReview = {
   skippedNote?: string;
   /** Present only when a buy relies on planned sales. */
   settlementNote?: string;
+  /** Present only when a currency's money cannot take its holdings to target. */
+  limitedNote?: string;
 };
 
 export type UnavailableTradeReview = {
@@ -59,7 +61,21 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     cashImpactAmount: trade.cashImpactAmount,
     fundedBySalesAmount: trade.fundedBySalesAmount,
   }));
-  const dependsOnSales = plan.fundedBySalesAmount > 0;
+  const fromSales = new Map<string, number>();
+  for (const row of rows)
+    if (row.fundedBySalesAmount > 0)
+      fromSales.set(row.currency, (fromSales.get(row.currency) ?? 0) + row.fundedBySalesAmount);
+  const dependsOnSales = fromSales.size > 0;
+  const list = (parts: string[]) => parts.join(", ").replace(/, ([^,]*)$/, " and $1");
+  const limitedNote = plan.limited.length
+    ? plan.limited
+        .map((l) => {
+          const wallet = plan.walletTotals.find((w) => w.currency === l.currency)!;
+          const where = wallet.salesAmount > 0 ? "wallet and sales" : "wallet";
+          return `${l.currency} buys are limited to the ${formatMoney(l.availableAmount, l.currency)} in your ${l.currency} ${where}.`;
+        })
+        .join(" ")
+    : undefined;
   const skippedNote = plan.skipped.length
     ? `Not planned because the estimated fee is not below the sale value: ${plan.skipped.map((s) => s.ticker).join(", ")}.`
     : undefined;
@@ -69,7 +85,9 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     wallets: plan.walletTotals,
     homeCurrency: plan.homeCurrency,
     title:
-      plan.walletTotals.length === 1 ? `Proposed trades (${plan.homeCurrency})` : "Proposed trades",
+      plan.walletTotals.length === 1
+        ? `Proposed trades (${plan.walletTotals[0].currency})`
+        : "Proposed trades",
     totalFeesAmount: plan.totalFeesAmount,
     residualCashAmount: plan.residualCashAmount,
     cashToInvestAmount: plan.cashToInvestAmount,
@@ -78,8 +96,9 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     skippedNote,
     noTradeMessage: rows.length ? undefined : noTradeMessage,
     settlementNote: dependsOnSales
-      ? `Buys use ${formatMoney(plan.fundedBySalesAmount, plan.homeCurrency)} from sales; sales may not settle first.`
+      ? `Buys use ${list([...fromSales].map(([currency, amount]) => formatMoney(amount, currency)))} from sales; sales may not settle first.`
       : undefined,
+    limitedNote,
   };
 }
 

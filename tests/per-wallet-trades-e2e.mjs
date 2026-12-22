@@ -40,6 +40,11 @@ try {
       `sells, then buys: ${rows}`,
     );
     assert.doesNotMatch(rows.join(" "), /Convert/);
+    const note = flat(await region.locator("p.secondary").first().innerText());
+    assert.equal(
+      note,
+      "JPY buys are limited to the JP¥10,000 in your JPY wallet. USD buys are limited to the US$27.59 in your USD wallet and sales.",
+    );
     assert.match(rows[0], /^Sell BBB .*US\$28\.59.*US\$1\.00/, rows[0]);
     assert.match(rows[1], /^Buy AAA .*ZAR 1,324\.00.*ZAR 13\.24$/, rows[1]);
     assert.match(rows[2], /^Buy CCC .*JP¥9,950.*JP¥50$/, "whole yen, no decimals");

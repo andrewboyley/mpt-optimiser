@@ -164,7 +164,7 @@ try {
     );
     assert.match(
       csv,
-      /^side,ticker,currency,amount,estimated_fee,to_currency,to_amount,rate\nsell,AAA,ZAR,/,
+      /^side,ticker,currency,amount,estimated_fee\nsell,AAA,ZAR,/,
     );
     assert.equal(
       await page.getByRole("link", { name: "Download CSV" }).getAttribute("download"),

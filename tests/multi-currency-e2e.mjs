@@ -67,6 +67,26 @@ try {
   assert.equal(await page.getByText(/need the next update/).count(), 0, "no interim block");
 
   const region = page.getByRole("region", { name: "Proposed trades" });
+  // Every amount stays in the currency it is paid or received in; nothing is shown in the home currency.
+  const rows = (await region.getByRole("table").locator("tbody tr").allInnerTexts()).map((row) =>
+    row.replace(/\s+/g, " ").trim(),
+  );
+  const usdRows = rows.filter((row) => / AAPL /.test(row));
+  const zarRows = rows.filter((row) => / NPN\.JO /.test(row));
+  assert.ok(usdRows.length && zarRows.length, `trades for both holdings: ${rows}`);
+  for (const row of usdRows)
+    (assert.match(row, /US\$[\d,.]+/, row), assert.doesNotMatch(row, /ZAR/, row));
+  for (const row of zarRows)
+    (assert.match(row, /ZAR [\d,.]+/, row), assert.doesNotMatch(row, /US\$/, row));
+  const totals = (
+    await region.getByRole("group", { name: "Trade totals USD" }).innerText()
+  ).replace(/\s+/g, " ");
+  assert.doesNotMatch(totals, /ZAR/, "the USD wallet totals stay in USD");
+  assert.doesNotMatch(
+    (await region.innerText()).replace(/\s+/g, " "),
+    /in ZAR|home currency/i,
+    "no home-currency figures in the trade section",
+  );
 
   for (const currency of ["ZAR", "USD"])
     await region.getByRole("group", { name: `Trade totals ${currency}` }).waitFor();
