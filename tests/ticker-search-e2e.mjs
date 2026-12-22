@@ -13,9 +13,7 @@ const systemChromium = spawnSync("which", ["chromium"], {
 }).stdout.trim();
 const browser = await chromium.launch({
   headless: true,
-  ...(existsSync(chromium.executablePath())
-    ? {}
-    : { executablePath: systemChromium || undefined }),
+  ...(existsSync(chromium.executablePath()) ? {} : { executablePath: systemChromium || undefined }),
 });
 
 const results = [
@@ -77,11 +75,7 @@ try {
       name: "NPN.JO — NASPERS-N · Johannesburg Stock Exchange · Equity",
     });
     await option.waitFor();
-    assert.deepEqual(
-      queries,
-      ["naspres"],
-      "typing is debounced into one request",
-    );
+    assert.deepEqual(queries, ["naspres"], "typing is debounced into one request");
     await assertAAA(page, "search open");
     await option.click();
     assert.equal(await ticker.inputValue(), "NPN.JO");
@@ -96,9 +90,7 @@ try {
     });
     const ticker = page.getByRole("combobox", { name: "Symbol" });
     await ticker.fill("stx40.jo");
-    await page
-      .getByText("Search unavailable. Type a symbol, like AAPL.")
-      .waitFor();
+    await page.getByText("Search unavailable. Type a symbol, like AAPL.").waitFor();
     await page.getByLabel(/^Value/).fill("50");
     await page.getByRole("button", { name: "Add holding" }).click();
     await page.getByRole("cell", { name: "STX40.JO", exact: true }).waitFor();
@@ -108,14 +100,8 @@ try {
     const { context, page, external } = await openApp({ width: 320 });
     await page.getByRole("combobox", { name: "Symbol" }).fill("bit");
     await page.getByRole("option", { name: /BTC-USD — Bitcoin USD/ }).waitFor();
-    assert.ok(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    );
-    const box = await page
-      .getByRole("combobox", { name: "Symbol" })
-      .boundingBox();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const box = await page.getByRole("combobox", { name: "Symbol" }).boundingBox();
     assert.ok(box.height >= 44, `ticker target is ${box.height}px`);
     const row = await page.getByRole("option").first().boundingBox();
     assert.ok(row.height >= 44, `option target is ${row.height}px`);
