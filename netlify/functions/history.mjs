@@ -6,7 +6,7 @@ import { localDate } from "../../src/market/dates.ts";
 const validTicker = (symbol) => isTicker(market, symbol);
 const yahooSymbol = (symbol) => market.symbolFor(symbol);
 
-const json = (status, body) =>
+export const json = (status, body, headers = {}) =>
   new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -16,10 +16,11 @@ const json = (status, body) =>
       "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
       "x-content-type-options": "nosniff",
       "referrer-policy": "no-referrer",
+      ...headers,
     },
   });
 
-async function readLimited(response, limit) {
+export async function readLimited(response, limit) {
   if (!response.body) return "";
   const reader = response.body.getReader();
   const chunks = [];
