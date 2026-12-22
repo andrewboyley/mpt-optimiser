@@ -30,8 +30,8 @@ test("each wallet funds only its own currency and sale proceeds stay in it", () 
   assert.deepEqual(
     plan.trades.map((t) => [t.side, t.ticker, t.currency, t.grossAmount, t.estimatedFeeAmount]),
     [
-      ["sell", "BBB", "USD", 39.41, 1],
       ["buy", "CCC", "JPY", 9525, 50],
+      ["sell", "BBB", "USD", 39.41, 1],
       ["buy", "DDD", "USD", 37.41, 1],
       ["buy", "AAA", "ZAR", 495, 5],
     ],
@@ -103,14 +103,14 @@ const bought = (plan: ReturnType<typeof planTrades>) =>
 test("a short wallet is spent on the most underweight holding first and levelled, not in ticker order", () => {
   // Gaps are R60 and R300 against R300: level 30 leaves R30 and R270, not R60 and R240.
   assert.deepEqual(bought(planTrades(stranded)), [
-    ["sell", "CCC", 6, 0],
     ["buy", "BBB", 270, 0],
+    ["sell", "CCC", 6, 0],
     ["buy", "AAA", 30, 0],
   ]);
   const tiny = planTrades({ ...stranded, wallets: [{ currency: "ZAR", amount: 100 }] });
   assert.deepEqual(bought(tiny), [
-    ["sell", "CCC", 18.8, 0],
     ["buy", "BBB", 100, 0],
+    ["sell", "CCC", 18.8, 0],
   ]);
 });
 
@@ -121,10 +121,13 @@ test("the buy fee rate comes out of the money before the level is found", () => 
     wallets: [{ currency: "ZAR", amount: 303 }],
     feeSchedules: { ZAR: schedule(1, 0), USD: schedule(0, 0) },
   });
-  assert.deepEqual(bought(plan).slice(1), [
-    ["buy", "BBB", 270, 2.7],
-    ["buy", "AAA", 30, 0.3],
-  ]);
+  assert.deepEqual(
+    bought(plan).filter(([side]) => side === "buy"),
+    [
+      ["buy", "BBB", 270, 2.7],
+      ["buy", "AAA", 30, 0.3],
+    ],
+  );
   assert.equal(plan.walletTotals[0].residualAmount, 0);
 });
 
@@ -133,10 +136,13 @@ test("a per-currency minimum fee shrinks the level", () => {
     ...stranded,
     feeSchedules: { ZAR: schedule(0, 5), USD: schedule(0, 0) },
   });
-  assert.deepEqual(bought(plan).slice(1), [
-    ["buy", "BBB", 265, 5],
-    ["buy", "AAA", 25, 5],
-  ]);
+  assert.deepEqual(
+    bought(plan).filter(([side]) => side === "buy"),
+    [
+      ["buy", "BBB", 265, 5],
+      ["buy", "AAA", 25, 5],
+    ],
+  );
 });
 
 test("a buy whose fee is at least its value is skipped", () => {
@@ -187,11 +193,16 @@ test("amounts do not depend on ticker names or input order", () => {
   );
 });
 
-test("rows are sells first, then buys by home value, largest first, never by name", () => {
+test("rows follow the step order: closest to target at every step, never by name", () => {
   const plan = planTrades(base);
   assert.deepEqual(
-    plan.trades.map((t) => t.ticker),
-    ["BBB", "CCC", "DDD", "AAA"],
+    plan.trades.map((t) => [t.step, t.ticker]),
+    [
+      [1, "CCC"],
+      [2, "BBB"],
+      [3, "DDD"],
+      [4, "AAA"],
+    ],
   );
 });
 

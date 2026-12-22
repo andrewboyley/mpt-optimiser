@@ -17,6 +17,8 @@ export type TradePlanInput = {
 };
 
 export type Trade = {
+  /** 1-based position in the recommended order of placing trades. */
+  step: number;
   ticker: string;
   currency: string;
   side: "buy" | "sell";
@@ -236,43 +238,119 @@ export function planTrades(input: TradePlanInput): TradePlan {
     }
     return { level: low, amounts: amountsAt(low).amounts };
   }
+  type Pending = {
+    ticker: string;
+    currency: string;
+    side: "buy" | "sell";
+    gross: number;
+    fee: number;
+  };
+  /**
+   * Greedy order: each step places the eligible trade that most reduces the squared distance to
+   * the targets (holdings in home value). A buy is eligible once its wallet, plus sales already
+   * placed, covers gross plus fee; sells always are. Ties: larger home amount, then larger native
+   * amount, then currency code, sells before buys, and last ticker (only between trades that are
+   * otherwise identical, so the sequence of amounts never depends on names or input order).
+   */
+  function orderTrades(sellList: Pending[], buyList: Pending[]): Pending[] {
+    const gap = new Map<string, number>();
+    for (const ticker of tickers) {
+      const { currency, value } = holdingOf.get(ticker)!;
+      gap.set(
+        ticker,
+        home(toMinor(value, currency), currency) - home(targetMinor[ticker], currency),
+      );
+    }
+    const balance = new Map([...books.values()].map((b) => [b.currency, b.start]));
+    const homeGross = (t: Pending) => home(t.gross, t.currency);
+    const reduction = (t: Pending) => {
+      const before = gap.get(t.ticker)!;
+      const after = before + (t.side === "buy" ? 1 : -1) * homeGross(t);
+      return before * before - after * after;
+    };
+    const near = (x: number, y: number) =>
+      Math.abs(x - y) <= 1e-9 * Math.max(Math.abs(x), Math.abs(y), 1);
+    const text = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+    const better = (x: Pending, y: Pending) => {
+      const [rx, ry] = [reduction(x), reduction(y)];
+      if (!near(rx, ry)) return rx > ry;
+      const [hx, hy] = [homeGross(x), homeGross(y)];
+      if (!near(hx, hy)) return hx > hy;
+      return (
+        (y.gross - x.gross ||
+          text(x.currency, y.currency) ||
+          (x.side === y.side ? 0 : x.side === "sell" ? -1 : 1) ||
+          text(x.ticker, y.ticker)) < 0
+      );
+    };
+    const left = [...sellList, ...buyList];
+    const ordered: Pending[] = [];
+    while (left.length) {
+      let pick = -1;
+      left.forEach((t, i) => {
+        if (t.side === "buy" && t.gross + t.fee > balance.get(t.currency)!) return;
+        if (pick < 0 || better(t, left[pick])) pick = i;
+      });
+      if (pick < 0) throw new Error("Planned buys exceed their wallets");
+      const [t] = left.splice(pick, 1);
+      balance.set(
+        t.currency,
+        balance.get(t.currency)! + (t.side === "buy" ? -(t.gross + t.fee) : t.gross - t.fee),
+      );
+      gap.set(t.ticker, gap.get(t.ticker)! + (t.side === "buy" ? 1 : -1) * homeGross(t));
+      ordered.push(t);
+    }
+    return ordered;
+  }
   return finish();
 
   function finish(): TradePlan {
-    const trades: Trade[] = sells.map((s) => ({
-      ticker: s.ticker,
-      currency: s.currency,
-      side: "sell",
-      grossAmount: fromMinor(s.gross, s.currency),
-      estimatedFeeAmount: fromMinor(s.fee, s.currency),
-      cashImpactAmount: fromMinor(s.gross - s.fee, s.currency),
-      fundedByCashAmount: 0,
-      fundedBySalesAmount: 0,
-    }));
     const limited: LimitedCurrency[] = [];
     const buys = [...books.values()].flatMap((b) => {
       const { level, amounts } = waterFill(b);
       if (level > 0)
         limited.push({ currency: b.currency, availableAmount: fromMinor(b.cash, b.currency) });
-      return [...amounts].map(([ticker, gross]) => ({ b, ticker, gross }));
+      return [...amounts].map(([ticker, gross]) => ({
+        b,
+        ticker,
+        gross,
+        fee: buyCost(b, ticker, gross) - gross,
+      }));
     });
-    // Rows order by home value, the one comparable figure; amounts are never converted.
-    const size = ({ b, gross }: { b: Book; gross: number }) => home(gross, b.currency);
-    buys.sort((x, y) => size(y) - size(x) || (x.ticker < y.ticker ? -1 : 1));
-    for (const { b, ticker, gross: low } of buys) {
-      const cost = buyCost(b, ticker, low);
-      const fee = cost - low;
+    const trades: Trade[] = [];
+    for (const order of orderTrades(
+      sells.map((s) => ({ ...s, side: "sell" as const })),
+      buys.map(({ b, ...rest }) => ({ ...rest, currency: b.currency, side: "buy" as const })),
+    )) {
+      const b = book(order.currency);
+      const { ticker, gross, fee, side } = order;
+      if (side === "sell") {
+        trades.push({
+          step: trades.length + 1,
+          ticker,
+          currency: b.currency,
+          side,
+          grossAmount: fromMinor(gross, b.currency),
+          estimatedFeeAmount: fromMinor(fee, b.currency),
+          cashImpactAmount: fromMinor(gross - fee, b.currency),
+          fundedByCashAmount: 0,
+          fundedBySalesAmount: 0,
+        });
+        continue;
+      }
+      const cost = gross + fee;
       const fromCash = Math.min(cost, b.ownCash);
       b.ownCash -= fromCash;
       b.fundedBySales += cost - fromCash;
       b.cash -= cost;
-      b.purchases += low;
+      b.purchases += gross;
       b.buyFees += fee;
       trades.push({
+        step: trades.length + 1,
         ticker,
         currency: b.currency,
-        side: "buy",
-        grossAmount: fromMinor(low, b.currency),
+        side,
+        grossAmount: fromMinor(gross, b.currency),
         estimatedFeeAmount: fromMinor(fee, b.currency),
         cashImpactAmount: -fromMinor(cost, b.currency),
         fundedByCashAmount: fromMinor(fromCash, b.currency),
