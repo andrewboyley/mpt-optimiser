@@ -1,6 +1,6 @@
 import type { HistorySeries } from "../../../src/market/series-rule.ts";
 import type { TradingCalendar } from "../../../src/market/trading-calendar.ts";
-import { jseCalendar } from "../../../src/market/calendars/jse.ts";
+import { interimCalendar } from "../../../src/market/interim-calendar.ts";
 import { sessionsBetween } from "../../../src/market/sessions.ts";
 import { addDays, localDate } from "../../../src/market/dates.ts";
 
@@ -14,7 +14,7 @@ export const closeFor = (index: number, offset: number) =>
 export function syntheticSeries(
   symbol: string,
   {
-    calendar = jseCalendar,
+    calendar = interimCalendar,
     currency = "ZAR",
     today = localDate(calendar.timezone),
     skipLast = 0,

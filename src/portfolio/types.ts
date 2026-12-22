@@ -1,7 +1,7 @@
 import type { FeeProfileSettings } from "../fees/fee-profile.ts";
 
 export type Holding = {
-  /** The full provider symbol, e.g. NPN.JO, AAPL, BTC-USD. */
+  /** The full provider symbol, e.g. VOD.L, AAPL, BTC-USD. */
   ticker: string;
   value: number;
   currency: string;

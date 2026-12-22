@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { alignHistory } from "../src/alignment.ts";
-import { jseCalendar } from "../src/market/calendars/jse.ts";
+import { interimCalendar } from "../src/market/interim-calendar.ts";
 import { sessionsBetween } from "../src/market/sessions.ts";
 import type { HistorySeries } from "../src/market/series-rule.ts";
 import { fixtureCalendar } from "./fixtures/market/fixture-market.ts";
 import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
 
-const jse = jseCalendar;
+const jse = interimCalendar;
 const closedOn = (series: HistorySeries, date: string): HistorySeries => ({
   ...series,
   observations: series.observations.filter((row) => row.date !== date),
@@ -41,7 +41,7 @@ test("a session no instrument priced is a closure: dropped and reported", () => 
   assert.ok(jse.isSession(day));
   const make = (t: string) => syntheticSeries(t, { today });
   const aligned = alignHistory({ A: closedOn(make("A"), day), B: closedOn(make("B"), day) }, 1, {
-    calendar: jseCalendar,
+    calendar: interimCalendar,
     today,
   });
   assert.deepEqual(aligned.closedDates, [day]);
@@ -56,7 +56,7 @@ test("a session missing for only some instruments stays a data error", () => {
   assert.throws(
     () =>
       alignHistory({ A: closedOn(make("A"), day), B: make("B") }, 1, {
-        calendar: jseCalendar,
+        calendar: interimCalendar,
         today,
       }),
     new RegExp(`A is missing expected JSE session ${day}`),
@@ -68,7 +68,7 @@ test("a single instrument cannot tell a closure from a gap and fails closed nami
   const day = "2030-05-14";
   const series = closedOn(syntheticSeries("A", { today }), day);
   assert.throws(
-    () => alignHistory({ A: series }, 1, { calendar: jseCalendar, today }),
+    () => alignHistory({ A: series }, 1, { calendar: interimCalendar, today }),
     new RegExp(`${day}.*single instrument`),
   );
 });
@@ -77,7 +77,7 @@ test("a missing latest session is stale, not a closure", () => {
   const today = "2030-06-10";
   const make = (t: string) => syntheticSeries(t, { today, skipLast: 1 });
   assert.throws(
-    () => alignHistory({ A: make("A"), B: make("B") }, 1, { calendar: jseCalendar, today }),
+    () => alignHistory({ A: make("A"), B: make("B") }, 1, { calendar: interimCalendar, today }),
     /latest completed/,
   );
 });

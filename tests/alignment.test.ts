@@ -3,18 +3,18 @@ import test from "node:test";
 import { alignHistory } from "../src/alignment.ts";
 import { addDays } from "../src/market/dates.ts";
 import { sessionsBetween } from "../src/market/sessions.ts";
-import { jseCalendar } from "../src/market/calendars/jse.ts";
+import { interimCalendar } from "../src/market/interim-calendar.ts";
 import { StaleHistoryError } from "../src/stale-history-error.ts";
 import { fixtureCalendar } from "./fixtures/market/fixture-market.ts";
 import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
 import type { HistorySeries } from "../src/market/series-rule.ts";
 
-const isSession = jseCalendar.isSession;
-const between = (from: string, to: string) => sessionsBetween(jseCalendar, from, to);
+const isSession = interimCalendar.isSession;
+const between = (from: string, to: string) => sessionsBetween(interimCalendar, from, to);
 const today = "2026-12-04";
 const jse = (ticker: string, skipLast = 0) => syntheticSeries(ticker, { today, skipLast });
 const both = { ETF5IT: jse("ETF5IT"), STX40: jse("STX40") };
-const options = { calendar: jseCalendar, today };
+const options = { calendar: interimCalendar, today };
 
 test("uses the latest completed session as the end and excludes the in-progress day", () => {
   const aligned = alignHistory(both, 3, options);
@@ -50,7 +50,7 @@ test("a completed Friday stays the end over a weekend", () => {
   const aligned = alignHistory(
     { A: syntheticSeries("A", { today: "2026-12-05" }) },
     3,
-    { calendar: jseCalendar, today: "2026-12-05" },
+    { calendar: interimCalendar, today: "2026-12-05" },
   );
   assert.equal(aligned.endDate, "2026-12-04");
 });
@@ -100,7 +100,7 @@ test("a price on a non-session date inside the window is ignored and reported, n
 
 test("the day before a closure is fresh, not stale", () => {
   const series = syntheticSeries("A", { today: "2024-12-17" });
-  const aligned = alignHistory({ A: series }, 1, { calendar: jseCalendar, today: "2024-12-17" });
+  const aligned = alignHistory({ A: series }, 1, { calendar: interimCalendar, today: "2024-12-17" });
   assert.equal(aligned.endDate, "2024-12-13");
   assert.equal(aligned.stale, false);
 });

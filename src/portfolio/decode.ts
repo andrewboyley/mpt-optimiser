@@ -42,7 +42,7 @@ const current = z.object({
   fees,
 });
 
-/** The record before wallets: bare JSE tickers, one cash amount and one fee set, including the v1 cash fields. */
+/** The record before wallets: bare tickers, one cash amount and one fee set, including the v1 cash fields. */
 const earlier = z.looseObject({
   holdings: z
     .array(z.object({ ticker: z.string().refine((v) => isSymbol(v)), value: amount }))

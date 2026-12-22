@@ -85,7 +85,7 @@ export function getHistory(symbol: string, options: Options = {}): Promise<Histo
 
 const isCurrency = (value: string) => /^[A-Z]{3}$/.test(value);
 
-/** Daily FX series for one pair; the symbol is the two codes joined, e.g. USDZAR. */
+/** Daily FX series for one pair; the symbol is the two codes joined, e.g. USDEUR. */
 export function getFx(base: string, quote: string, options: Options = {}): Promise<HistoryResult> {
   if (!isCurrency(base) || !isCurrency(quote))
     return Promise.reject(new Error(`Invalid currency: ${base}${quote}`));

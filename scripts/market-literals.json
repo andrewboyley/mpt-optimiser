@@ -1,39 +1,27 @@
 {
-  "literals": ["\\.JO\\b", "Africa/Johannesburg", "yahoo", "ZAR"],
+  "literals": ["ZAR", "JSE", "\\.JO\\b", "Johannesburg", "JNB", "ZAc", "yahoo"],
   "flags": "i",
   "scan": ["src", "netlify", "vite"],
   "allowlist": [
     {
-      "path": "src/fees/",
-      "reason": "The Standard fee schedule is ZAR-denominated broker rules"
+      "path": "netlify/functions/",
+      "reason": "the provider adapter: Yahoo hosts, symbols and sub-unit codes"
     },
     {
-      "path": "netlify/functions/",
-      "reason": "history proxy adapter: provider host, symbol suffix and exchange checks"
+      "path": "src/defaults.ts",
+      "reason": "the default wallet { currency: ZAR, amount: 0 }"
+    },
+    {
+      "path": "src/portfolio/legacy-migration.ts",
+      "reason": "the one-time legacy migration: earlier data is JSE data in ZAR"
+    },
+    {
+      "path": "src/market/interim-calendar.ts",
+      "reason": "interim session calendar, removed by align-across-markets"
     },
     {
       "path": "vite/",
       "reason": "dev-server provider adapter"
-    },
-    {
-      "path": "tests/",
-      "reason": "fixtures assert the default JSE/ZAR configuration"
-    },
-    {
-      "path": "src/market/calendars/",
-      "reason": "exchange calendars: one file per market"
-    },
-    {
-      "path": "src/market/profiles/",
-      "reason": "market profiles: the single place provider, suffix and currency literals live"
-    },
-    {
-      "path": "src/market/default.ts",
-      "reason": "names the default market profile"
-    },
-    {
-      "path": "src/portfolio/legacy-migration.ts",
-      "reason": "legacy per-wallet storage keys and prompt are migration data, not portfolio logic"
     }
   ],
   "pending": []

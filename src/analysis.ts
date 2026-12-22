@@ -1,5 +1,5 @@
 import { alignHistory, type LookbackYears } from "./alignment.ts";
-import { jseCalendar } from "./market/calendars/jse.ts";
+import { interimCalendar } from "./market/interim-calendar.ts";
 import { reviewAllocation, type AllocationReview } from "./allocation-review.ts";
 import { checkPricing } from "./fees/fee-profile.ts";
 import type { HistoryResult } from "./history.ts";
@@ -102,7 +102,7 @@ export async function runAnalysis(
     const aligned = alignHistory(
       Object.fromEntries(fetched.map(({ ticker, result }) => [ticker, result.series])),
       lookbackYears,
-      { calendar: jseCalendar, allowStale },
+      { calendar: interimCalendar, allowStale },
     );
     const hrp = hrpDetails(aligned.returns);
     const weights = hrp.weights;
