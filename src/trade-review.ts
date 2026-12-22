@@ -1,10 +1,10 @@
 import { formatMoney } from "./format.ts";
-import { fromCents, toCents } from "./fees/money.ts";
-import type { TradePlan } from "./trade-plan.ts";
+import type { Conversion, TradePlan, WalletTotals } from "./trade-plan.ts";
 
 export type TradeReviewRow = {
   id: string;
   ticker: string;
+  currency: string;
   side: "buy" | "sell";
   sideLabel: "Buy" | "Sell";
   grossAmount: number;
@@ -15,15 +15,17 @@ export type TradeReviewRow = {
 };
 
 export type PlannedTradeReview = {
-  currency: string;
   kind: "ready" | "none";
   rows: TradeReviewRow[];
+  /** Conversions come before the buys; empty unless conversion was allowed and needed. */
+  conversions: Conversion[];
+  /** One group of totals per wallet, each in its own currency. */
+  wallets: WalletTotals[];
+  homeCurrency: string;
+  /** Heading text; names the currency only when the plan has one. */
+  title: string;
+  /** Plan-wide figures are in the home currency. */
   totalFeesAmount: number;
-  totalBuyFeesAmount: number;
-  totalSellFeesAmount: number;
-  /** Gross value of all sells and of all buys. */
-  totalSalesAmount: number;
-  totalPurchasesAmount: number;
   residualCashAmount: number;
   cashToInvestAmount: number;
   netSaleProceedsAmount: number;
@@ -46,23 +48,12 @@ export type TradeReview = PlannedTradeReview | UnavailableTradeReview;
 
 const noTradeMessage = "No trades needed. Your portfolio already matches the target.";
 
-const feeTotal = (rows: TradeReviewRow[], side: TradeReviewRow["side"]) =>
-  fromCents(
-    rows
-      .filter((row) => row.side === side)
-      .reduce((sum, row) => sum + toCents(row.estimatedFeeAmount), 0),
-  );
-
-const grossTotal = (rows: TradeReviewRow[], side: TradeReviewRow["side"]) =>
-  fromCents(
-    rows.filter((row) => row.side === side).reduce((sum, row) => sum + toCents(row.grossAmount), 0),
-  );
-
 /** Presents a plan; the funding attribution is the plan's, not re-derived here. */
 export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
   const rows = plan.trades.map((trade): TradeReviewRow => ({
     id: `${trade.side}-${trade.ticker}`,
     ticker: trade.ticker,
+    currency: trade.currency,
     side: trade.side,
     sideLabel: trade.side === "buy" ? "Buy" : "Sell",
     grossAmount: trade.grossAmount,
@@ -75,14 +66,14 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     ? `Not planned because the estimated fee is not below the sale value: ${plan.skipped.map((s) => s.ticker).join(", ")}.`
     : undefined;
   return {
-    kind: rows.length ? "ready" : "none",
-    currency: plan.currency,
+    kind: rows.length || plan.conversions.length ? "ready" : "none",
     rows,
+    conversions: plan.conversions,
+    wallets: plan.walletTotals,
+    homeCurrency: plan.homeCurrency,
+    title:
+      plan.walletTotals.length === 1 ? `Proposed trades (${plan.homeCurrency})` : "Proposed trades",
     totalFeesAmount: plan.totalFeesAmount,
-    totalBuyFeesAmount: feeTotal(rows, "buy"),
-    totalSellFeesAmount: feeTotal(rows, "sell"),
-    totalSalesAmount: grossTotal(rows, "sell"),
-    totalPurchasesAmount: grossTotal(rows, "buy"),
     residualCashAmount: plan.residualCashAmount,
     cashToInvestAmount: plan.cashToInvestAmount,
     netSaleProceedsAmount: plan.netSaleProceedsAmount,
@@ -90,7 +81,7 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     skippedNote,
     noTradeMessage: rows.length ? undefined : noTradeMessage,
     settlementNote: dependsOnSales
-      ? `Buys use ${formatMoney(plan.fundedBySalesAmount, plan.currency)} from sales; sales may not settle first.`
+      ? `Buys use ${formatMoney(plan.fundedBySalesAmount, plan.homeCurrency)} from sales; sales may not settle first.`
       : undefined,
   };
 }

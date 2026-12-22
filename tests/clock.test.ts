@@ -4,7 +4,7 @@ import test, { mock } from "node:test";
 import { IDBFactory } from "fake-indexeddb";
 import { alignHistory } from "../src/alignment.ts";
 import { getHistory } from "../src/history.ts";
-import { planTrades } from "../src/trade-plan.ts";
+import { planSingle as planTrades } from "./fixtures/single-wallet-plan.ts";
 import { StandardFeeSchedule } from "../src/fees/standard-fee-schedule.ts";
 import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
 

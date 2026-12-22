@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { planTrades } from "../src/trade-plan.ts";
+import { planSingle as planTrades } from "./fixtures/single-wallet-plan.ts";
+import { planTrades as planWallets } from "../src/trade-plan.ts";
 import { buildTradeReview, unavailableTradeReview } from "../src/trade-review.ts";
 import { StandardFeeSchedule, type FeeAssumption } from "../src/fees/standard-fee-schedule.ts";
 
@@ -30,8 +31,8 @@ test("a buy funded by planned sales is flagged with the amount drawn from sale p
   assert.equal(review.netSaleProceedsAmount, sell.cashImpactAmount);
   assert.equal(review.dependsOnSales, true);
   assert.match(review.settlementNote ?? "", /sales may not settle first/);
-  assert.equal(review.totalSalesAmount, sell.grossAmount);
-  assert.equal(review.totalPurchasesAmount, buy.grossAmount);
+  assert.equal(review.wallets[0].salesAmount, sell.grossAmount);
+  assert.equal(review.wallets[0].purchasesAmount, buy.grossAmount);
   assert.equal(review.totalFeesAmount, plan.totalFeesAmount);
   assert.equal(review.residualCashAmount, plan.residualCashAmount);
 });
@@ -116,14 +117,18 @@ test("the no-trade rule arrives as finished copy", () => {
 });
 
 test("amounts in the review text carry the plan's currency and its decimals", () => {
-  const plan = planTrades({
-    holdings: { A: 1000, B: 0 },
+  const plan = planWallets({
+    holdings: [
+      { ticker: "A", value: 1000, currency: "JPY" },
+      { ticker: "B", value: 0, currency: "JPY" },
+    ],
     targetWeights: { A: 0.5, B: 0.5 },
-    currency: "JPY",
-    cashToInvest: 0,
-    feeSchedule: new StandardFeeSchedule(fee(0), fee(0)),
+    wallets: [{ currency: "JPY", amount: 0 }],
+    feeSchedules: { JPY: new StandardFeeSchedule(fee(0), fee(0)) },
+    fxRates: {},
+    homeCurrency: "JPY",
   });
   const review = buildTradeReview(plan);
-  assert.equal(review.currency, "JPY");
+  assert.equal(review.homeCurrency, "JPY");
   assert.equal(review.settlementNote, "Buys use JP¥500 from sales; sales may not settle first.");
 });

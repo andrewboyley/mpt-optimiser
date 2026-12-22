@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { runAnalysis } from "../src/analysis.ts";
 import { StandardFeeSchedule } from "../src/fees/standard-fee-schedule.ts";
-import { planTrades } from "../src/trade-plan.ts";
+import { planSingle as planTrades } from "./fixtures/single-wallet-plan.ts";
 
 const fees = (rate: number, min: number) =>
   new StandardFeeSchedule({ ratePercent: rate, minimum: min }, { ratePercent: rate, minimum: min });

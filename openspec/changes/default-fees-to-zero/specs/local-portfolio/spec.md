@@ -28,4 +28,3 @@ The application SHALL store each portfolio's fee settings locally. Standard SHAL
 
 - **WHEN** a user empties a fee field
 - **THEN** the application SHALL save 0 for that field
-

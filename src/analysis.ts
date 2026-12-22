@@ -20,6 +20,8 @@ export type AnalysisOptions = {
   allowStale: boolean;
   /** Defaults to the first wallet's currency. */
   homeCurrency?: string;
+  allowConversion?: boolean;
+  conversionFeePercent?: number;
 };
 /** Everything a run reads; the lifecycle copies the portfolio before the first await. */
 export type AnalysisInput = { portfolio: Portfolio } & AnalysisOptions;
@@ -60,10 +62,6 @@ export type FxLoader = (
   options: { refresh: boolean; allowStale: boolean; signal: AbortSignal },
 ) => Promise<HistoryResult>;
 
-const PLANNER_ONE_CURRENCY = "Trades for several currencies need the next update";
-const PLANNER_NEXT_STEP =
-  "Use one currency for the holdings and wallet. The target weights are not a trade recommendation.";
-
 const failure = (message: string, offerStaleRetry = false): AnalysisOutcome => ({
   kind: "failure",
   message,
@@ -86,7 +84,15 @@ function tryPlanTrades(input: TradePlanInput) {
 }
 
 export async function runAnalysis(
-  { portfolio, lookbackYears, refresh, allowStale, homeCurrency }: AnalysisInput,
+  {
+    portfolio,
+    lookbackYears,
+    refresh,
+    allowStale,
+    homeCurrency,
+    allowConversion = false,
+    conversionFeePercent = 0,
+  }: AnalysisInput,
   loadHistory: HistoryLoader,
   signal: AbortSignal,
   loadFx?: FxLoader,
@@ -116,9 +122,12 @@ export async function runAnalysis(
       })),
     );
     const home = homeCurrency ?? portfolio.wallets[0].currency;
-    const foreign = [...new Set(fetched.map(({ result }) => result.series.currency))].filter(
-      (currency) => currency !== home,
-    );
+    const foreign = [
+      ...new Set([
+        ...fetched.map(({ result }) => result.series.currency),
+        ...portfolio.wallets.map((wallet) => wallet.currency),
+      ]),
+    ].filter((currency) => currency !== home);
     const rates = new Map(
       await Promise.all(
         foreign.map(async (currency) => {
@@ -153,25 +162,31 @@ export async function runAnalysis(
     }
     const hrp = hrpDetails(aligned.returns);
     const weights = hrp.weights;
-    // Interim until per-wallet-planner: the planner needs one currency.
-    const [currency, ...others] = new Set(
-      [...portfolio.holdings, ...portfolio.wallets].map((x) => x.currency),
-    );
-    const planned = others.length
-      ? { review: unavailableTradeReview(PLANNER_ONE_CURRENCY, PLANNER_NEXT_STEP), plan: undefined }
-      : tryPlanTrades({
-          holdings,
-          targetWeights: weights,
-          currency,
-          cashToInvest: portfolio.wallets[0].amount,
-          feeSchedule: schedules[currency],
-        });
+    const fxRates: Record<string, number> = { [home]: 1 };
+    for (const [currency, series] of rates)
+      fxRates[currency] = series.observations.find((row) => row.date === aligned.endDate)!.close;
+    const planned = tryPlanTrades({
+      holdings: portfolio.holdings.map(({ ticker, value, currency }) => ({
+        ticker,
+        value,
+        currency,
+      })),
+      targetWeights: weights,
+      wallets: portfolio.wallets,
+      feeSchedules: schedules,
+      fxRates,
+      homeCurrency: home,
+      allowConversion,
+      conversionFeePercent,
+    });
     return {
       kind: "success",
       analysis: {
         weights,
         tradeReview: planned.review,
-        ...(planned.plan ? { review: reviewAllocation(holdings, weights, planned.plan) } : {}),
+        ...(planned.plan
+          ? { review: reviewAllocation(homeValues, weights, planned.plan, fxRates) }
+          : {}),
         risk: buildRisk(aligned.returns, weights, homeValues, aligned.periodsPerYear),
         charts: buildChartData(aligned, weights, homeValues, hrp),
         lookbackYears,

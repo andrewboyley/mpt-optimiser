@@ -18,8 +18,8 @@
 
 ## 4. Analysis
 
-- [x] 4.1 Interim mixed-currency block; planner and fees take the currency.
-- [x] 4.2 Alignment takes the interim calendar.
+- [x] 4.1 Interim mixed-currency block; planner and fees take the currency. (Interim: the analysis block is removed by `align-across-markets` and the planner block by `per-wallet-planner`.)
+- [x] 4.2 Alignment takes the interim calendar. (Interim: removed by `align-across-markets`.)
 
 ## 5. UI
 
@@ -30,5 +30,5 @@
 ## 6. Verify
 
 - [x] 6.1 Extend `lint:market`.
-- [x] 6.2 Browser suites: wallets, legacy migration, 320px, no external requests (search and add is `mm-search`).
+- [x] 6.2 Browser suites: wallets, legacy migration, 320px, no external requests; search and add is covered by `tests/ticker-search-e2e.mjs`.
 - [x] 6.3 Update docs; run `just verify` and `just browser`.

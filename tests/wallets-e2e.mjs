@@ -116,12 +116,12 @@ try {
         [["AAPL", "USD", "Test Exchange", "EQUITY"]],
       );
 
-      // The ZAR wallet and the USD holding analyse in the ZAR home currency; only trades wait for the planner.
+      // The ZAR wallet and the USD holding analyse in the ZAR home currency.
       history.length = 0;
       await page.getByRole("button", { name: "Analyse portfolio" }).click();
       await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
       await page.getByText("Home currency: ZAR").waitFor();
-      await page.getByText("Trades for several currencies need the next update").waitFor();
+      await page.getByRole("heading", { name: "Proposed trades" }).waitFor();
 
       // Removing the unused ZAR wallet leaves one currency, and analysis runs.
       await page.getByRole("button", { name: "Remove ZAR wallet" }).click();

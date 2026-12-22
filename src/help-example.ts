@@ -103,11 +103,16 @@ export function buildHelpExample(): HelpExample {
     hrp,
     currentWeights: Object.fromEntries(tickers.map((t) => [t, EXAMPLE_HOLDINGS[t] / total])),
     plan: planTrades({
-      currency: EXAMPLE_CURRENCY,
-      holdings: EXAMPLE_HOLDINGS,
+      holdings: Object.entries(EXAMPLE_HOLDINGS).map(([ticker, value]) => ({
+        ticker,
+        value,
+        currency: EXAMPLE_CURRENCY,
+      })),
       targetWeights: hrp.weights,
-      cashToInvest: EXAMPLE_CASH,
-      feeSchedule: pricing.schedule,
+      wallets: [{ currency: EXAMPLE_CURRENCY, amount: EXAMPLE_CASH }],
+      feeSchedules: { [EXAMPLE_CURRENCY]: pricing.schedule },
+      fxRates: {},
+      homeCurrency: EXAMPLE_CURRENCY,
     }),
   };
 }

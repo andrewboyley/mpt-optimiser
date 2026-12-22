@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { planTrades } from "../src/trade-plan.ts";
+import { planSingle as planTrades } from "./fixtures/single-wallet-plan.ts";
 import { StandardFeeSchedule, type FeeAssumption } from "../src/fees/standard-fee-schedule.ts";
 import { optimiseHrp } from "../src/hrp.ts";
 
@@ -78,9 +78,9 @@ test("invalid weights, money, and editable fee assumptions fail closed", () => {
     feeSchedule: new StandardFeeSchedule(noFee, noFee),
   };
   assert.throws(() => planTrades({ ...base, targetWeights: { A: 0.9 } }), /sum to one/);
-  assert.throws(() => planTrades({ ...base, cashToInvest: -1 }), /Cash/);
-  assert.throws(() => planTrades({ ...base, cashToInvest: Infinity }), /Cash/);
-  assert.throws(() => planTrades({ ...base, cashToInvest: 1e20 }), /cent precision/);
+  assert.throws(() => planTrades({ ...base, cashToInvest: -1 }), /Wallet/);
+  assert.throws(() => planTrades({ ...base, cashToInvest: Infinity }), /Wallet/);
+  assert.throws(() => planTrades({ ...base, cashToInvest: 1e20 }), /supported precision/);
   assert.throws(
     () => new StandardFeeSchedule({ ratePercent: NaN, minimum: 0 }, noFee),
     /fee assumptions/,
@@ -102,6 +102,7 @@ test("a sell whose fee exceeds its value is skipped with a reason and the rest o
   assert.deepEqual(plan.skipped, [
     {
       ticker: "A",
+      currency: "XTS",
       side: "sell",
       grossAmount: 3,
       estimatedFeeAmount: 5,

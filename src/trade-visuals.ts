@@ -1,5 +1,6 @@
 import { formatMoney, formatWeight } from "./format.ts";
-import type { PlannedTradeReview, TradeReviewRow } from "./trade-review.ts";
+import type { Conversion, WalletTotals } from "./trade-plan.ts";
+import type { TradeReviewRow } from "./trade-review.ts";
 
 const MINUS = "\u2212";
 const clampPct = (value: number) => Math.min(100, Math.max(0, value));
@@ -66,6 +67,20 @@ export function amountShare(amount: number, largest: number) {
   return largest > 0 ? clampPct((amount / largest) * 100) : 0;
 }
 
+/** Largest gross trade per currency; sizes only compare within one currency. */
+export function largestByCurrency(rows: TradeReviewRow[]) {
+  const largest: Record<string, number> = {};
+  for (const row of rows)
+    largest[row.currency] = Math.max(largest[row.currency] ?? 0, row.grossAmount);
+  return largest;
+}
+
+const rateFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 4, useGrouping: false });
+
+/** "Convert R1,000.00 → $54.11 at 18.5, fee R5.00" */
+export const conversionText = (c: Conversion) =>
+  `Convert ${formatMoney(c.fromAmount, c.from)} \u2192 ${formatMoney(c.toAmount, c.to)} at ${rateFormat.format(c.rate)}, fee ${formatMoney(c.fee, c.from)}`;
+
 /** Plain-text warning when a trade's fee is large against the trade itself. */
 export function feeFlag(row: TradeReviewRow) {
   if (row.grossAmount <= 0) return undefined;
@@ -81,7 +96,7 @@ export type FundingSegment = {
   pct: number;
 };
 
-/** How buys and their fees were paid, and what stays unspent. */
+/** How one wallet's buys and their fees were paid, and what stays unspent. */
 export function fundingSegments(rows: TradeReviewRow[], residualCash: number): FundingSegment[] {
   const buys = rows.filter((row) => row.side === "buy");
   const fromSales = buys.reduce((sum, row) => sum + row.fundedBySalesAmount, 0);
@@ -114,18 +129,25 @@ export function fundingText(segments: FundingSegment[]) {
 
 export type SummaryFigure = { label: string; amount: number; text: string };
 
-/** The labelled figures of the summary strip, paired in two columns. */
-export function summaryFigures(review: PlannedTradeReview): SummaryFigure[] {
+/** The labelled figures of one wallet's summary, in its own currency; conversion lines only when used. */
+export function summaryFigures(wallet: WalletTotals): SummaryFigure[] {
   const figure = (label: string, amount: number): SummaryFigure => ({
     label,
     amount,
-    text: formatMoney(amount, review.currency),
+    text: formatMoney(amount, wallet.currency),
   });
   return [
-    figure("Sales", review.totalSalesAmount),
-    figure("Sell fees", review.totalSellFeesAmount),
-    figure("Purchases", review.totalPurchasesAmount),
-    figure("Buy fees", review.totalBuyFeesAmount),
-    figure("Residual cash", review.residualCashAmount),
+    figure("Sales", wallet.salesAmount),
+    figure("Sell fees", wallet.sellFeesAmount),
+    figure("Purchases", wallet.purchasesAmount),
+    figure("Buy fees", wallet.buyFeesAmount),
+    ...(wallet.convertedInAmount > 0 ? [figure("Converted in", wallet.convertedInAmount)] : []),
+    ...(wallet.convertedOutAmount > 0
+      ? [
+          figure("Converted out", wallet.convertedOutAmount),
+          figure("Conversion fees", wallet.conversionFeesAmount),
+        ]
+      : []),
+    figure("Residual cash", wallet.residualAmount),
   ];
 }

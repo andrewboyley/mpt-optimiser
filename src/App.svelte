@@ -11,6 +11,7 @@
     InlineLoading,
     InlineNotification,
     Select,
+    Toggle,
     SelectItem,
     SkipToContent,
     Stack,
@@ -39,6 +40,7 @@
     parseHoldingsCsv,
     AMOUNT_HINT,
     parseAmount,
+    parseDecimal,
   } from "./portfolio";
   import Help from "./components/Help.svelte";
   import GithubIcon from "./components/GithubIcon.svelte";
@@ -63,6 +65,9 @@
   let lookbackYears: LookbackYears = 3;
   let importFiles: File[] = [];
   let feesOpen = false;
+  let allowConversion = false;
+  let conversionFeeText = "0";
+  let conversionFeeError = "";
   let tradesHeading: HTMLElement | undefined;
   let focusedAnalysis: unknown;
   let removed: { holding: Portfolio["holdings"][number]; index: number } | undefined;
@@ -198,8 +203,24 @@
       document.getElementById(invalid)?.focus();
       return;
     }
-    lifecycle.analyse(portfolio, { lookbackYears, refresh, allowStale });
+    if (allowConversion && conversionFee === undefined) {
+      conversionFeeError = "Enter a fee between 0 and 100, like 0.5.";
+      await tick();
+      document.getElementById("conversion-fee")?.focus();
+      return;
+    }
+    lifecycle.analyse(portfolio, {
+      lookbackYears,
+      refresh,
+      allowStale,
+      allowConversion,
+      conversionFeePercent: allowConversion ? conversionFee : 0,
+    });
   }
+  $: conversionFee = (() => {
+    const fee = parseDecimal(conversionFeeText, 4);
+    return fee !== undefined && fee <= 100 ? fee : undefined;
+  })();
   function updateLookback(event: CustomEvent<number | string | null>) {
     lookbackYears = Number(event.detail) as LookbackYears;
     lifecycle.reset();
@@ -392,6 +413,32 @@
                   <SelectItem value={3} text="3 years" />
                   <SelectItem value={1} text="1 year" />
                 </Select>
+                <Toggle
+                  id="allow-conversion"
+                  labelText="Allow currency conversion"
+                  labelA="Off"
+                  labelB="On"
+                  bind:toggled={allowConversion}
+                  on:toggle={() => {
+                    conversionFeeError = "";
+                    lifecycle.reset();
+                  }}
+                />
+                {#if allowConversion}
+                  <TextInput
+                    id="conversion-fee"
+                    labelText="Conversion fee (%)"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    invalid={!!conversionFeeError}
+                    invalidText={conversionFeeError}
+                    bind:value={conversionFeeText}
+                    on:input={() => {
+                      conversionFeeError = "";
+                      lifecycle.reset();
+                    }}
+                  />
+                {/if}
                 <div class="button-row">
                   <Button disabled={!portfolio.holdings.length} on:click={() => analyse()}
                     >Analyse portfolio</Button

@@ -4,7 +4,7 @@ export type FeeOrder = {
   side: OrderSide;
   ticker: string;
   currency: string;
-  /** Gross consideration in cents, before fees. */
+  /** Gross consideration in the currency's minor units, before fees. */
   grossCents: number;
 };
 

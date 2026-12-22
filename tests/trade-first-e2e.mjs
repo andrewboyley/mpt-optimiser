@@ -197,7 +197,7 @@ try {
     assert.match(name, /sales after sell fees ZAR\s[1-9]\d*\.\d\d/);
     assert.match(name, /residual cash ZAR\s[1-9]\d*\.\d\d/);
     assert.equal(await funding.locator(".seg").count(), 3, "one segment per funding source");
-    assert.match(await totals.innerText(), /Residual cash\s+ZAR\s[1-9]\d*\.\d\d/);
+    assert.match(await totals.innerText(), /Residual cash\sZAR\s[1-9]\d*\.\d\d/);
     assert.ok((await overflow(page)) <= 0, "no horizontal overflow");
     await context.close();
   }
