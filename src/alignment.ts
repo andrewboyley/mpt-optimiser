@@ -58,7 +58,7 @@ export function alignHistory(
   const stale = daysBetween(endDate, today) > STALE_AFTER_DAYS;
   if (stale && !allowStale)
     throw new StaleHistoryError(
-      `The latest common price date is ${endDate}, more than ${STALE_AFTER_DAYS} days before ${today}; refresh or explicitly allow stale data.`,
+      `Prices are ${daysBetween(endDate, today)} days old (last close ${endDate}). Refresh them, or use the old prices anyway.`,
     );
 
   const startDate = addYears(endDate, years);

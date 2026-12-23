@@ -239,3 +239,28 @@ test("a wallet whose overweight holdings cannot be redeployed in it says so, and
     "USD wallet: AAPL and MSFT stay above target because its sale money could only sit as cash in this wallet.",
   );
 });
+
+test("a wallet that starts with no cash gets the gentle hint; one with cash does not", () => {
+  const plan = planWallets({
+    homeCurrency: "ZAR",
+    fxRates: { USD: 18 },
+    wallets: [
+      { currency: "ZAR", amount: 0 },
+      { currency: "USD", amount: 100 },
+    ],
+    holdings: [
+      { ticker: "A", value: 1000, currency: "ZAR" },
+      { ticker: "B", value: 0, currency: "ZAR" },
+      { ticker: "C", value: 10, currency: "USD" },
+      { ticker: "D", value: 0, currency: "USD" },
+    ],
+    targetWeights: { A: 0.2, B: 0.3, C: 0.2, D: 0.3 },
+    feeSchedules: { ZAR: schedule, USD: schedule },
+  });
+  const review = buildTradeReview(plan);
+  assert.equal(
+    review.cashNotes.ZAR,
+    "No cash to invest in this wallet, so it can only rebalance by selling to buy.",
+  );
+  assert.equal(review.cashNotes.USD, undefined);
+});

@@ -40,7 +40,7 @@ export function weightBar(row: WeightPair, scaleMax: number): WeightBar {
   const change =
     direction === "flat"
       ? "no change"
-      : `${direction === "up" ? "increase" : "decrease"} ${size} points`;
+      : `${direction === "up" ? "increase" : "decrease"} ${size} percentage points`;
   return {
     tickPct: at(current),
     startPct: at(Math.min(current, after)),
@@ -94,7 +94,7 @@ export function fundingSegments(rows: TradeReviewRow[], residualCash: number): F
   const amounts = [
     ["cash", "Cash to invest", round2(cost - fromSales)],
     ["sales", "Sales after sell fees", round2(fromSales)],
-    ["left", "Residual cash", round2(residualCash)],
+    ["left", "Cash left over", round2(residualCash)],
   ] as const;
   const total = amounts.reduce((sum, [, , amount]) => sum + amount, 0);
   return amounts.map(([key, label, amount]) => ({
@@ -131,6 +131,6 @@ export function summaryFigures(wallet: WalletTotals): SummaryFigure[] {
     figure("Sell fees", wallet.sellFeesAmount),
     figure("Purchases", wallet.purchasesAmount),
     figure("Buy fees", wallet.buyFeesAmount),
-    figure("Residual cash", wallet.residualAmount),
+    figure("Cash left over", wallet.residualAmount),
   ];
 }

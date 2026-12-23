@@ -33,7 +33,7 @@ test("a growing weight fills from now to after trades with the target as a marke
   assert.ok(Math.abs(bar.widthPct - 19.5) < 1e-9);
   assert.equal(
     bar.label,
-    "Weight 12.30% now, 20.10% after trades, target 20.00%, increase 7.80 points",
+    "Weight 12.30% now, 20.10% after trades, target 20.00%, increase 7.80 percentage points",
   );
 });
 
@@ -144,10 +144,10 @@ test("every funding figure reconciles with a labelled summary figure", () => {
   const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.011, `${a} vs ${b}`);
   close(cash.amount + sales.amount, figures["Purchases"] + figures["Buy fees"]);
   close(figures["Sales"] - figures["Sell fees"], review.netSaleProceedsAmount);
-  close(left.amount, figures["Residual cash"]);
+  close(left.amount, figures["Cash left over"]);
   close(cash.amount, review.cashToInvestAmount);
   close(
     figures["Sales"] - figures["Sell fees"] + review.cashToInvestAmount,
-    figures["Purchases"] + figures["Buy fees"] + figures["Residual cash"],
+    figures["Purchases"] + figures["Buy fees"] + figures["Cash left over"],
   );
 });

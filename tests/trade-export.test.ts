@@ -50,3 +50,9 @@ test("csv rows are grouped by wallet with steps restarting, wallet and currency 
       "1,Main,buy,NPN,ZAR,10,0\n",
   );
 });
+
+test("a single group among several wallets still names its wallet; one wallet in all stays bare", () => {
+  const one = [row(1, "TFSA", "sell", "STX40", "ZAR", 25329.67, 63.32)];
+  assert.equal(tradesText(one, 2), "TFSA wallet (ZAR)\nSell STX40 25329.67 ZAR");
+  assert.equal(tradesText(one, 1), "Sell STX40 25329.67 ZAR");
+});

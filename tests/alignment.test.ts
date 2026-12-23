@@ -57,7 +57,13 @@ test("a gap over ten calendar days is rejected naming the asset and the dates", 
 
 test("history is stale more than four days after the latest common date, unless allowed", () => {
   const late = "2026-12-26";
-  assert.throws(() => alignHistory({ BTC: crypto() }, 1, { today: late }), StaleHistoryError);
+  assert.throws(
+    () => alignHistory({ BTC: crypto() }, 1, { today: late }),
+    (error) =>
+      error instanceof StaleHistoryError &&
+      error.message ===
+        "Prices are 5 days old (last close 2026-12-21). Refresh them, or use the old prices anyway.",
+  );
   const stale = alignHistory({ BTC: crypto() }, 1, { today: late, allowStale: true });
   assert.equal(stale.stale, true);
   assert.equal(alignHistory({ BTC: crypto() }, 1, { today: "2026-12-25" }).stale, false);

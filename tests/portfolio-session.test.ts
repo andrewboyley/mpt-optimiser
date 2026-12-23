@@ -193,6 +193,12 @@ test("import replaces holdings only: cash, fees and names stay, and a named wall
   ]);
   assert.equal(result.status, "saved");
   const [zar, retirement] = reload().wallets;
-  assert.deepEqual([zar.name, zar.amount, zar.fees.buyFee, zar.holdings.length], ["ZAR", 75, 0.4, 0]);
-  assert.deepEqual([retirement.name, retirement.amount, retirement.holdings.length], ["Retirement", 0, 1]);
+  assert.deepEqual(
+    [zar.name, zar.amount, zar.fees.buyFee, zar.holdings.length],
+    ["ZAR", 75, 0.4, 0],
+  );
+  assert.deepEqual(
+    [retirement.name, retirement.amount, retirement.holdings.length],
+    ["Retirement", 0, 1],
+  );
 });

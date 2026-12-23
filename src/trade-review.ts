@@ -45,6 +45,8 @@ export type PlannedTradeReview = {
   limitedNote?: string;
   /** The same notes split by wallet id, to sit inside that wallet's section. */
   limitedNotes: Record<string, string>;
+  /** Wallet id to a gentle hint, for a wallet that starts with no cash. */
+  cashNotes: Record<string, string>;
 };
 
 export type UnavailableTradeReview = {
@@ -57,6 +59,8 @@ export type TradeReview = PlannedTradeReview | UnavailableTradeReview;
 
 const orderNote =
   "Place each wallet's trades in this order. If you stop part-way, your portfolio stays as balanced as it can be.";
+export const noCashNote =
+  "No cash to invest in this wallet, so it can only rebalance by selling to buy.";
 const noTradeMessage = "No trades needed. Your portfolio already matches the target.";
 
 /** Presents a plan; the funding attribution is the plan's, not re-derived here. */
@@ -118,6 +122,9 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
         .filter(Boolean)
         .join(" ")
     : undefined;
+  const cashNotes = Object.fromEntries(
+    plan.walletTotals.filter((w) => w.startAmount === 0).map((w) => [w.id, noCashNote]),
+  );
   return {
     kind: rows.length ? "ready" : "none",
     rows,
@@ -140,6 +147,7 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
       : undefined,
     limitedNote,
     limitedNotes,
+    cashNotes,
   };
 }
 

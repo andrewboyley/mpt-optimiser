@@ -9,12 +9,12 @@ const line = (row: TradeReviewRow) =>
 
 /**
  * One line per trade for a broker note: "Sell STX40 25329.67 XYZ". Rows arrive grouped by wallet;
- * with several wallets each group gets a "Name wallet (XYZ)" line and a blank line between groups.
+ * with several wallets (`walletCount`, or groups) each group gets a "Name wallet (XYZ)" line and a blank line between groups.
  */
-export const tradesText = (rows: TradeReviewRow[]): string => {
+export const tradesText = (rows: TradeReviewRow[], walletCount = 0): string => {
   const groups = new Map<string, TradeReviewRow[]>();
   for (const row of rows) groups.set(row.walletId, [...(groups.get(row.walletId) ?? []), row]);
-  if (groups.size < 2) return rows.map(line).join("\n");
+  if (Math.max(groups.size, walletCount) < 2) return rows.map(line).join("\n");
   return [...groups.values()]
     .map((list) =>
       [`${list[0].walletName} wallet (${list[0].currency})`, ...list.map(line)].join("\n"),
