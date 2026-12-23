@@ -20,6 +20,7 @@ const suites = [
   "test:rebalance",
   "test:wallets",
   "test:ux-flow",
+  "test:csp",
 ];
 
 // Vite's own API gives a free port (port 0) and a clean shutdown without a custom process manager.
