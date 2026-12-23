@@ -50,3 +50,67 @@ test("upstream calls refuse redirects", async () => {
   await searchYahoo("a", spy).catch(() => {});
   assert.deepEqual(seen, ["error", "error"]);
 });
+
+const chartBody = {
+  chart: {
+    error: null,
+    result: [
+      {
+        meta: {
+          symbol: "AAPL",
+          currency: "USD",
+          instrumentType: "EQUITY",
+          exchangeTimezoneName: "America/New_York",
+        },
+        timestamp: [1738537200, 1738623600],
+        indicators: { quote: [{ close: [1, 2] }], adjclose: [{ adjclose: [1, 2] }] },
+      },
+    ],
+  },
+};
+const withFetch = async (upstream, run) => {
+  const original = globalThis.fetch;
+  globalThis.fetch = upstream;
+  try {
+    return await run();
+  } finally {
+    globalThis.fetch = original;
+  }
+};
+
+test("successful history and FX replies are cached briefly on the CDN, errors never", async () => {
+  const ok = await withFetch(
+    async () => Response.json(chartBody),
+    () => history(new Request(handlers.history[1])),
+  );
+  assert.equal(ok.status, 200);
+  assert.match(ok.headers.get("netlify-cdn-cache-control"), /s-maxage=300/);
+  const pair = structuredClone(chartBody);
+  pair.chart.result[0].meta.symbol = "USDEUR=X";
+  const fxOk = await withFetch(
+    async () => Response.json(pair),
+    () => fx(new Request(handlers.fx[1])),
+  );
+  assert.equal(fxOk.status, 200);
+  assert.match(fxOk.headers.get("netlify-cdn-cache-control"), /s-maxage=300/);
+  const bad = await withFetch(
+    async () => new Response("", { status: 500 }),
+    () => history(new Request(handlers.history[1])),
+  );
+  assert.equal(bad.headers.get("netlify-cdn-cache-control"), null);
+  assert.equal(bad.headers.get("cache-control"), "no-store");
+});
+
+test("a throttled reply says when to retry", async () => {
+  const response = await withFetch(
+    async () => new Response("", { status: 429 }),
+    () => history(new Request(handlers.history[1])),
+  );
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get("retry-after"), "60");
+});
+
+test("search rejects control characters in q", async () => {
+  const response = await search(new Request("https://site.test/api/search?q=a%00b"));
+  assert.equal(response.status, 400);
+});

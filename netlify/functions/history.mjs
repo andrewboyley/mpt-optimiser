@@ -20,6 +20,12 @@ export const json = (status, body, headers = {}) =>
     },
   });
 
+// Daily bars change once a day; five minutes still keeps a burst of identical lookups off Yahoo.
+export const CDN_CACHE = {
+  "cache-control": "public, max-age=0, must-revalidate",
+  "netlify-cdn-cache-control": "public, s-maxage=300, stale-while-revalidate=60",
+};
+
 export const methodNotAllowed = () =>
   json(405, { error: "method_not_allowed", message: "Use GET." }, { allow: "GET" });
 
@@ -191,7 +197,7 @@ export function failureResponse(error) {
     });
   }
   if (error?.code === "upstream_throttled")
-    return json(503, { error: error.code, message: error.message });
+    return json(503, { error: error.code, message: error.message }, { "retry-after": "60" });
   return json(502, safeFailure(error));
 }
 
@@ -216,7 +222,7 @@ export default async function handler(request) {
   }
 
   try {
-    return json(200, await fetchYahooHistory(symbol));
+    return json(200, await fetchYahooHistory(symbol), CDN_CACHE);
   } catch (error) {
     return failureResponse(error);
   }

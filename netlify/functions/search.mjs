@@ -61,7 +61,8 @@ export default async function handler(request) {
     [...url.searchParams.keys()].some((key) => key !== "q") ||
     queries.length !== 1 ||
     query.length < 1 ||
-    query.length > 40
+    query.length > 40 ||
+    /\p{Cc}/u.test(query)
   ) {
     return json(400, {
       error: "invalid_request",
@@ -83,7 +84,7 @@ export default async function handler(request) {
     if (error instanceof TypeError)
       return json(502, { error: "upstream_unavailable", message: "Symbol search is unavailable." });
     if (error?.code === "upstream_throttled")
-      return json(503, { error: error.code, message: error.message });
+      return json(503, { error: error.code, message: error.message }, { "retry-after": "60" });
     return json(502, safeFailure(error));
   }
 }

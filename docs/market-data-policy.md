@@ -57,6 +57,9 @@ characters and carry no portfolio data. Responses are cached on the CDN for one
 day per query. If search fails or throttles, a typed symbol is still accepted
 and checked when it is added or analysed.
 
+History and FX replies are cached on the CDN for five minutes. Errors are never
+cached, and a throttled reply carries `Retry-After`.
+
 ## Adjusted and unadjusted prices
 
 Adjusted close is used when present. A symbol with only close is labelled
