@@ -1,4 +1,4 @@
-import { failureResponse, fetchYahooHistory, json } from "./history.mjs";
+import { failureResponse, fetchYahooHistory, json, methodNotAllowed } from "./history.mjs";
 
 export const config = {
   path: "/api/fx",
@@ -9,7 +9,7 @@ const isCurrency = (value) => /^[A-Z]{3}$/.test(value ?? "");
 
 export default async function handler(request) {
   if (request.method !== "GET")
-    return json(405, { error: "method_not_allowed", message: "Use GET." });
+    return methodNotAllowed();
   const params = new URL(request.url).searchParams;
   const base = params.get("base");
   const quote = params.get("quote");

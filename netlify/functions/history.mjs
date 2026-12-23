@@ -15,9 +15,20 @@ export const json = (status, body, headers = {}) =>
       "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
       "x-content-type-options": "nosniff",
       "referrer-policy": "no-referrer",
+      "cross-origin-resource-policy": "same-origin",
       ...headers,
     },
   });
+
+export const methodNotAllowed = () =>
+  json(405, { error: "method_not_allowed", message: "Use GET." }, { allow: "GET" });
+
+const SAFE_CODES = new Set(["upstream_unavailable", "upstream_throttled", "invalid_response"]);
+// Only errors this module raised with a known code may show their message; anything else is generic.
+export const safeFailure = (error) =>
+  SAFE_CODES.has(error?.code)
+    ? { error: error.code, message: error.message }
+    : { error: "invalid_response", message: "The upstream response could not be used." };
 
 export async function readLimited(response, limit) {
   if (!response.body) return "";
@@ -120,6 +131,7 @@ export async function fetchYahooHistory(symbol, fetchImpl = fetch) {
   const timeout = setTimeout(() => controller.abort(), 8000);
   try {
     const response = await fetchImpl(upstream, {
+      redirect: "error",
       signal: controller.signal,
       headers: { accept: "application/json" },
     });
@@ -180,12 +192,12 @@ export function failureResponse(error) {
   }
   if (error?.code === "upstream_throttled")
     return json(503, { error: error.code, message: error.message });
-  return json(502, { error: error?.code ?? "invalid_response", message: error.message });
+  return json(502, safeFailure(error));
 }
 
 export default async function handler(request) {
   if (request.method !== "GET")
-    return json(405, { error: "method_not_allowed", message: "Use GET." });
+    return methodNotAllowed();
   const url = new URL(request.url);
   if (
     [...url.searchParams.keys()].some((key) => key !== "symbol") ||

@@ -1,4 +1,4 @@
-import { json, readLimited } from "./history.mjs";
+import { json, methodNotAllowed, readLimited, safeFailure } from "./history.mjs";
 
 export const config = {
   path: "/api/search",
@@ -23,6 +23,7 @@ export async function searchYahoo(query, fetchImpl = fetch) {
   const timeout = setTimeout(() => controller.abort(), 8000);
   try {
     const response = await fetchImpl(upstream, {
+      redirect: "error",
       signal: controller.signal,
       headers: { accept: "application/json" },
     });
@@ -53,7 +54,7 @@ export async function searchYahoo(query, fetchImpl = fetch) {
 
 export default async function handler(request) {
   if (request.method !== "GET")
-    return json(405, { error: "method_not_allowed", message: "Use GET." });
+    return methodNotAllowed();
   const url = new URL(request.url);
   const queries = url.searchParams.getAll("q");
   const query = queries[0]?.trim() ?? "";
@@ -84,6 +85,6 @@ export default async function handler(request) {
       return json(502, { error: "upstream_unavailable", message: "Symbol search is unavailable." });
     if (error?.code === "upstream_throttled")
       return json(503, { error: error.code, message: error.message });
-    return json(502, { error: error?.code ?? "invalid_response", message: error.message });
+    return json(502, safeFailure(error));
   }
 }
