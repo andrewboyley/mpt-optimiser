@@ -31,6 +31,7 @@
 
 | Feature                       | What you get                                                                                                                                                                                                                                    |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Symbol search**             | Type a company name or symbol, typos included, and pick from Yahoo's matches across every exchange, each with its name, exchange and type. If search is down, type the full symbol.                                                             |
 | **Holdings in your browser**  | Add any symbol Yahoo Finance prices daily (a share, ETF, fund, crypto pair, index or future) with its value, or import a `wallet,symbol,currency,value` CSV. Decimal commas such as `1234,50` work. Nothing but the symbol leaves your browser. |
 | **Risk-based target weights** | Hierarchical risk parity (HRP) spreads money so calmer, less related holdings get more. No return forecasts.                                                                                                                                    |
 | **Wallets**                   | One card per account, each with its own currency, cash, fees and holdings. Several wallets can share a currency. Money never moves between wallets.                                                                                             |
@@ -47,12 +48,20 @@
 
 <table>
   <tr>
+    <td width="50%"><img src="docs/images/search.png" alt="Symbol search: typing apple lists AAPL on NasdaqGS, APC.DE on XETRA and AAPL.MX on Mexico, each with its name and type."></td>
+    <td width="50%"><img src="docs/images/trades.png" alt="Proposed trades for a wallet: a one-line summary of sales, purchases, fees and cash left, then numbered sell and buy steps with weight bars and amounts."></td>
+  </tr>
+  <tr>
+    <td align="center">Search by name or symbol, on any exchange</td>
+    <td align="center">Trades in order, per wallet</td>
+  </tr>
+  <tr>
     <td width="50%"><img src="docs/images/chart-correlation.png" alt="Correlation heatmap with a diverging blue and pink scale and a ranked list of the closest pairs."></td>
-    <td width="50%"><img src="docs/images/chart-weights.png" alt="Weights chart: now, target and after-trades markers for each ticker with the change in points."></td>
+    <td width="50%"><img src="docs/images/chart-weights.png" alt="Target weights: a bar for each holding's weight now and a blue bar for its target, with the change in points."></td>
   </tr>
   <tr>
     <td align="center">Correlation, grouped as HRP sees it</td>
-    <td align="center">Weights now, at target and after trades</td>
+    <td align="center">Target weights against today</td>
   </tr>
   <tr>
     <td><img src="docs/images/chart-prices.png" alt="Price history of six holdings rebased to 100."></td>
@@ -64,7 +73,7 @@
   </tr>
 </table>
 
-Screenshots use synthetic prices. Regenerate them with
+Screenshots use synthetic prices and illustrative search results. Regenerate them with
 `node scripts/readme-screenshots.mjs` against a running dev server.
 Rebuild the demo GIF with `node scripts/demo-capture.mjs` against a running dev server, then `just demo`.
 
@@ -107,9 +116,9 @@ opt-in live-provider check.
    (HRP) target weights in your browser and estimates buys, sells, fees and
    remaining cash. Trades are for manual review; the app never places orders.
 
-The app keeps one portfolio in your browser. Only the symbol is sent in a
-market-history request; holding values, wallets, and fees stay in your
-browser. History is cached in IndexedDB. Refresh is user-initiated, and a
+The app keeps one portfolio in your browser. Only the search text, the
+symbol, or a currency pair leaves it; holding values, wallets, cash and fees
+stay in your browser. History is cached in IndexedDB. Refresh is user-initiated, and a
 one-year analysis window requires explicit opt-in. Target weights come from all
 holdings in all wallets together, valued in your home currency; each wallet is
 then planned on its own, with only its cash and its own sales. The app does not
@@ -118,26 +127,36 @@ model withdrawals or transfers between wallets.
 ### How data flows
 
 ```mermaid
-flowchart TD
+flowchart TB
     accTitle: Portfolio rebalance data flow
-    accDescr: The browser sends only the symbol to Netlify for Yahoo Finance price history. Holdings, wallets, fees, the history cache and the rebalance calculations stay in the browser.
+    accDescr: Three Netlify functions ask Yahoo Finance on the browser's behalf. Search gets only the typed text, history gets only the symbol, and exchange rates get only the currency pair. Holdings, wallets, cash, fees, cached prices and every calculation stay in the browser.
 
-    subgraph browser["Browser"]
-        portfolio["Holdings, wallets and fees"]
-        history["Price history"]
-        cache[("IndexedDB cache")]
-        optimise["HRP and fee-aware trade estimates"]
-        trades["Target weights, trades, fees and cash left"]
-
-        history <-->|Cached history| cache
-        portfolio --> optimise
-        history --> optimise
-        optimise --> trades
+    yahoo["Yahoo Finance"]
+    subgraph netlify["Netlify functions"]
+        direction LR
+        apiSearch["/api/search<br/>gets only the typed text"]
+        apiHistory["/api/history<br/>gets only the symbol"]
+        apiFx["/api/fx<br/>gets only the currency pair"]
     end
-
-    history -->|Symbol only| netlify["Netlify /api/history"]
-    netlify -->|Price history| history
-    yahoo["Yahoo Finance"] -->|Adjusted closes| netlify
+    subgraph browser["Your browser"]
+        search["Symbol search"]
+        prices["Price history and exchange rates"]
+        cache[("IndexedDB cache")]
+        wallets[("Wallets: holdings, cash, fees")]
+        weights["HRP target weights across all wallets"]
+        plan["Trades planned per wallet"]
+        search -->|Picked symbol| wallets
+        prices <--> cache
+        wallets --> weights
+        prices --> weights
+        weights --> plan
+    end
+    yahoo <--> apiSearch
+    yahoo <--> apiHistory
+    yahoo <--> apiFx
+    apiSearch <--> search
+    apiHistory <--> prices
+    apiFx <--> prices
 ```
 
 ### Market data status
