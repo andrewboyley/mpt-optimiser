@@ -17,6 +17,8 @@ type Options = {
   database?: IDBFactory;
   now?: number;
   signal?: AbortSignal;
+  /** Longest wait for the price service; the function itself gives up after 8 seconds. */
+  timeoutMs?: number;
 };
 export type HistoryResult = { series: HistorySeries; stale: boolean; storageAvailable: boolean };
 
@@ -64,6 +66,10 @@ function readSeries(symbol: string, body: unknown) {
 /** Keeps aborts and already-friendly errors; names a dropped connection or an offline browser. */
 function friendly(symbol: string, error: unknown): Error {
   if (error instanceof Error && error.name === "AbortError") return error;
+  if (error instanceof Error && error.name === "TimeoutError")
+    return new Error(
+      `The price service took too long for ${symbol}. ${NOTHING_CHANGED} Try again.`,
+    );
   if (error instanceof TypeError || !(error instanceof Error))
     return new Error(
       globalThis.navigator?.onLine === false
@@ -115,7 +121,10 @@ async function load(source: Source, options: Options): Promise<HistoryResult> {
   try {
     const response = await (options.fetcher ?? fetch)(source.url, {
       cache: "no-store",
-      signal: options.signal,
+      signal: AbortSignal.any([
+        AbortSignal.timeout(options.timeoutMs ?? 15_000),
+        ...(options.signal ? [options.signal] : []),
+      ]),
     });
     if (!response.ok) throw new Error(httpFailure(symbol, response.status));
     const body = await response.json();

@@ -90,3 +90,30 @@ test("aborts stay aborts and a cached series still raises the stale error type",
     return true;
   });
 });
+
+test("a request that hangs times out with a plain message, and a user abort stays an abort", async () => {
+  const hang = ((_url: string, init: RequestInit) =>
+    new Promise((_, reject) => {
+      const { signal } = init;
+      if (signal!.aborted) return reject(signal!.reason);
+      signal!.addEventListener("abort", () => reject(signal!.reason), { once: true });
+    })) as unknown as typeof fetch;
+  const timedOut = await (async () => {
+    try {
+      await getHistory("STX40", { fetcher: hang, database: new IDBFactory(), timeoutMs: 20 });
+    } catch (error) {
+      return error as Error;
+    }
+  })();
+  assert.match(timedOut!.message, /took too long.*STX40.*unchanged.*Try again/s);
+
+  const controller = new AbortController();
+  const pending = getHistory("STX40", {
+    fetcher: hang,
+    database: new IDBFactory(),
+    signal: controller.signal,
+    timeoutMs: 5000,
+  });
+  controller.abort();
+  await assert.rejects(pending, (error: Error) => error.name === "AbortError");
+});
