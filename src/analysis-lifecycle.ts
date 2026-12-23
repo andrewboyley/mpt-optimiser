@@ -13,7 +13,12 @@ import {
 export type AnalysisState =
   | { status: "idle" }
   | { status: "running" }
-  | { status: "success"; analysis: Analysis }
+  | {
+      status: "success";
+      analysis: Analysis;
+      /** An input changed after this result was calculated; it stays on screen, marked. */
+      outdated: boolean;
+    }
   | {
       status: "failure";
       message: string;
@@ -37,8 +42,8 @@ const unexpected: AnalysisOutcome = {
 export function createAnalysisLifecycle(loadHistory: HistoryLoader, loadFx?: FxLoader) {
   const machine = setup({
     types: {
-      context: {} as { outcome?: AnalysisOutcome },
-      events: {} as { type: "ANALYSE"; input: Input } | { type: "RESET" },
+      context: {} as { outcome?: AnalysisOutcome; outdated?: boolean },
+      events: {} as { type: "ANALYSE"; input: Input } | { type: "RESET" } | { type: "INVALIDATE" },
     },
     actors: {
       run: fromPromise<AnalysisOutcome, Input>(({ input, signal }) =>
@@ -49,8 +54,12 @@ export function createAnalysisLifecycle(loadHistory: HistoryLoader, loadFx?: FxL
     context: {},
     initial: "idle",
     on: {
-      ANALYSE: { target: ".running", reenter: true },
-      RESET: { target: ".idle", actions: assign({ outcome: undefined }) },
+      ANALYSE: {
+        target: ".running",
+        reenter: true,
+        actions: assign({ outdated: false }),
+      },
+      RESET: { target: ".idle", actions: assign({ outcome: undefined, outdated: false }) },
     },
     states: {
       idle: {},
@@ -68,7 +77,18 @@ export function createAnalysisLifecycle(loadHistory: HistoryLoader, loadFx?: FxL
           },
         },
       },
-      settled: {},
+      settled: {
+        on: {
+          // A result survives an edit, marked; a failure describes inputs that no longer exist.
+          INVALIDATE: [
+            {
+              guard: ({ context }) => context.outcome?.kind === "success",
+              actions: assign({ outdated: true }),
+            },
+            { target: "idle", actions: assign({ outcome: undefined }) },
+          ],
+        },
+      },
     },
   });
 
@@ -78,7 +98,7 @@ export function createAnalysisLifecycle(loadHistory: HistoryLoader, loadFx?: FxL
     const outcome = snapshot.context.outcome;
     if (!snapshot.matches("settled") || !outcome) return { status: "idle" };
     return outcome.kind === "success"
-      ? { status: "success", analysis: outcome.analysis }
+      ? { status: "success", analysis: outcome.analysis, outdated: !!snapshot.context.outdated }
       : { status: "failure", ...outcomeFlags(outcome) };
   };
 
@@ -98,6 +118,11 @@ export function createAnalysisLifecycle(loadHistory: HistoryLoader, loadFx?: FxL
     },
     reset() {
       actor.send({ type: "RESET" });
+    },
+    /** An input changed: keep a finished result as out of date, stop a run in progress, drop a failure. */
+    invalidate() {
+      if (actor.getSnapshot().matches("running")) actor.send({ type: "RESET" });
+      else actor.send({ type: "INVALIDATE" });
     },
   };
 }

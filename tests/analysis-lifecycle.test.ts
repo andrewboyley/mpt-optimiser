@@ -3,6 +3,7 @@ import { strict as assert } from "node:assert";
 import { account, portfolioOf } from "./fixtures/accounts.ts";
 import { createAnalysisLifecycle, type AnalysisState } from "../src/analysis-lifecycle.ts";
 import type { Portfolio } from "../src/analysis.ts";
+import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
 import { StaleHistoryError } from "../src/stale-history-error.ts";
 
 const portfolio = (): Portfolio =>
@@ -75,4 +76,36 @@ test("the run reads a copy of the portfolio taken when it started", async () => 
   lifecycle.subscribe((state) => (last = state))();
   assert.equal(last?.status, "failure");
   assert.equal(last?.status === "failure" && last.message, "stop");
+});
+
+test("invalidate keeps a finished result as out of date; a failure or idle state is just reset; a new run clears the mark", async () => {
+  const ok = createAnalysisLifecycle(async (symbol) => ({
+    series: syntheticSeries(symbol, { currency: "ZAR" }),
+    stale: false,
+    storageAvailable: true,
+  }));
+  let last: AnalysisState | undefined;
+  ok.subscribe((state) => (last = state));
+  ok.invalidate();
+  assert.equal(last?.status, "idle", "nothing to mark when idle");
+  ok.analyse(portfolio(), { ...options, allowStale: true });
+  await settle();
+  await settle();
+  assert.equal(last?.status === "success" && last.outdated, false);
+  ok.invalidate();
+  assert.equal(last?.status === "success" && last.outdated, true, "the result stays, marked");
+  ok.analyse(portfolio(), { ...options, allowStale: true });
+  assert.equal(last?.status, "running");
+  await settle();
+  await settle();
+  assert.equal(last?.status === "success" && last.outdated, false);
+
+  const failing = createAnalysisLifecycle(async () => {
+    throw new StaleHistoryError("late");
+  });
+  failing.subscribe((state) => (last = state));
+  failing.analyse(portfolio(), options);
+  await settle();
+  failing.invalidate();
+  assert.equal(last?.status, "idle", "a failure is dropped by an edit");
 });
