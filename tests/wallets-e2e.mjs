@@ -290,6 +290,96 @@ try {
       await context.close();
     }
 
+    // Cards collapse to one summary row, remember it across reloads, and reopen for errors.
+    {
+      const fees = { buyFee: 0.25, buyMinimum: 0, sellFee: 0.25, sellMinimum: 0 };
+      const seed = {
+        homeCurrency: "ZAR",
+        wallets: [
+          {
+            id: "a",
+            name: "ZAR",
+            currency: "ZAR",
+            amount: 2000,
+            fees,
+            holdings: [
+              { ticker: "NPN.JO", value: 5000, currency: "ZAR" },
+              { ticker: "STX40.JO", value: 2500, currency: "ZAR" },
+            ],
+          },
+          { id: "b", name: "USD", currency: "USD", amount: 10, fees: zeroFees, holdings: [] },
+        ],
+      };
+      const { context, page } = await openApp(width, { seed });
+      const zar = card(page);
+      const usd = card(page, "USD wallet");
+      const toggle = zar.getByRole("button", { name: "ZAR wallet", exact: true });
+      assert.equal(await toggle.getAttribute("aria-expanded"), "true", "starts expanded");
+      assert.ok((await toggle.boundingBox()).height >= 44 - 0.5, "44px disclosure");
+      await toggle.focus();
+      await page.keyboard.press("Enter");
+      assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+      await zar.getByText("ZAR 2,000.00 cash · 2 holdings · ZAR 7,500.00 invested").waitFor();
+      assert.equal(await zar.getByLabel("Cash to invest (ZAR)").isVisible(), false);
+      assert.equal(await zar.getByRole("button", { name: "Add holding" }).isVisible(), false);
+      await noOverflow(page, `collapsed at ${width}`);
+      await assertAAA(page, `${width}px collapsed card`);
+      const clipped = await zar.evaluate((el) => el.scrollWidth > el.clientWidth);
+      assert.equal(clipped, false, "collapsed card fits");
+
+      await page.reload();
+      assert.equal(await toggle.getAttribute("aria-expanded"), "false", "stays collapsed");
+      assert.equal(
+        await usd
+          .getByRole("button", { name: "USD wallet", exact: true })
+          .getAttribute("aria-expanded"),
+        "true",
+        "other cards are unaffected",
+      );
+
+      // The toolbar toggle (two wallets or more) collapses and expands every card.
+      await page.getByRole("button", { name: "Collapse all" }).click();
+      await page.getByRole("button", { name: "Expand all" }).click();
+      assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+      await page.getByRole("button", { name: "Collapse all" }).click();
+      assert.equal(
+        await usd
+          .getByRole("button", { name: "USD wallet", exact: true })
+          .getAttribute("aria-expanded"),
+        "false",
+      );
+      await page.getByRole("button", { name: "Expand all" }).waitFor();
+
+      // An invalid field reopens its card and takes focus, even inside the fee disclosure.
+      await page.getByRole("button", { name: "Expand all" }).click();
+      await zar.getByLabel("Cash to invest (ZAR)").fill("-5");
+      await toggle.click();
+      await page.getByRole("button", { name: "Analyse portfolio" }).click();
+      assert.equal(await toggle.getAttribute("aria-expanded"), "true", "reopened by the error");
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "walletAmount-a");
+      await zar.getByLabel("Cash to invest (ZAR)").fill("2000");
+      await zar.getByRole("button", { name: /^Fees:/ }).click();
+      await zar.getByLabel("Buy fee (%)").fill("-3");
+      await zar.getByRole("button", { name: /^Fees:/ }).click();
+      await toggle.click();
+      await page.getByRole("button", { name: "Analyse portfolio" }).click();
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "buyFee-a");
+
+      // A refused symbol's "Add to USD" action opens a collapsed target card.
+      await page.getByRole("button", { name: "Collapse all" }).click();
+      await toggle.click();
+      await addInCard(page, "aapl", "50");
+      await zar.getByRole("button", { name: "Add AAPL to USD" }).click();
+      assert.equal(
+        await usd
+          .getByRole("button", { name: "USD wallet", exact: true })
+          .getAttribute("aria-expanded"),
+        "true",
+      );
+      await usd.getByRole("cell", { name: "AAPL", exact: true }).waitFor();
+      await context.close();
+    }
+
     // Both migrations, loaded through the real app.
     {
       const { context, page } = await openApp(width, {

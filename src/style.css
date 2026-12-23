@@ -121,3 +121,13 @@
   /* Beats Carbon's [data-invalid]~ selectors, which hardcode #da1e28. */
   color: var(--cds-text-error);
 }
+.wallet-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cds-spacing-04);
+}
+@media (min-width: 42rem) {
+  .wallet-toolbar > .bx--btn {
+    align-self: flex-end;
+  }
+}

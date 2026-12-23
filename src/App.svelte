@@ -123,10 +123,32 @@
       window.removeEventListener("hashchange", route);
     };
   });
+  // Which cards are collapsed, by wallet id. A UI preference, kept apart from the portfolio record.
+  const COLLAPSED_KEY = "wallet-collapsed";
+  const readCollapsed = (): Record<string, boolean> => {
+    try {
+      return JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "{}") ?? {};
+    } catch {
+      return {};
+    }
+  };
+  let collapsed: Record<string, boolean> = readCollapsed();
+  function setCollapsed(next: Record<string, boolean>) {
+    collapsed = next;
+    try {
+      localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
+    } catch {}
+  }
+  const toggleCard = (id: string) => setCollapsed({ ...collapsed, [id]: !collapsed[id] });
+  const expand = (id: string) => collapsed[id] && setCollapsed({ ...collapsed, [id]: false });
+  $: allCollapsed = portfolio.wallets.every(({ id }) => collapsed[id]);
+  const setAll = (value: boolean) =>
+    setCollapsed(Object.fromEntries(portfolio.wallets.map(({ id }) => [id, value])));
   const focusCard = async (id: string) => {
     await tick();
     document.getElementById(`card-heading-${id}`)?.focus();
   };
+  const walletOfField = (inputId: string) => inputId.slice(inputId.indexOf("-") + 1);
   async function addHolding(walletId: string, symbol: string, amount: number) {
     adding = true;
     const result = await session.add(walletId, symbol, amount, (held) =>
@@ -151,6 +173,7 @@
       target = portfolio.wallets[portfolio.wallets.length - 1];
     }
     mismatch = undefined;
+    expand(target.id);
     if (await addHolding(target.id, symbol, amount)) await focusCard(target.id);
   }
   const updateHoldingValue = (walletId: string, symbol: string, amount: number | null) =>
@@ -200,6 +223,8 @@
     const invalid = firstInvalidVisibleInput();
     if (invalid) {
       lifecycle.reset();
+      expand(walletOfField(invalid));
+      await tick();
       await tick();
       document.getElementById(invalid)?.focus();
       return;
@@ -312,6 +337,8 @@
                         ? walletForCurrency(portfolio, mismatch.currency)
                         : undefined}
                       canRemove={!wallet.holdings.length && portfolio.wallets.length > 1}
+                      collapsed={!!collapsed[wallet.id]}
+                      onToggle={toggleCard}
                       onField={updateField}
                       onRename={(id, name) => walletChange(session.renameWallet(id, name))}
                       onRemove={(id) => walletChange(session.removeWallet(id))}
@@ -337,7 +364,14 @@
                       />
                     {/key}
                   {/if}
-                  <AddWallet onAdd={addWalletCard} />
+                  <div class="wallet-toolbar">
+                    <AddWallet onAdd={addWalletCard} />
+                    {#if portfolio.wallets.length > 1}
+                      <Button kind="ghost" on:click={() => setAll(!allCollapsed)}
+                        >{allCollapsed ? "Expand all" : "Collapse all"}</Button
+                      >
+                    {/if}
+                  </div>
                   <div class="button-row">
                     <FileUploaderButton
                       id="holdings-csv"
