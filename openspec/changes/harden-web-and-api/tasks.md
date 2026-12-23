@@ -12,7 +12,7 @@
 
 ## 3b. Remaining audit items
 
-- [x] CDN cache, Retry-After, control characters, client timeout, CSP styles, theme-color, error boundary, charts split, CI audit, Dependabot.
+- [x] CDN cache, Retry-After, control characters, client timeout, CSP checked in dev and production, theme-color, error boundary, charts split, CI audit, Dependabot.
 
 ## 4. Verify
 

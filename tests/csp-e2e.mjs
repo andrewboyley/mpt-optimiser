@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { build } from "vite";
+import { build, createServer as createViteServer } from "vite";
 import { chromium } from "playwright";
 import { savedRecord } from "./fixtures/portfolio-record.mjs";
 import { historyMeta } from "./fixtures/history-meta.mjs";
@@ -30,13 +30,33 @@ const server = createServer((req, res) => {
   createReadStream(file).pipe(res);
 }).listen(0);
 const base = `http://127.0.0.1:${server.address().port}`;
+// `just dev` runs Vite behind `netlify dev`, which sends the same headers; Vite injects CSS as <style> tags there.
+const dev = await createViteServer({
+  logLevel: "silent",
+  server: { port: 0, host: "127.0.0.1", headers: { "content-security-policy": csp } },
+});
+await dev.listen();
+const devBase = `http://127.0.0.1:${dev.httpServer.address().port}`;
 const systemChromium = spawnSync("which", ["chromium"], { encoding: "utf8" }).stdout.trim();
 const browser = await chromium.launch({
   headless: true,
   ...(existsSync(chromium.executablePath()) ? {} : { executablePath: systemChromium || undefined }),
 });
 try {
-  assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/, "CSP must not allow inline code");
+  assert.doesNotMatch(
+    /script-src [^;]*/.exec(csp)[0],
+    /unsafe-inline|unsafe-eval/,
+    "CSP must not allow inline scripts",
+  );
+  const devPage = await browser.newPage();
+  await devPage.goto(devBase);
+  await devPage.getByRole("button", { name: "Analyse portfolio" }).first().waitFor();
+  assert.match(
+    await devPage.evaluate(() => getComputedStyle(document.body).fontFamily),
+    /IBM Plex Sans/,
+    "dev server styles must apply under the CSP",
+  );
+  await devPage.close();
   const context = await browser.newContext();
   const violations = [];
   await context.route("**/api/history*", (route) => {
@@ -79,4 +99,5 @@ try {
 } finally {
   await browser.close();
   server.close();
+  await dev.close();
 }
