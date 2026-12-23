@@ -6,9 +6,6 @@ const MINUS = "\u2212";
 const clampPct = (value: number) => Math.min(100, Math.max(0, value));
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
-/** A fee above this share of the gross trade is flagged on its row. */
-export const FEE_FLAG_RATIO = 0.01;
-
 export type WeightBar = {
   /** Positions as percentages of the track, which runs from 0 to the scale maximum. */
   tickPct: number;
@@ -79,7 +76,6 @@ export function largestByWallet(rows: TradeReviewRow[]) {
 export function feeFlag(row: TradeReviewRow) {
   if (row.grossAmount <= 0) return undefined;
   if (row.estimatedFeeAmount > row.grossAmount) return "Fee over trade value";
-  if (row.estimatedFeeAmount > row.grossAmount * FEE_FLAG_RATIO) return "Fee over 1%";
   return undefined;
 }
 

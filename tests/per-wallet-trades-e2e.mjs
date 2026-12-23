@@ -62,12 +62,12 @@ try {
     );
     assert.equal(
       flat(await section("USD").locator("p.secondary").innerText()),
-      "USD buys are limited to the US$27.59 in your USD wallet and sales.",
+      "USD buys are limited to the US$28.45 in your USD wallet and sales.",
     );
-    assert.match(rows[2], /^1 Sell BBB .*US\$28\.59.*US\$1\.00/, rows[2]);
+    assert.match(rows[2], /^1 Sell BBB .*US\$28\.59.*US\$0\.14/, rows[2]);
     assert.match(rows[1], /^1 Buy AAA .*ZAR 1,324\.00.*ZAR 13\.24$/, rows[1]);
     assert.match(rows[0], /^1 Buy CCC .*JP¥9,950.*JP¥50$/, "whole yen, no decimals");
-    assert.match(rows[3], /^2 Buy DDD .*US\$26\.59 US\$1\.00 Fee over 1%$/, rows[3]);
+    assert.match(rows[3], /^2 Buy DDD .*US\$28\.31 US\$0\.14$/, rows[3]);
     // Per-wallet totals, each in its own currency.
     const group = (name) => region.getByRole("group", { name: `Trade totals ${name}` });
     const jpy = flat(await group("JPY").innerText());
@@ -77,7 +77,7 @@ try {
     const usd = flat(await group("USD").innerText());
     assert.match(
       usd,
-      /Sales US\$28\.59 Sell fees US\$1\.00 Purchases US\$26\.59 Buy fees US\$1\.00/,
+      /Sales US\$28\.59 Sell fees US\$0\.14 Purchases US\$28\.31 Buy fees US\$0\.14/,
     );
     // Fits the viewport; stays a table.
     const over = await page.evaluate(

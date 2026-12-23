@@ -5,7 +5,7 @@ import { reviewAllocation, targetMoves, weightMoves } from "../src/allocation-re
 import { StandardFeeSchedule, type FeeAssumption } from "../src/fees/standard-fee-schedule.ts";
 
 const fee = (ratePercent: number, minimum = 0): FeeAssumption => ({ ratePercent, minimum });
-const schedule = new StandardFeeSchedule(fee(0.5, 1), fee(0.5, 1));
+const schedule = new StandardFeeSchedule(fee(0.5, 0.05), fee(0.5, 0.05));
 
 const review = (
   holdings: Record<string, number>,

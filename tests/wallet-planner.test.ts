@@ -47,8 +47,8 @@ test("a symbol held in two wallets is one asset: the later wallet does not buy p
 });
 
 test("two wallets in one currency stay separate: one wallet's sale does not fund the other", () => {
-  // Total R300, A and B 0.5 each: targets R150. w1 holds A 300 and sells 150; w2 holds B 0 with no
-  // cash, so it buys nothing and w1's R150 stays in w1.
+  // Total R300, A and B 0.5 each: targets R150. w1 holds A 300 (R150 over) but has nothing to buy
+  // in w1, so selling would only idle cash: no trade. w2 holds B 0 with no cash and buys nothing.
   const plan = planTrades({
     homeCurrency: "ZAR",
     fxRates: {},
@@ -63,11 +63,11 @@ test("two wallets in one currency stay separate: one wallet's sale does not fund
     targetWeights: { A: 0.5, B: 0.5 },
     feeSchedules,
   });
-  assert.deepEqual(rows(plan), [["w1", 1, "sell", "A", 150]]);
+  assert.deepEqual(rows(plan), []);
   assert.deepEqual(
     plan.walletTotals.map((w) => [w.id, w.residualAmount]),
     [
-      ["w1", 150],
+      ["w1", 0],
       ["w2", 0],
     ],
   );
@@ -75,12 +75,13 @@ test("two wallets in one currency stay separate: one wallet's sale does not fund
 });
 
 test("each wallet uses its own fees", () => {
-  // Same shape as above with w1 charging 10% on buys: w1 R110 buys A 100 + fee 10, w2 free buys 100.
+  // Total R201, A and B 0.5 each: targets R100.50. w1 charges 1% on buys: its R101 buys A 100 + fee
+  // 1.00 (exactly 1%). w2 is free and buys B 100 of its R100.
   const plan = planTrades({
     homeCurrency: "ZAR",
     fxRates: {},
     wallets: [
-      { id: "w1", name: "Main", currency: "ZAR", amount: 110 },
+      { id: "w1", name: "Main", currency: "ZAR", amount: 101 },
       { id: "w2", name: "TFSA", currency: "ZAR", amount: 100 },
     ],
     holdings: [
@@ -89,14 +90,14 @@ test("each wallet uses its own fees", () => {
     ],
     targetWeights: { A: 0.5, B: 0.5 },
     feeSchedules: {
-      w1: new StandardFeeSchedule({ ratePercent: 10, minimum: 0 }, { ratePercent: 0, minimum: 0 }),
+      w1: new StandardFeeSchedule({ ratePercent: 1, minimum: 0 }, { ratePercent: 0, minimum: 0 }),
       w2: free,
     },
   });
   assert.deepEqual(
     plan.trades.map((t) => [t.walletId, t.ticker, t.grossAmount, t.estimatedFeeAmount]).sort(),
     [
-      ["w1", "A", 100, 10],
+      ["w1", "A", 100, 1],
       ["w2", "B", 100, 0],
     ],
   );

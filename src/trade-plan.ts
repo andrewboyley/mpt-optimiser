@@ -1,6 +1,9 @@
 import { FeeUnavailableError, type FeeOrder, type FeeSchedule } from "./fees/fee-schedule.ts";
 import { fromMinor, toMinor } from "./fees/money.ts";
 
+/** A trade whose estimated fee is a larger share of its gross value than this is left out. */
+export const FEE_FLAG_RATIO = 0.01;
+
 export type PlanHolding = { ticker: string; value: number; currency: string; walletId: string };
 /** One wallet account: its cash in its own currency; `id` is what trades and fee schedules key on. */
 export type PlanWallet = { id: string; name: string; currency: string; amount: number };
@@ -43,11 +46,11 @@ export type SkippedTrade = {
   walletId: string;
   ticker: string;
   currency: string;
-  side: "sell";
+  side: "buy" | "sell";
   grossAmount: number;
   estimatedFeeAmount: number;
-  /** A sell that nets nothing (fee at or above its value) is not worth ordering. */
-  reason: "fee-not-below-value";
+  /** A sell that nets nothing (fee at or above its value), or any trade whose fee is over 1% of it. */
+  reason: "fee-not-below-value" | "fee-over-1-percent";
 };
 
 /** One wallet's money through the plan, in its own currency. */
@@ -76,6 +79,8 @@ export type TradePlan = {
   trades: Trade[];
   skipped: SkippedTrade[];
   limited: LimitedWallet[];
+  /** Holdings left above target because selling them could not be redeployed in their wallet. */
+  aboveTarget: { walletId: string; ticker: string }[];
   walletTotals: WalletTotals[];
   homeCurrency: string;
   totalFeesAmount: number;
@@ -232,76 +237,156 @@ export function planTrades(input: TradePlanInput): TradePlan {
     (x, y) => walletHome(y) - walletHome(x) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0),
   );
 
+  type Need = { ticker: string; amount: number };
+  type Over = { ticker: string; excess: number };
+  const orderOf = (b: Book, side: Pending["side"], ticker: string, gross: number): Pending => ({
+    ticker,
+    walletId: b.id,
+    currency: b.currency,
+    side,
+    gross,
+    fee: feeMinor(b, { side, ticker, grossCents: gross }),
+  });
+
   /**
-   * Spends one wallet on its most underweight holdings first: every buy takes a holding down to the
+   * Spends `cash` on the most underweight holdings first: every buy takes a holding down to the
    * same remaining shortfall (`level`), the smallest one the money allows, which minimises the sum of
-   * squared weight deviations. A buy whose fee is not below its value is left out.
+   * squared weight deviations.
    */
-  function waterFill(b: Book) {
+  function waterFill(b: Book, needs: Need[], cash: number) {
     const amountsAt = (level: number) => {
-      const amounts = new Map<string, number>();
+      const buys: Pending[] = [];
       let cost = 0;
-      for (const { ticker, amount } of b.needs) {
-        const gross = amount - level;
-        if (gross <= 0) continue;
-        const fee = feeMinor(b, { side: "buy", ticker, grossCents: gross });
-        if (fee >= gross) continue;
-        amounts.set(ticker, gross);
-        cost += gross + fee;
+      for (const { ticker, amount } of needs) {
+        if (amount - level <= 0) continue;
+        const order = orderOf(b, "buy", ticker, amount - level);
+        buys.push(order);
+        cost += order.gross + order.fee;
       }
-      return { amounts, cost };
+      return { buys, cost };
     };
     let low = 0,
-      high = Math.max(0, ...b.needs.map((n) => n.amount));
+      high = Math.max(0, ...needs.map((n) => n.amount));
     while (low < high) {
       const mid = Math.floor((low + high) / 2);
-      if (amountsAt(mid).cost <= b.cash) high = mid;
+      if (amountsAt(mid).cost <= cash) high = mid;
       else low = mid + 1;
     }
-    return { level: low, amounts: amountsAt(low).amounts };
+    return { level: low, buys: amountsAt(low).buys };
   }
 
-  for (const b of planned) {
-    for (const ticker of tickers) {
-      if (!b.holds.has(ticker)) continue;
-      const current = b.holds.get(ticker)!;
-      const difference = shortfall[ticker];
-      if (difference < 0) {
-        const gross = Math.min(-difference, current);
-        if (gross <= 0) continue;
-        const fee = feeMinor(b, { side: "sell", ticker, grossCents: gross });
-        if (fee >= gross) {
-          skipped.push({
-            walletId: b.id,
-            ticker,
-            currency: b.currency,
-            side: "sell",
-            grossAmount: fromMinor(gross, b.currency),
-            estimatedFeeAmount: fromMinor(fee, b.currency),
-            reason: "fee-not-below-value",
-          });
-          continue;
+  /**
+   * A wallet sells only to fund its own buys: its cash first, then the most overweight holdings
+   * levelled downward, the least selling that pays for every buy (or all it can, if short).
+   */
+  function draft(b: Book, needs: Need[], overs: Over[]) {
+    const sellsAt = (level: number) =>
+      overs.flatMap(({ ticker, excess }) =>
+        excess - level > 0 ? [orderOf(b, "sell", ticker, excess - level)] : [],
+      );
+    const net = (sells: Pending[]) => sells.reduce((sum, s) => sum + s.gross - s.fee, 0);
+    const buyCost = needs.reduce((sum, n) => {
+      const order = orderOf(b, "buy", n.ticker, n.amount);
+      return sum + order.gross + order.fee;
+    }, 0);
+    let sells: Pending[] = [];
+    if (buyCost > b.start && overs.length) {
+      const enough = (level: number) => b.start + net(sellsAt(level)) >= buyCost;
+      let low = 0,
+        high = Math.max(...overs.map((o) => o.excess));
+      if (enough(0)) {
+        while (low < high) {
+          const mid = Math.ceil((low + high) / 2);
+          if (enough(mid)) low = mid;
+          else high = mid - 1;
         }
-        pending.push({ ticker, walletId: b.id, currency: b.currency, side: "sell", gross, fee });
-        b.cash += gross - fee;
-        b.sales += gross;
-        b.sellFees += fee;
-        shortfall[ticker] += gross;
-      } else if (difference > 0) b.needs.push({ ticker, amount: difference });
+      }
+      sells = sellsAt(low);
     }
-    const { level, amounts } = waterFill(b);
-    if (level > 0)
+    const cash = b.start + net(sells);
+    return { sells, cash, ...waterFill(b, needs, cash) };
+  }
+
+  /** Plans one wallet; a trade whose fee is over 1% of its value is dropped and the wallet re-planned. */
+  function planWallet(b: Book) {
+    const held = tickers.filter((t) => b.holds.has(t));
+    const needs = held
+      .filter((t) => shortfall[t] > 0)
+      .map((ticker) => ({ ticker, amount: shortfall[ticker] }));
+    const overs = held
+      .filter((t) => shortfall[t] < 0 && b.holds.get(t)! > 0)
+      .map((ticker) => ({
+        ticker,
+        excess: Math.min(-shortfall[ticker], b.holds.get(ticker)!),
+      }));
+    const dropped = new Set<string>();
+    for (;;) {
+      const plan = draft(
+        b,
+        needs.filter((n) => !dropped.has(`buy:${n.ticker}`)),
+        overs.filter((o) => !dropped.has(`sell:${o.ticker}`)),
+      );
+      const orders = [...plan.sells, ...plan.buys];
+      const bad = orders
+        .filter((o) => o.fee > o.gross * FEE_FLAG_RATIO)
+        .sort(
+          (x, y) =>
+            y.fee * x.gross - x.fee * y.gross ||
+            (x.side === y.side ? 0 : x.side === "sell" ? -1 : 1) ||
+            (x.ticker < y.ticker ? -1 : 1),
+        )[0];
+      if (!bad) return commit(b, plan);
+      dropped.add(`${bad.side}:${bad.ticker}`);
+      skipped.push({
+        walletId: b.id,
+        ticker: bad.ticker,
+        currency: b.currency,
+        side: bad.side,
+        grossAmount: fromMinor(bad.gross, b.currency),
+        estimatedFeeAmount: fromMinor(bad.fee, b.currency),
+        reason:
+          bad.side === "sell" && bad.fee >= bad.gross
+            ? "fee-not-below-value"
+            : "fee-over-1-percent",
+      });
+    }
+  }
+
+  function commit(b: Book, plan: ReturnType<typeof draft>) {
+    for (const sell of plan.sells) {
+      pending.push(sell);
+      b.sales += sell.gross;
+      b.sellFees += sell.fee;
+      shortfall[sell.ticker] += sell.gross;
+    }
+    b.cash = plan.cash;
+    if (plan.level > 0)
       limited.push({
         walletId: b.id,
         currency: b.currency,
         availableAmount: fromMinor(b.cash, b.currency),
       });
-    for (const [ticker, gross] of amounts) {
-      const fee = feeMinor(b, { side: "buy", ticker, grossCents: gross });
-      pending.push({ ticker, walletId: b.id, currency: b.currency, side: "buy", gross, fee });
-      shortfall[ticker] -= gross;
+    for (const buy of plan.buys) {
+      pending.push(buy);
+      shortfall[buy.ticker] -= buy.gross;
     }
   }
+
+  for (const b of planned) planWallet(b);
+
+  /** Holdings still above target whose sale money would have had nowhere to go in their wallet. */
+  const aboveTarget = [...books.values()]
+    .sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
+    .flatMap((b) =>
+      tickers
+        .filter(
+          (t) =>
+            b.holds.get(t)! > 0 &&
+            shortfall[t] < 0 &&
+            !skipped.some((s) => s.walletId === b.id && s.ticker === t),
+        )
+        .map((ticker) => ({ walletId: b.id, ticker })),
+    );
 
   /**
    * Trades are grouped by wallet, because money cannot move between wallets. The wallet whose
@@ -439,6 +524,7 @@ export function planTrades(input: TradePlanInput): TradePlan {
       trades,
       skipped,
       limited,
+      aboveTarget,
       walletTotals,
       homeCurrency,
       totalFeesAmount: homeRounded(fees),

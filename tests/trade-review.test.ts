@@ -6,7 +6,7 @@ import { buildTradeReview, unavailableTradeReview } from "../src/trade-review.ts
 import { StandardFeeSchedule, type FeeAssumption } from "../src/fees/standard-fee-schedule.ts";
 
 const fee = (ratePercent: number, minimum = 0): FeeAssumption => ({ ratePercent, minimum });
-const schedule = new StandardFeeSchedule(fee(0.5, 1), fee(0.5, 1));
+const schedule = new StandardFeeSchedule(fee(0.5, 0.05), fee(0.5, 0.05));
 
 test("a buy funded by planned sales is flagged with the amount drawn from sale proceeds", () => {
   const plan = planTrades({
@@ -214,5 +214,28 @@ test("the review carries the step numbers and one plain line about the order", (
   assert.equal(
     review.orderNote,
     "Place each wallet's trades in this order. If you stop part-way, your portfolio stays as balanced as it can be.",
+  );
+});
+
+test("a wallet whose overweight holdings cannot be redeployed in it says so, and fee-dropped trades are named", () => {
+  const plan = planWallets({
+    holdings: [
+      { ticker: "AAPL", value: 300, currency: "USD" },
+      { ticker: "MSFT", value: 50, currency: "USD" },
+      { ticker: "NPN", value: 0, currency: "ZAR" },
+    ],
+    targetWeights: { AAPL: 0.1, MSFT: 0.1, NPN: 0.8 },
+    wallets: [
+      { currency: "USD", amount: 0 },
+      { currency: "ZAR", amount: 100 },
+    ],
+    feeSchedules: { ZAR: new StandardFeeSchedule(fee(0), fee(0)), USD: schedule },
+    fxRates: { USD: 10 },
+    homeCurrency: "ZAR",
+  });
+  const review = buildTradeReview(plan);
+  assert.equal(
+    review.limitedNotes.USD,
+    "USD wallet: AAPL and MSFT stay above target because its sale money could only sit as cash in this wallet.",
   );
 });

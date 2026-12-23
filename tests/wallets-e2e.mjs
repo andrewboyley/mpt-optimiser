@@ -197,9 +197,9 @@ try {
             id: "a",
             name: "ZAR",
             currency: "ZAR",
-            amount: 0,
+            amount: 300,
             fees: zeroFees,
-            holdings: [{ ticker: "NPN.JO", value: 1000, currency: "ZAR" }],
+            holdings: [{ ticker: "NPN.JO", value: 100, currency: "ZAR" }],
           },
           {
             id: "b",
@@ -241,7 +241,7 @@ try {
       await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
       const region = page.getByRole("region", { name: "Proposed trades" });
       await region.waitFor();
-      // Two trade groups of the same currency, headed by wallet name, each with its steps from 1.
+      // Both wallets are underweight, so each buys with its own cash: two groups, steps from 1.
       const headings = await region.getByRole("heading", { level: 4 }).allInnerTexts();
       assert.deepEqual([...headings].sort(), ["TFSA wallet (ZAR)", "ZAR wallet"]);
       for (const name of ["ZAR", "TFSA"]) {

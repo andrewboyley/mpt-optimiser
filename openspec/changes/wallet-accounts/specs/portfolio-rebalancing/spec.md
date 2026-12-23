@@ -85,3 +85,28 @@ The application SHALL present proposed trades as one section per wallet when the
 
 - **WHEN** the plan involves more than one wallet
 - **THEN** the application SHALL show a totals group for each wallet in its own currency
+
+## ADDED Requirements
+
+### Requirement: Sell only to fund buys in the same wallet
+
+The application SHALL plan sells only to fund buys in the same wallet, because money cannot move between wallets. A wallet SHALL use its own cash first and sell only as much as its own buys still need, taking the most overweight holdings down first to a common level. Weights SHALL stay global across wallets. A wallet with no underweight holding to buy SHALL make no trades and keep its cash as residual. When a holding stays above target for this reason, the application SHALL show a short note naming the wallet and holding, such as "USD wallet: AAPL stays above target because its sale money could only sit as cash in this wallet."
+
+#### Scenario: Nothing to buy in a wallet
+
+- **WHEN** every holding in a wallet is above target
+- **THEN** the wallet has no trades, its cash is residual, and the note names the holdings that stay above target
+
+#### Scenario: Sell only what the buys need
+
+- **WHEN** a wallet holds an overweight and an underweight symbol and its cash does not cover the buy
+- **THEN** it sells only the shortfall of the overweight one, not its whole excess
+
+### Requirement: Drop trades with a fee over 1% of their value
+
+The application SHALL leave out any trade whose estimated fee is more than 1% of its gross value, list it as not planned with its reason, and plan again without it so that money from a dropped sell does not fund a buy. The "Fee over 1%" row flag SHALL NOT exist.
+
+#### Scenario: Large fee share
+
+- **WHEN** a trade's estimated fee is 1.2% of its value
+- **THEN** it is not in the plan, it is named in the not-planned note, and the remaining buys are funded without its proceeds

@@ -28,7 +28,7 @@ const plan = planTrades({
     { id: "JPY", name: "JPY", currency: "JPY", amount: 10000 },
     { id: "USD", name: "USD", currency: "USD", amount: 0 },
   ],
-  feeSchedules: { ZAR: schedule(1, 5), USD: schedule(0.5, 1), JPY: schedule(0.1, 50) },
+  feeSchedules: { ZAR: schedule(1, 5), USD: schedule(0.5, 0.1), JPY: schedule(0.1, 50) },
 });
 (window as unknown as { plan: unknown }).plan = plan;
 mount(TradeReview, {

@@ -119,15 +119,14 @@ test("cash, sale proceeds and leftover cash each get a segment that sums to the 
   assert.ok(Math.abs(segments.reduce((sum, s) => sum + s.pct, 0) - 100) < 1e-9);
 });
 
-test("a trade whose fee is above 1% is flagged in words, a larger fee than the trade says so", () => {
+test("a fee larger than the trade is flagged in words", () => {
   assert.equal(feeFlag(buy(0.73, 1, 0)), "Fee over trade value");
-  assert.equal(feeFlag(buy(100, 1.5, 0)), "Fee over 1%");
-  assert.equal(feeFlag(buy(1000, 5, 0)), undefined);
+  assert.equal(feeFlag(buy(100, 1.5, 0)), undefined);
 });
 
 test("every funding figure reconciles with a labelled summary figure", () => {
   const schedule = new StandardFeeSchedule(
-    { ratePercent: 0.5, minimum: 300 },
+    { ratePercent: 0.5, minimum: 1 },
     { ratePercent: 0.5, minimum: 1 },
   );
   const plan = planTrades({
