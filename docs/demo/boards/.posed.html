@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1280, height=720" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: "IBM Plex Sans";
+        font-weight: 400;
+        src: url("assets/fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "IBM Plex Sans";
+        font-weight: 600;
+        src: url("assets/fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
+      }
+      :root {
+        --ground: #f4f4f4;
+        --panel: #ffffff;
+        --ink: #161616;
+        --accent: #0f62fe;
+        --font-display: "IBM Plex Sans", sans-serif;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1280px;
+        height: 720px;
+        overflow: hidden;
+        background: var(--ground);
+      }
+      #root {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        background: var(--ground);
+        font-family: var(--font-display);
+      }
+      #view {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1280px;
+        height: 636px;
+        overflow: hidden;
+        background: var(--ground);
+      }
+      #cam {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1440px;
+        height: 3181px;
+        transform-origin: 0 0;
+      }
+      #cam img {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1440px;
+        height: 3181px;
+      }
+      #after-layer {
+        position: absolute;
+        inset: 0;
+      }
+      .cover {
+        position: absolute;
+        left: 744px;
+        width: 616px;
+        background: var(--panel);
+        clip-path: inset(100% 0 0 0);
+      }
+      #press {
+        position: absolute;
+        left: 744px;
+        top: 424px;
+        width: 191px;
+        height: 48px;
+        background: #000;
+        opacity: 0;
+      }
+      #cursor {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 30px;
+        height: 44px;
+        z-index: 5;
+        opacity: 0;
+        transform-origin: 0 0;
+      }
+      #band {
+        position: absolute;
+        left: 0;
+        top: 636px;
+        width: 1280px;
+        height: 84px;
+        background: var(--panel);
+        border-top: 1px solid #c6c6c6;
+        z-index: 6;
+      }
+      .line {
+        position: absolute;
+        left: 48px;
+        top: 0;
+        height: 83px;
+        line-height: 83px;
+        font-size: 32px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        color: var(--ink);
+        white-space: nowrap;
+      }
+      #end {
+        position: absolute;
+        inset: 0;
+        z-index: 9;
+      }
+      #flood {
+        position: absolute;
+        inset: 0;
+        background: var(--accent);
+        clip-path: inset(100% 0 0 0);
+      }
+      #mark {
+        position: absolute;
+        left: 96px;
+        top: 232px;
+        font-size: 124px;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+        line-height: 1;
+        color: #fff;
+        white-space: nowrap;
+      }
+      #mark span {
+        display: inline-block;
+        opacity: 0;
+      }
+      #sub {
+        position: absolute;
+        left: 100px;
+        top: 392px;
+        font-size: 40px;
+        font-weight: 400;
+        color: #fff;
+        opacity: 0;
+      }
+      #note {
+        position: absolute;
+        left: 100px;
+        top: 640px;
+        font-size: 22px;
+        font-weight: 400;
+        color: #fff;
+        opacity: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="20" data-width="1280" data-height="720">
+      <div id="view">
+        <div id="cam" data-layout-allow-overflow>
+          <img id="before-img" src="assets/screens/before-page.png" alt="" />
+          <div id="after-layer">
+            <img id="after-img" src="assets/screens/after-page.png" alt="" />
+            <div class="cover" id="cz0" style="top: 1053px; height: 83px"></div>
+            <div class="cover" id="cz1" style="top: 1136px; height: 83px"></div>
+            <div class="cover" id="cz2" style="top: 1219px; height: 83px"></div>
+            <div class="cover" id="ct0" style="top: 1554px; height: 83px"></div>
+            <div class="cover" id="ct1" style="top: 1637px; height: 83px"></div>
+          </div>
+          <div id="press"></div>
+        </div>
+        <svg id="cursor" viewBox="0 0 30 44" aria-hidden="true">
+          <path d="M2 2 L2 36 L10 28.5 L15.5 41 L21 38.5 L15.5 26.5 L26 26 Z" fill="#161616" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" />
+        </svg>
+      </div>
+
+      <div id="band">
+        <div id="l1" class="line clip" data-start="0.3" data-duration="2.7" data-track-index="2">One plan for every wallet</div>
+        <div id="l2" class="line clip" data-start="3.1" data-duration="2.8" data-track-index="2">Each wallet has its own cash</div>
+        <div id="l3" class="line clip" data-start="6.0" data-duration="1.5" data-track-index="2">Press Analyse</div>
+        <div id="l4" class="line clip" data-start="7.5" data-duration="2.0" data-track-index="2">Trades come wallet by wallet</div>
+        <div id="l5" class="line clip" data-start="9.5" data-duration="1.6" data-track-index="2">Sell first, then buy</div>
+        <div id="l6" class="line clip" data-start="11.1" data-duration="2.0" data-track-index="2">Each wallet gets its own steps</div>
+        <div id="l7" class="line clip" data-start="13.7" data-duration="2.3" data-track-index="2">Money never moves between wallets</div>
+      </div>
+
+      <div id="end" class="clip" data-start="16" data-duration="4" data-track-index="3">
+        <div id="flood"></div>
+        <div id="mark"><span>M</span><span>P</span><span>T</span><span>&nbsp;</span><span>O</span><span>p</span><span>t</span><span>i</span><span>m</span><span>i</span><span>s</span><span>e</span><span>r</span></div>
+        <div id="sub">A browser-based portfolio optimiser</div>
+        <div id="note">Illustrative prices</div>
+      </div>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const view = (s, px, py) => ({ scale: s, x: 640 - px * s, y: 318 - py * s });
+      const V = {
+        strip: view(2, 1052, 625),
+        whole: { scale: 1280 / 1440, x: 0, y: -80 },
+        zar: view(1.8, 372, 560),
+        usd: view(1.8, 372, 1958),
+        analyse: view(2.2, 1030, 400),
+        results: view(1.8, 1052, 660),
+        zarTable: view(1.6, 1052, 1104),
+        tfsaTable: view(1.6, 1052, 1534),
+        empty: view(1.8, 1052, 1900),
+      };
+      const move = (v, at, d = 0.55) =>
+        tl.to("#cam", { ...v, duration: d, ease: "power2.inOut" }, at);
+      gsap.set("#cam", { ...V.strip, transformOrigin: "0 0" });
+      gsap.set("#after-layer", { opacity: 1 });
+
+      // Band lines: blur swap, then dead still.
+      const line = (id, at, dur) => {
+        tl.fromTo(id, { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power4.out" }, at);
+        tl.to(id, { opacity: 0, filter: "blur(8px)", duration: 0.12, ease: "power2.in" }, at + dur - 0.14);
+      };
+      line("#l1", 0.3, 2.7);
+      line("#l2", 3.1, 2.8);
+      line("#l3", 6.0, 1.5);
+      line("#l4", 7.5, 2.0);
+      line("#l5", 9.5, 1.6);
+      line("#l6", 11.1, 2.0);
+      gsap.set("#l7", { opacity: 0 });
+      tl.fromTo("#l7", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power4.out" }, 13.7);
+
+      // Camera.
+      move(V.whole, 1.8, 0.6);
+      move(V.zar, 3.2, 0.5);
+      tl.set("#after-layer", { opacity: 0 }, 3.45); // the replay starts from the inputs
+      move(V.usd, 4.6, 0.5);
+      move(V.analyse, 5.9, 0.5);
+
+      // The press.
+      tl.set("#cursor", { opacity: 1, x: 1300, y: 700, scale: 1 }, 6.0);
+      tl.to("#cursor", { x: 214, y: 414, duration: 0.8, ease: "power3.out" }, 6.0);
+      tl.to("#cursor", { scale: 0.86, duration: 0.07, ease: "power2.in" }, 6.88);
+      tl.to("#press", { opacity: 0.22, duration: 0.07 }, 6.9);
+      tl.set("#after-layer", { opacity: 1 }, 7.0);
+      tl.set(".cover", { clipPath: "inset(0% 0 0 0)" }, 7.0);
+      tl.to("#press", { opacity: 0, duration: 0.15 }, 7.0);
+      tl.to("#cursor", { scale: 1, duration: 0.1 }, 6.98);
+      tl.to("#cursor", { opacity: 0, x: 330, y: 560, duration: 0.3, ease: "power2.in" }, 7.1);
+
+      move(V.results, 7.2, 0.5);
+      move(V.zarTable, 8.6, 0.5);
+      const land = (id, at) =>
+        tl.to(id, { clipPath: "inset(100% 0 0 0)", duration: 0.4, ease: "power3.out" }, at);
+      land("#cz0", 9.3);
+      land("#cz1", 9.7);
+      land("#cz2", 10.1);
+      move(V.tfsaTable, 11.0, 0.5);
+      land("#ct0", 11.7);
+      land("#ct1", 12.1);
+      move(V.empty, 13.1, 0.5);
+
+      // End card: the ground floods, the name is typed in letter by letter.
+      tl.to("#flood", { clipPath: "inset(0% 0 0 0)", duration: 0.45, ease: "power2.inOut" }, 16.0);
+      tl.to("#mark span", { opacity: 1, duration: 0.12, ease: "power2.out", stagger: 0.07 }, 16.5);
+      tl.fromTo("#sub", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power4.out" }, 17.55);
+      tl.fromTo("#note", { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "power2.out" }, 17.85);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

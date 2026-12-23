@@ -1,4 +1,7 @@
 {
   "svelte": true,
-  "ignorePatterns": ["docs/2026-*.md"]
+  "ignorePatterns": [
+    "docs/2026-*.md",
+    "docs/demo/**"
+  ]
 }
