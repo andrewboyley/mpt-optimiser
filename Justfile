@@ -12,3 +12,7 @@ verify:
 
 browser:
     npm run test:browser
+
+demo:
+    node scripts/demo-capture.mjs
+    cd docs/demo && npx hyperframes@0.10.65 render --format gif --fps 15 --gif-loop 0 --output ../images/demo.gif

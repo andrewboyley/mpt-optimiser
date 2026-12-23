@@ -117,10 +117,23 @@
         color: var(--ink);
         white-space: nowrap;
       }
+      #mask {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 736px;
+        height: 3181px;
+        background: var(--ground);
+        opacity: 0;
+      }
       #end {
         position: absolute;
         inset: 0;
         z-index: 9;
+      }
+      #endwrap {
+        position: absolute;
+        inset: 0;
       }
       #flood {
         position: absolute;
@@ -164,7 +177,7 @@
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="main" data-start="0" data-duration="20" data-width="1280" data-height="720">
+    <div id="root" data-composition-id="main" data-start="0" data-duration="18.5" data-width="1280" data-height="720">
       <div id="view">
         <div id="cam" data-layout-allow-overflow>
           <img id="before-img" src="assets/screens/before-page.png" alt="" />
@@ -176,6 +189,7 @@
             <div class="cover" id="ct0" style="top: 1554px; height: 83px"></div>
             <div class="cover" id="ct1" style="top: 1637px; height: 83px"></div>
           </div>
+          <div id="mask"></div>
           <div id="press"></div>
         </div>
         <svg id="cursor" viewBox="0 0 30 44" aria-hidden="true">
@@ -183,91 +197,92 @@
         </svg>
       </div>
 
-      <div id="band">
-        <div id="l1" class="line clip" data-start="0.3" data-duration="2.7" data-track-index="2">One plan for every wallet</div>
-        <div id="l2" class="line clip" data-start="3.1" data-duration="2.8" data-track-index="2">Each wallet has its own cash</div>
-        <div id="l3" class="line clip" data-start="6.0" data-duration="1.5" data-track-index="2">Press Analyse</div>
-        <div id="l4" class="line clip" data-start="7.5" data-duration="2.0" data-track-index="2">Trades come wallet by wallet</div>
-        <div id="l5" class="line clip" data-start="9.5" data-duration="1.6" data-track-index="2">Sell first, then buy</div>
-        <div id="l6" class="line clip" data-start="11.1" data-duration="2.0" data-track-index="2">Each wallet gets its own steps</div>
-        <div id="l7" class="line clip" data-start="13.7" data-duration="2.3" data-track-index="2">Money never moves between wallets</div>
+      <div id="band" data-layout-allow-occlusion>
+        <div id="l1" class="line clip" data-start="0" data-duration="2.9" data-track-index="2">One plan for every wallet</div>
+        <div id="l2" class="line clip" data-start="3.0" data-duration="2.5" data-track-index="2">Each wallet has its own cash</div>
+        <div id="l3" class="line clip" data-start="5.7" data-duration="1.4" data-track-index="2">Press Analyse</div>
+        <div id="l5" class="line clip" data-start="7.3" data-duration="1.8" data-track-index="2">Sell first, then buy</div>
+        <div id="l6" class="line clip" data-start="9.2" data-duration="2.3" data-track-index="2">Each wallet gets its own steps</div>
+        <div id="l7" class="line clip" data-start="11.5" data-duration="3.2" data-track-index="2">Money stays in each wallet</div>
+        <div id="l1b" class="line clip" data-start="14.7" data-duration="3.8" data-track-index="2">One plan for every wallet</div>
       </div>
 
-      <div id="end" class="clip" data-start="16" data-duration="4" data-track-index="3">
-        <div id="flood"></div>
-        <div id="mark"><span>M</span><span>P</span><span>T</span><span>&nbsp;</span><span>O</span><span>p</span><span>t</span><span>i</span><span>m</span><span>i</span><span>s</span><span>e</span><span>r</span></div>
-        <div id="sub">A browser-based portfolio optimiser</div>
-        <div id="note">Illustrative prices</div>
+      <div id="end" data-layout-allow-occlusion class="clip" data-start="14.2" data-duration="4.2" data-track-index="3">
+        <div id="endwrap">
+          <div id="flood"></div>
+          <div id="mark"><span>M</span><span>P</span><span>T</span><span>&nbsp;</span><span>O</span><span>p</span><span>t</span><span>i</span><span>m</span><span>i</span><span>s</span><span>e</span><span>r</span></div>
+          <div id="sub">Rebalance across markets and currencies</div>
+          <div id="note">Illustrative prices</div>
+        </div>
       </div>
     </div>
     <script>
       const tl = gsap.timeline({ paused: true });
       const view = (s, px, py) => ({ scale: s, x: 640 - px * s, y: 318 - py * s });
       const V = {
-        strip: view(2, 1052, 625),
+        strip: view(2, 1052, 635),
         whole: { scale: 1280 / 1440, x: 0, y: -80 },
         zar: view(1.8, 372, 560),
         usd: view(1.8, 372, 1958),
         analyse: view(2.2, 1030, 400),
-        results: view(1.8, 1052, 660),
-        zarTable: view(1.6, 1052, 1104),
-        tfsaTable: view(1.6, 1052, 1534),
+        zarTable: view(1.9, 1052, 1151.5),
+        tfsaTable: view(1.65, 1052, 1534),
         empty: view(1.8, 1052, 1900),
       };
-      const move = (v, at, d = 0.55) =>
-        tl.to("#cam", { ...v, duration: d, ease: "power2.inOut" }, at);
+      const move = (v, at, d = 0.55) => tl.to("#cam", { ...v, duration: d, ease: "power2.inOut" }, at);
       gsap.set("#cam", { ...V.strip, transformOrigin: "0 0" });
-      gsap.set("#after-layer", { opacity: 1 });
 
-      // Band lines: blur swap, then dead still.
-      const line = (id, at, dur) => {
+      // Claim lines: blur swap, then dead still. Line 1 is on at frame 0 so the first frame is never empty.
+      const enter = (id, at) =>
         tl.fromTo(id, { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power4.out" }, at);
-        tl.to(id, { opacity: 0, filter: "blur(8px)", duration: 0.12, ease: "power2.in" }, at + dur - 0.14);
-      };
-      line("#l1", 0.3, 2.7);
-      line("#l2", 3.1, 2.8);
-      line("#l3", 6.0, 1.5);
-      line("#l4", 7.5, 2.0);
-      line("#l5", 9.5, 1.6);
-      line("#l6", 11.1, 2.0);
-      gsap.set("#l7", { opacity: 0 });
-      tl.fromTo("#l7", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power4.out" }, 13.7);
+      const leave = (id, at) =>
+        tl.to(id, { opacity: 0, filter: "blur(8px)", duration: 0.12, ease: "power2.in" }, at);
+      tl.set("#l1", { opacity: 1, filter: "blur(0px)" }, 0);
+      leave("#l1", 2.76);
+      enter("#l2", 3.0); leave("#l2", 5.36);
+      enter("#l3", 5.7); leave("#l3", 6.96);
+      enter("#l5", 7.3); leave("#l5", 8.96);
+      enter("#l6", 9.2); leave("#l6", 11.36);
+      enter("#l7", 11.5);
+      tl.set("#l1b", { opacity: 1, filter: "blur(0px)" }, 14.7);
 
-      // Camera.
-      move(V.whole, 1.8, 0.6);
-      move(V.zar, 3.2, 0.5);
-      tl.set("#after-layer", { opacity: 0 }, 3.45); // the replay starts from the inputs
-      move(V.usd, 4.6, 0.5);
-      move(V.analyse, 5.9, 0.5);
+      // Camera: pull back, replay.
+      move(V.whole, 1.5, 0.6);
+      move(V.zar, 3.0, 0.5);
+      tl.set("#after-layer", { opacity: 0 }, 3.55); // the replay starts from the inputs; the results are off screen here
+      move(V.usd, 4.3, 0.5);
+      move(V.analyse, 5.5, 0.5);
 
-      // The press.
-      tl.set("#cursor", { opacity: 1, x: 1300, y: 700, scale: 1 }, 6.0);
-      tl.to("#cursor", { x: 214, y: 414, duration: 0.8, ease: "power3.out" }, 6.0);
-      tl.to("#cursor", { scale: 0.86, duration: 0.07, ease: "power2.in" }, 6.88);
-      tl.to("#press", { opacity: 0.22, duration: 0.07 }, 6.9);
-      tl.set("#after-layer", { opacity: 1 }, 7.0);
-      tl.set(".cover", { clipPath: "inset(0% 0 0 0)" }, 7.0);
-      tl.to("#press", { opacity: 0, duration: 0.15 }, 7.0);
-      tl.to("#cursor", { scale: 1, duration: 0.1 }, 6.98);
-      tl.to("#cursor", { opacity: 0, x: 330, y: 560, duration: 0.3, ease: "power2.in" }, 7.1);
+      // The press: its click is what makes the results appear.
+      tl.set("#cursor", { opacity: 1, x: 1300, y: 700, scale: 1 }, 5.6);
+      tl.to("#cursor", { x: 214, y: 414, duration: 0.8, ease: "power3.out" }, 5.6);
+      tl.to("#cursor", { scale: 0.86, duration: 0.07, ease: "power2.in" }, 6.42);
+      tl.to("#press", { opacity: 0.22, duration: 0.07 }, 6.44);
+      tl.set("#after-layer", { opacity: 1 }, 6.55);
+      tl.set(".cover", { clipPath: "inset(0% 0 0 0)" }, 6.55);
+      tl.set("#mask", { opacity: 1 }, 6.55);
+      tl.to("#press", { opacity: 0, duration: 0.15 }, 6.55);
+      tl.to("#cursor", { scale: 1, duration: 0.1 }, 6.52);
+      tl.to("#cursor", { opacity: 0, x: 330, y: 560, duration: 0.3, ease: "power2.in" }, 6.65);
 
-      move(V.results, 7.2, 0.5);
-      move(V.zarTable, 8.6, 0.5);
-      const land = (id, at) =>
-        tl.to(id, { clipPath: "inset(100% 0 0 0)", duration: 0.4, ease: "power3.out" }, at);
-      land("#cz0", 9.3);
-      land("#cz1", 9.7);
-      land("#cz2", 10.1);
-      move(V.tfsaTable, 11.0, 0.5);
-      land("#ct0", 11.7);
-      land("#ct1", 12.1);
-      move(V.empty, 13.1, 0.5);
+      move(V.zarTable, 6.7, 0.55);
+      const land = (id, at) => tl.to(id, { clipPath: "inset(100% 0 0 0)", duration: 0.4, ease: "power3.out" }, at);
+      land("#cz0", 7.4); land("#cz1", 7.8); land("#cz2", 8.2);
+      move(V.tfsaTable, 9.2, 0.5);
+      land("#ct0", 10.0); land("#ct1", 10.4);
+      move(V.empty, 11.5, 0.5);
 
-      // End card: the ground floods, the name is typed in letter by letter.
-      tl.to("#flood", { clipPath: "inset(0% 0 0 0)", duration: 0.45, ease: "power2.inOut" }, 16.0);
-      tl.to("#mark span", { opacity: 1, duration: 0.12, ease: "power2.out", stagger: 0.07 }, 16.5);
-      tl.fromTo("#sub", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power4.out" }, 17.55);
-      tl.fromTo("#note", { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "power2.out" }, 17.85);
+      // Behind the opaque end card: reset to frame 0's composition.
+      tl.set("#cam", { ...V.strip }, 14.7);
+      tl.set("#mask", { opacity: 0 }, 14.7);
+      tl.set("#l7", { opacity: 0 }, 14.7);
+
+      // End card: the ground floods up, the name is typed in, then a wipe to the right-to-left reveals frame 0.
+      tl.to("#flood", { clipPath: "inset(0% 0 0 0)", duration: 0.45, ease: "power2.inOut" }, 14.2);
+      tl.to("#mark span", { opacity: 1, duration: 0.12, ease: "power2.out", stagger: 0.06 }, 14.7);
+      tl.fromTo("#sub", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power4.out" }, 15.65);
+      tl.fromTo("#note", { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "power2.out" }, 15.95);
+      tl.fromTo("#endwrap", { clipPath: "inset(0% 0% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 100%)", duration: 0.5, ease: "power2.inOut" }, 17.9);
       window.__timelines["main"] = tl;
     </script>
   </body>

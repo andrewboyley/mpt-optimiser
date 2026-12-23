@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/trades.png" width="480" alt="Proposed trades: a summary of sales, purchases and fees, a funding bar, and one row per ticker with its weight now, after trades and at target, and a signed amount with an arrow.">
+  <img src="docs/images/demo.gif" width="720" alt="A looping demo: the proposed trades for four wallets, then the app with a cash balance in each wallet, a press on Analyse, the sell and buy steps for each wallet, and the end card.">
 </p>
 
 > [!NOTE]
@@ -66,6 +66,7 @@
 
 Screenshots use synthetic prices. Regenerate them with
 `node scripts/readme-screenshots.mjs` against a running dev server.
+Rebuild the demo GIF with `node scripts/demo-capture.mjs` against a running dev server, then `just demo`.
 
 ## Quick start
 

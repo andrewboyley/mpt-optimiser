@@ -1,6 +1,6 @@
 GOAL:    A README visitor sees one portfolio rebalanced across several wallets, each with its own trades, and learns money never moves between wallets.
 OUTPUT:  HyperFrames, 1280 x 720, 30 fps. GIF render later at --fps 15, target under 5 MB, loops.
-TIME:    20 s x 30 fps = 600 frames (hold the end card 16.0 to 20.0 s; the loop point returns to the filled strip).
+TIME:    18.5 s x 30 fps = 555 frames. The last frame is frame 0, so the loop is seamless.
 
 LOOK:    Carbon g10, the app's own. Ground #f4f4f4, panels #ffffff, ink #161616, one accent #0f62fe.
          Accent appears only on: the Analyse press (it is the app's own blue button) and the end card flood.
@@ -16,17 +16,17 @@ MOTION:  Camera: power2.inOut, 0.5 to 0.6 s. Cursor: power3.out 0.8 s, press sca
          Rows: power3.out 0.4 s, 12 frame stagger. Claim lines: blur 8 to 0 px in 0.18 s power4.out, then dead
          still; exit blur 0.12 s. End card: flood power2.inOut 0.45 s, name typed one letter every 2 frames.
 SHOTS:
-  0   0.0-1.8  s  Frame 0. Camera 2.0x on the Proposed trades wallet strip (real, filled). Reads: "One plan for every wallet" (0.3-3.0). Hold. Hand-off: camera pull back.
-  1   1.8-3.2  s  Pull back to the whole page (0.89x): wallet cards left, results right. Reads: same line then "Each wallet has its own cash" (3.1). Hand-off: camera punch to ZAR card.
-  2   3.2-5.9  s  Punch 1.8x on ZAR card (cash 1200, fees, holdings), then pan to USD card (4.6) so the currencies read. Results layer hidden: the replay starts from the inputs. Reads: "Each wallet has its own cash" (3.1-5.9).
-  3   5.9-7.2  s  Punch 2.2x on Analyse portfolio. Cursor enters from off frame, presses at 6.9 s, blue button dims 22% for 0.1 s. Reads: "Press Analyse" (6.0-7.5).
-  4   7.2-8.6  s  Results appear (rows covered). Camera 1.8x on the strip and Proposed trades heading. Reads: "Trades come wallet by wallet" (7.5-9.5).
-  5   8.6-13.0 s  ZAR table 1.6x: 1 Sell NPN.JO, 2 Buy SOL.JO, 3 Buy MTN.JO land at 9.3, 9.7, 10.1. Hand-off at 11.0: TFSA table, CPI.JO and STXWDM.JO land at 11.7, 12.1. Reads: "Sell first, then buy" (9.5-11.1), "Each wallet gets its own steps" (11.1-13.1).
-  6   13.1-16.0 s USD and GBP "No trades" sections, 1.8x. Reads: "Money never moves between wallets" (13.7-16.0, held).
-  7   16.0-20.0 s End card: blue flood rises, "MPT Optimiser" typed 16.5-17.3, subtitle "A browser-based portfolio optimiser" (17.55), "Illustrative prices" note (17.85). Held 2.3 s.
+  0   0.0-1.5  s  Frame 0. Camera 2.0x on the wallet strip (real, filled), starting at the Prices tags. Reads: "One plan for every wallet" (0-2.9). Hand-off: pull back.
+  1   1.5-3.0  s  Pull back to the whole page (0.89x), power2.inOut 0.6 s: wallet cards left, results right.
+  2   3.0-5.5  s  Punch 1.8x on the ZAR card (cash 1200, fees, holdings), then pan to the USD card (4.3). Results layer hidden. Reads: "Each wallet has its own cash" (3.0-5.5).
+  3   5.5-6.7  s  Punch 2.2x on Analyse portfolio. Cursor enters from off frame (5.6), presses at 6.45, the button dims 22% for 0.1 s, results appear at 6.55. Reads: "Press Analyse" (5.7-7.1).
+  4   6.7-9.2  s  Camera 1.9x on the ZAR trades table, masked to the panel on the #f4f4f4 ground. 1 Sell NPN.JO, 2 Buy SOL.JO, 3 Buy MTN.JO land at 7.4, 7.8, 8.2. Reads: "Sell first, then buy" (7.3-9.1).
+  5   9.2-11.5 s  TFSA table 1.65x: CPI.JO and STXWDM.JO land at 10.0, 10.4. Reads: "Each wallet gets its own steps" (9.2-11.5).
+  6   11.5-14.2 s USD and GBP "No trades" sections at 1.8x. Reads: "Money stays in each wallet" (11.5-14.2, held 2.7 s).
+  7   14.2-18.5 s End card: blue rises 0.45 s; "MPT Optimiser" typed 14.7-15.5; subtitle "Rebalance across markets and currencies" (15.65); "Illustrative prices" (15.95). At 17.9 s the blue wipes off to the right in 0.5 s, revealing frame 0's composition. Last frame equals frame 0 (pixel diff 0), so the GIF loops.
 SOUND:   None. The GIF is silent.
 BANNED:  Defaults in spec.md plus: a title over a dimmed screenshot, any drawn mock UI, a docked logo, a dark ground, click rings,
-         pulsing loops, em dashes in copy, more than 6 words a line, fake tickers, live prices.
+         pulsing loops, stray edges of neighbouring UI at a crop (mask to the panel), a half-cut button at the frame edge, em dashes in copy, more than 6 words a line, fake tickers, live prices.
 QA:      Frame 0 (0.5 s): strip with four wallets, status text legible. 2.6 s: both columns visible. 6.9 s: cursor on the button label.
-         10.6 s: three rows with weight bars. 14.6 s: both "No trades" sections. 18.6 s: name, subtitle, note all on blue.
+         8.6 s: three rows with weight bars. 12.5 s: both "No trades" sections. 16.2 s: name, subtitle, note on blue. 18.45 s: equals 0 s.
          Text at 720p is at least 19 px at every claim line (32 px) and the end note (22 px).
