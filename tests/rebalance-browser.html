@@ -118,7 +118,7 @@
             "analysis should show manual trade estimates",
           );
           assert(
-            doc().querySelector(`[aria-label="Trade totals"]`)?.textContent.includes("Buy fees"),
+            doc().querySelector(`[aria-label^="Trade totals"]`)?.textContent.includes("Buy fees"),
             "analysis should show fee totals",
           );
           assert(
