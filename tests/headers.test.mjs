@@ -24,3 +24,8 @@ test("site-wide isolation and a complete Permissions-Policy", () => {
 test("the CSP allows no third-party origin", () => {
   assert.doesNotMatch(site["Content-Security-Policy"], /https?:|\*/);
 });
+
+test("theme-color matches the Gray 10 header", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /name="theme-color" content="#f4f4f4"/);
+});
