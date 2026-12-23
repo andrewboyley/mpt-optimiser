@@ -35,7 +35,8 @@
     "verify": "npm run lint && npm run format:check && npm run check && npm run test:unit && npm run build && npm run lint:duplicates && npm run lint:market && npm run lint:design && npm run docs:openspec",
     "test:wallets": "node tests/wallets-e2e.mjs",
     "test:ux-flow": "node tests/ux-flow-e2e.mjs",
-    "test:csp": "node tests/csp-e2e.mjs"
+    "test:csp": "node tests/csp-e2e.mjs",
+    "test:boundary": "node tests/boundary-e2e.mjs"
   },
   "dependencies": {
     "@ui-sdk/core": "^0.1.0-beta.24",
