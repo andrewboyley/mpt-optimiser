@@ -36,16 +36,7 @@
   export let allocation: AllocationReview | undefined = undefined;
   export let heading: HTMLElement | undefined = undefined;
 
-  $: multi = review.kind === "ready" && review.wallets.length > 1;
   $: largest = review.kind === "ready" ? largestByWallet(review.rows) : {};
-  $: groups =
-    review.kind === "ready"
-      ? [...new Set(review.rows.map((r) => r.walletId))].map((id) => ({
-          id,
-          wallet: review.wallets.find((w) => w.id === id)!,
-          rows: review.rows.filter((r) => r.walletId === id),
-        }))
-      : [];
   $: scale = weightScale(allocation?.rows ?? []);
   const weightBarFor = (ticker: string) => {
     const row = allocation?.rows.find((r) => r.ticker === ticker);
@@ -142,46 +133,28 @@
       <p class="bx--type-helper-text-01 secondary">{review.skippedNote}</p>
     {/if}
   {:else}
-    {#if review.settlementNote}
-      <InlineNotification
-        lowContrast
-        hideCloseButton
-        kind="info"
-        title="Sale proceeds:"
-        subtitle={review.settlementNote}
-      />
-    {/if}
-    {#if groups.length === 1 && !multi && review.limitedNote}
-      <p class="bx--type-helper-text-01 secondary">{review.limitedNote}</p>
-    {/if}
-    {#if review.skippedNote}
-      <p class="bx--type-helper-text-01 secondary">{review.skippedNote}</p>
-    {/if}
-    <p class="bx--type-helper-text-01 secondary order-note">{review.orderNote}</p>
-    <p class="bx--type-helper-text-01 secondary">pt means percentage points of your portfolio.</p>
-    {#each groups as group (group.id)}
-      {#if multi}
-        <section class="wallet" aria-labelledby={`wallet-${group.id}`}>
-          <h4 id={`wallet-${group.id}`} class="bx--type-heading-01">
-            {walletLabel(group.wallet.name, group.wallet.currency)}
-          </h4>
-          <TradeSummary
-            wallet={group.wallet}
-            rows={group.rows}
-            label={`Trade totals ${group.wallet.name}`}
-          />
-          {#if review.cashNotes[group.id]}
-            <p class="bx--type-helper-text-01 secondary">{review.cashNotes[group.id]}</p>
-          {/if}
-          {#if review.limitedNotes[group.id]}
-            <p class="bx--type-helper-text-01 secondary">{review.limitedNotes[group.id]}</p>
-          {/if}
-          {@render trades(group.rows, `${group.wallet.name} trades`)}
-        </section>
-      {:else}
-        <TradeSummary wallet={group.wallet} rows={group.rows} />
-        {@render trades(group.rows, "Proposed trades")}
-      {/if}
+    <p class="bx--type-body-compact-01 trades-intro order-note">
+      {review.orderNote} In the trades below, pt means percentage points of your portfolio.
+    </p>
+    {#each review.walletSections as section (section.id)}
+      {@const wallet = review.wallets.find((w) => w.id === section.id)!}
+      {@const rows = review.rows.filter((r) => r.walletId === section.id)}
+      <section class="wallet" aria-labelledby={`wallet-${section.id}`}>
+        <h4 id={`wallet-${section.id}`} class="bx--type-heading-02">
+          {walletLabel(wallet.name, wallet.currency)}
+        </h4>
+        {#if section.emptyReason}
+          <p class="bx--type-body-compact-01">{section.emptyReason}</p>
+        {:else}
+          <TradeSummary {wallet} {rows} label={`Trade totals ${wallet.name}`} />
+        {/if}
+        {#if section.notes.length}
+          <ul class="notes bx--type-helper-text-01">
+            {#each section.notes as note (note)}<li>{note}</li>{/each}
+          </ul>
+        {/if}
+        {#if rows.length}{@render trades(rows, `${wallet.name} trades`)}{/if}
+      </section>
     {/each}
   {/if}
 </section>
@@ -193,11 +166,32 @@
   .none {
     margin-block: var(--cds-spacing-03);
   }
+  .trades-intro {
+    margin: var(--cds-spacing-03) 0 var(--cds-spacing-07);
+    color: var(--cds-text-secondary);
+    max-inline-size: 65ch;
+  }
   .wallet {
-    margin-block-end: var(--cds-spacing-06);
+    margin-block-start: var(--cds-spacing-07);
+    padding-block-start: var(--cds-spacing-05);
+    border-block-start: 1px solid var(--cds-border-subtle);
+  }
+  .trades-intro + .wallet {
+    margin-block-start: 0;
   }
   .wallet h4 {
-    margin: 0 0 var(--cds-spacing-03);
+    margin: 0 0 var(--cds-spacing-04);
+  }
+  .wallet > p {
+    margin: 0 0 var(--cds-spacing-04);
+  }
+  .notes {
+    margin: 0 0 var(--cds-spacing-05);
+    padding: 0;
+    list-style: none;
+    color: var(--cds-text-secondary);
+    display: grid;
+    gap: var(--cds-spacing-03);
   }
   .head {
     display: flex;

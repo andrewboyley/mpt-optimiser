@@ -116,7 +116,10 @@ try {
     });
     assert.ok(scrolls <= 0, `trades table scrolls sideways by ${scrolls}px at ${width}px`);
     // One notice for the whole table, none per row, and no expanders.
-    assert.equal(await main.getByText("Sale proceeds:").count(), 1);
+    assert.equal(
+      await main.getByText(/Buys use .* from sales; sales may not settle first\./).count(),
+      1,
+    );
     assert.equal(await main.getByText("Relies on planned sales").count(), 0);
     assert.equal(await page.getByRole("button", { name: /Expand|Collapse/ }).count(), 0);
     // Totals are one summary strip above the table, not footer rows; all four stay text.

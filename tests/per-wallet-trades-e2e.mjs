@@ -53,17 +53,17 @@ try {
     ]);
     assert.equal(
       flat(await region.locator("p.order-note").innerText()),
-      "Place each wallet's trades in this order. If you stop part-way, your portfolio stays as balanced as it can be.",
+      "Place each wallet's trades in this order. If you stop part-way, your portfolio stays as balanced as it can be. In the trades below, pt means percentage points of your portfolio.",
     );
     assert.doesNotMatch(rows.join(" "), /Convert/);
     assert.equal(
-      flat(await section("JPY").locator("p.secondary").innerText()),
+      flat(await section("JPY").locator(".notes li").first().innerText()),
       "JPY buys are limited to the JP¥10,000 in your JPY wallet.",
     );
     assert.equal(
       flat(
         await section("USD")
-          .locator("p.secondary")
+          .locator(".notes li")
           .filter({ hasText: /buys are limited/ })
           .innerText(),
       ),

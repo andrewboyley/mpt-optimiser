@@ -47,6 +47,16 @@ export type PlannedTradeReview = {
   limitedNotes: Record<string, string>;
   /** Wallet id to a gentle hint, for a wallet that starts with no cash. */
   cashNotes: Record<string, string>;
+  /** One per wallet, in plan order: its own notes, and why it has no trades when it has none. */
+  walletSections: WalletSection[];
+};
+
+export type WalletSection = {
+  id: string;
+  /** Short notes for this wallet: no cash, limits, above target, skipped trades, sale proceeds. */
+  notes: string[];
+  /** Present only when the wallet has no trades. */
+  emptyReason?: string;
 };
 
 export type UnavailableTradeReview = {
@@ -86,7 +96,7 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
       fromSales.set(row.currency, (fromSales.get(row.currency) ?? 0) + row.fundedBySalesAmount);
   const dependsOnSales = fromSales.size > 0;
   const list = (parts: string[]) => parts.join(", ").replace(/, ([^,]*)$/, " and $1");
-  const limitedNotes: Record<string, string> = Object.fromEntries(
+  const limitOnly: Record<string, string> = Object.fromEntries(
     plan.limited.map((l) => {
       const wallet = plan.walletTotals.find((w) => w.id === l.walletId)!;
       const where = wallet.salesAmount > 0 ? "wallet and sales" : "wallet";
@@ -96,6 +106,7 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
       ];
     }),
   );
+  const limitedNotes: Record<string, string> = { ...limitOnly };
   for (const walletId of new Set(plan.aboveTarget.map((a) => a.walletId))) {
     const name = names.get(walletId)!;
     const above = plan.aboveTarget.filter((a) => a.walletId === walletId).map((a) => a.ticker);
@@ -122,6 +133,47 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
         .filter(Boolean)
         .join(" ")
     : undefined;
+  const feeWord = (s: (typeof plan.skipped)[number]) =>
+    s.reason === "fee-not-below-value"
+      ? "the estimated fee is not below the sale value"
+      : "the estimated fee is over 1% of the trade";
+  // Wallets with trades come first, in the order their trades are placed; the rest follow.
+  const traded = [...new Set(rows.map((r) => r.walletId))];
+  const ordered = [
+    ...traded.map((id) => plan.walletTotals.find((w) => w.id === id)!),
+    ...plan.walletTotals.filter((w) => !traded.includes(w.id)),
+  ];
+  const walletSections = ordered.map((w): WalletSection => {
+    const mine = rows.filter((r) => r.walletId === w.id);
+    const skips = plan.skipped.filter((s) => s.walletId === w.id);
+    const above = plan.aboveTarget.filter((a) => a.walletId === w.id).map((a) => a.ticker);
+    const notes = [
+      w.startAmount === 0 && (mine.length || skips.length || above.length) && noCashNote,
+      limitOnly[w.id],
+      ...(mine.length ? skips : []).map(
+        (s) => `${s.ticker} was not planned because ${feeWord(s)}.`,
+      ),
+      mine.some((r) => r.fundedBySalesAmount > 0) &&
+        `Buys use ${formatMoney(
+          mine.reduce((sum, r) => sum + r.fundedBySalesAmount, 0),
+          w.currency,
+        )} from sales; sales may not settle first.`,
+    ].filter((n): n is string => !!n);
+    if (above.length && mine.length)
+      notes.push(
+        `${list(above)} ${above.length === 1 ? "stays" : "stay"} above target because its sale money could only sit as cash in this wallet.`,
+      );
+    let emptyReason: string | undefined;
+    if (!mine.length) {
+      const why = skips.length
+        ? `${list(skips.map((s) => s.ticker))} could not be traded because ${feeWord(skips[0])}`
+        : w.startAmount === 0 && !above.length
+          ? "There is nothing here to buy or sell"
+          : `${list(above.length ? above : ["Your holdings"])} ${above.length === 1 ? "is" : "are"} already at or above target, and money can't move to other wallets`;
+      emptyReason = `No trades. ${why}${w.residualAmount > 0 ? `, so ${formatMoney(w.residualAmount, w.currency)} stays as cash` : ""}.`;
+    }
+    return { id: w.id, notes: notes.filter((n) => n !== emptyReason), emptyReason };
+  });
   const cashNotes = Object.fromEntries(
     plan.walletTotals.filter((w) => w.startAmount === 0).map((w) => [w.id, noCashNote]),
   );
@@ -148,6 +200,7 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     limitedNote,
     limitedNotes,
     cashNotes,
+    walletSections,
   };
 }
 

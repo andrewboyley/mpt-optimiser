@@ -264,3 +264,41 @@ test("a wallet that starts with no cash gets the gentle hint; one with cash does
   );
   assert.equal(review.cashNotes.USD, undefined);
 });
+
+test("every wallet gets a section; one with no trades says why and what happens to its cash", () => {
+  const plan = planWallets({
+    homeCurrency: "ZAR",
+    fxRates: { USD: 18, GBP: 23 },
+    wallets: [
+      { currency: "ZAR", amount: 0 },
+      { currency: "USD", amount: 200 },
+      { currency: "GBP", amount: 100 },
+    ],
+    holdings: [
+      { ticker: "AAA", value: 5000, currency: "ZAR" },
+      { ticker: "BBB", value: 100, currency: "ZAR" },
+      { ticker: "CCC", value: 100, currency: "ZAR" },
+      { ticker: "AAPL", value: 300, currency: "USD" },
+      { ticker: "MSFT", value: 100, currency: "USD" },
+      { ticker: "VOD", value: 50, currency: "GBP" },
+      { ticker: "GLEN", value: 50, currency: "GBP" },
+    ],
+    targetWeights: { AAA: 0.2, BBB: 0.2, CCC: 0.2, AAPL: 0.1, MSFT: 0.1, VOD: 0.1, GLEN: 0.1 },
+    feeSchedules: {
+      ZAR: schedule,
+      USD: schedule,
+      GBP: new StandardFeeSchedule(fee(0, 1), fee(0, 1)),
+    },
+  });
+  const review = buildTradeReview(plan);
+  assert.deepEqual(
+    [...review.walletSections.map((s) => s.id)].sort(),
+    review.wallets.map((w) => w.id).sort(),
+    "one section per wallet",
+  );
+  const empty = review.walletSections.filter((s) => s.emptyReason);
+  assert.ok(empty.length > 0, "a wallet without trades has a reason");
+  for (const s of empty) assert.match(s.emptyReason!, /^No trades\. .*stays as cash\.$/);
+  const usd = review.walletSections.find((s) => s.id === "USD")!;
+  assert.ok(!review.rows.some((r) => r.walletId === "USD") ? !!usd.emptyReason : true);
+});

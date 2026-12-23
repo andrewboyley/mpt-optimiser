@@ -44,3 +44,12 @@ Below 42rem the application SHALL show a fixed bottom bar with the holdings coun
 
 - **WHEN** a user on a 390px screen taps Analyse portfolio in the bar
 - **THEN** the results scroll into view and the trades heading has focus
+
+### Requirement: Every wallet has a section in the trades
+
+The trade review SHALL give every wallet a section with its heading. A wallet with no trades SHALL say why in one line and what happens to its cash, using the above-target and skipped-trade data. Notes about a wallet (no cash, limits, above target, skipped trades, sale proceeds) SHALL sit in that wallet's section.
+
+#### Scenario: A wallet has nothing to trade
+
+- **WHEN** a wallet holds only above-target holdings and has US$200.00 cash
+- **THEN** its section reads "No trades. … money can't move to other wallets, so US$200.00 stays as cash."

@@ -462,11 +462,7 @@ try {
     await analyse(page).click();
     await tradesHeading(page).waitFor();
     const results = page.locator("[data-results]");
-    assert.equal(
-      await results.getByRole("heading", { name: "USD wallet" }).count(),
-      0,
-      "USD has no trades, so no group",
-    );
+    await results.getByRole("heading", { name: "USD wallet" }).waitFor();
     const zarGroup = results.getByRole("heading", { name: "ZAR wallet" });
     await zarGroup.waitFor();
     const body = await results.innerText();
@@ -486,6 +482,77 @@ try {
       ),
       /^step,wallet,side,ticker,currency,amount,estimated_fee\n1,ZAR,/,
     );
+    await context.close();
+  }
+
+  // Every wallet gets a section in the results; a wallet with no trades says why.
+  for (const width of [320, 1440]) {
+    const wal = (c, h, amount) => wallet(c, h, { amount });
+    const seed = record([
+      wal(
+        "ZAR",
+        [
+          ["AAA", 5000],
+          ["BBB", 100],
+          ["CCC", 100],
+        ],
+        0,
+      ),
+      wal(
+        "USD",
+        [
+          ["AAPL", 300],
+          ["MSFT", 100],
+        ],
+        200,
+      ),
+      wal(
+        "GBP",
+        [
+          ["VOD", 50],
+          ["GLEN", 50],
+        ],
+        100,
+      ),
+    ]);
+    seed.wallets.forEach(
+      (w) => (w.fees = { buyFee: 0.5, buyMinimum: 1, sellFee: 0.5, sellMinimum: 1 }),
+    );
+    currencies.VOD = currencies.GLEN = "GBP";
+    const { context, page } = await openApp({ width, height: 900 }, { seed });
+    await analyse(page).click();
+    await tradesHeading(page).waitFor();
+    const results = page.locator("[data-results]");
+    for (const name of ["ZAR wallet", "USD wallet", "GBP wallet"])
+      await results.getByRole("heading", { name, exact: true }).waitFor();
+    const section = (name) => results.getByRole("region", { name, exact: true });
+    const usd = (await section("USD wallet").innerText()).replace(/\s+/g, " ");
+    assert.match(
+      usd,
+      /No trades\. .*already at or above target.*money can't move to other wallets.*US\$200\.00 stays as cash\./,
+    );
+    const gbp = (await section("GBP wallet").innerText()).replace(/\s+/g, " ");
+    assert.match(gbp, /GLEN/, "the GBP section carries the GLEN fee reason");
+    assert.equal(gbp.match(/GLEN/g).length, 1, "said once");
+    assert.match(gbp, /estimated fee is over 1%/);
+    const text = (await results.innerText()).replace(/\s+/g, " ");
+    assert.equal(text.match(/GLEN/g)?.length, 1, "named once, in its wallet");
+    assert.equal(
+      await results.locator(":scope > div > div > section > p:has-text('Not planned')").count(),
+      0,
+      "no global skipped line",
+    );
+    assert.equal(await results.getByText("Sale proceeds:").count(), 0, "no global proceeds notice");
+    assert.match(await section("ZAR wallet").innerText(), /Buys use ZAR\s[\d.,]+ from sales/);
+    // Spacing: the intro and each wallet heading are not jammed together.
+    const gap = await page.evaluate(() => {
+      const intro = document.querySelector(".trades-intro").getBoundingClientRect();
+      const first = document.querySelector("section.wallet").getBoundingClientRect();
+      return first.top - intro.bottom;
+    });
+    assert.ok(gap >= 24, `clear space before the first wallet: ${gap}`);
+    await noOverflow(page, `${width}px wallet sections`);
+    await assertAAA(page, `${width}px wallet sections`);
     await context.close();
   }
 
