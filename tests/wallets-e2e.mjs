@@ -439,7 +439,20 @@ try {
     // Add a named wallet, remove an empty one; the currency list has no crypto.
     {
       const { context, page } = await openApp(width);
-      await page.getByLabel("New wallet name").fill("TFSA");
+      const newName = page.getByLabel("New wallet name");
+      assert.ok(
+        await newName.evaluate((el) => {
+          const probe = document.createElement("span");
+          probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${getComputedStyle(el).font}`;
+          probe.textContent = el.placeholder;
+          document.body.append(probe);
+          const fits = probe.offsetWidth <= el.clientWidth - 32;
+          probe.remove();
+          return fits;
+        }),
+        "the new wallet placeholder is not clipped",
+      );
+      await newName.fill("TFSA");
       const input = page.getByRole("combobox", { name: "Currency" });
       await input.fill("BTC");
       assert.equal(await page.getByRole("option", { name: /BTC/ }).count(), 0, "no crypto");
