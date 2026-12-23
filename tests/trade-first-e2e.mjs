@@ -124,6 +124,7 @@ try {
     assert.equal(await page.getByRole("button", { name: /Expand|Collapse/ }).count(), 0);
     // Totals are one summary strip above the table, not footer rows; all four stay text.
     assert.equal(await table.locator("tfoot").count(), 0);
+    await page.getByText("Totals and funding").first().click();
     const totals = page
       .getByRole("region", { name: "Proposed trades (ZAR)" })
       .getByRole("group", { name: "Trade totals" });
@@ -178,6 +179,7 @@ try {
       { buyMinimum: 1 },
     );
     await analyse(page);
+    await page.getByText("Totals and funding").first().click();
     const totals = page.getByRole("group", { name: "Trade totals" });
     const funding = totals.getByRole("img", { name: /^Purchases and buy fees paid from/ });
     const name = await funding.getAttribute("aria-label");

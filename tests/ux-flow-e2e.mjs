@@ -466,17 +466,17 @@ try {
     const zarGroup = results.getByRole("heading", { name: "ZAR wallet" });
     await zarGroup.waitFor();
     const body = await results.innerText();
-    assert.match(body, /Cash left over/);
+    assert.match(body, /Left over ZAR/);
     assert.doesNotMatch(body, /Residual/);
     assert.match(body, /pt means percentage points/);
-    await results.getByRole("button", { name: "Copy trades" }).click();
+    await results.getByRole("button", { name: "Copy trades", exact: true }).click();
     assert.match(
       await page.evaluate(() => navigator.clipboard.readText()),
       /^ZAR wallet\nSell AAA /,
     );
     assert.match(
       decodeURIComponent(
-        (await results.getByRole("link", { name: "Download CSV" }).getAttribute("href")).split(
+        (await results.getByRole("link", { name: "Download CSV", exact: true }).getAttribute("href")).split(
           ",",
         )[1],
       ),

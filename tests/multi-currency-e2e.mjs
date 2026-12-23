@@ -80,6 +80,9 @@ try {
     (assert.match(row, /US\$[\d,.]+/, row), assert.doesNotMatch(row, /ZAR/, row));
   for (const row of zarRows)
     (assert.match(row, /ZAR [\d,.]+/, row), assert.doesNotMatch(row, /US\$/, row));
+  await page.evaluate(() =>
+    document.querySelectorAll("details.totals").forEach((d) => (d.open = true)),
+  );
   const totals = (await region.getByRole("group", { name: "Trade totals US" }).innerText()).replace(
     /\s+/g,
     " ",
