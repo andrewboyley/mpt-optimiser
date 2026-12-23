@@ -18,6 +18,11 @@
         if (!label) throw Error(`Missing field: ${name}`);
         return label.control || label.querySelector("input, select");
       };
+      const openFees = async (index = 0) => {
+        const toggle = doc().querySelectorAll("[id^='fees-'][id$='-button']")[index];
+        if (toggle.getAttribute("aria-expanded") !== "true") toggle.click();
+        await wait(100);
+      };
       const set = async (name, value) => {
         const input = field(name);
         input.value = value;
@@ -125,6 +130,7 @@
           await click("Add holding");
           await wait();
           await set("Cash to invest (ZAR)", "250");
+          await openFees();
           await set("Buy fee (%)", "0.25");
           await set("Sell fee (%)", "0.5");
           assert(
@@ -227,6 +233,7 @@
           await reload();
           assert(holds("BTC-USD", "999.00", "USD"), "holdings survive reload");
           assert(field("Cash to invest (ZAR)").value === "253", "wallet amount survives reload");
+          await openFees();
           assert(
             field("Buy fee (%)").value === "0.25" && field("Sell fee (%)").value === "0.5",
             `fee settings survive reload, inside the wallet's card`,
@@ -294,6 +301,7 @@
             holds("NPN.JO", "7.00") && holds("AAPL", "9.00", "USD"),
             "a previous-shape record puts each holding in the wallet of its currency",
           );
+          await openFees(1);
           assert(
             field("Cash to invest (USD)").value === "3" &&
               field("Buy minimum fee (USD)").value === "2",

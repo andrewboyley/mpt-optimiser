@@ -20,6 +20,11 @@
         if (!label) throw Error(`Missing field: ${name}`);
         return label.control || label.querySelector("input,select");
       };
+      const openFees = async () => {
+        const toggle = doc().querySelector("[id^='fees-'][id$='-button']");
+        if (toggle.getAttribute("aria-expanded") !== "true") toggle.click();
+        await wait(100);
+      };
       const set = async (name, value) => {
         const input = field(name);
         input.value = value;
@@ -75,6 +80,7 @@
             "STX40.JO should be added",
           );
           await set("Cash to invest (ZAR)", "25");
+          await openFees();
           await set("Buy fee (%)", "0.25");
           await set("Buy minimum fee (ZAR)", "0.50");
           await set("Sell fee (%)", "0.40");
