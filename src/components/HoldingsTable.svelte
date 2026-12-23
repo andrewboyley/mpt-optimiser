@@ -64,7 +64,7 @@
     >
       <svelte:fragment slot="cell" let:row let:cell>
         {#if cell.key === "ticker"}
-          {#each String(row.id).split(/(?<=\.)/) as part}{part}<wbr />{/each}
+          <span class="symbol" title={row.id}>{row.id}</span>
         {:else if cell.key === "value"}
           {#if editing === row.id}
             <TextInput
@@ -146,6 +146,16 @@
   .holdings :global(td),
   .holdings :global(th) {
     padding-inline: var(--cds-spacing-03);
+  }
+  .holdings :global(td:first-child) {
+    max-inline-size: 0;
+    inline-size: 45%;
+  }
+  .symbol {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .holdings :global(td:nth-child(2)),
   .holdings :global(th:nth-child(2)) {

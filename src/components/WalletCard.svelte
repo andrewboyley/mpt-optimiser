@@ -192,7 +192,7 @@
         subtitle={removeError}
       />
     {/if}
-    <FormGroup legendText="Cash and fees">
+    <FormGroup legendText="Cash and fees" class="visually-hidden-legend">
       <div class="cash">
         <NumberField
           id="walletAmount-{wallet.id}"
@@ -348,6 +348,14 @@
     display: grid;
     gap: var(--cds-spacing-05);
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  }
+  .card :global(.visually-hidden-legend > legend) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .holdings-heading {
     margin: var(--cds-spacing-05) 0 var(--cds-spacing-03);

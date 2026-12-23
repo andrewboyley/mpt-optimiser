@@ -265,7 +265,7 @@ try {
               currency: "ZAR",
               amount: 2000,
               fees: zeroFees,
-              holdings: [holding("NPN.JO"), holding("STX40.JO")],
+              holdings: [holding("NPN.JO"), holding("STX40.JO"), holding("ABCDEFGH.JO")],
             },
           ],
         },
@@ -278,8 +278,19 @@ try {
           .map((el) => `${el.className}: ${el.scrollWidth} > ${el.clientWidth}`),
       );
       assert.deepEqual(clipped, [], `card content fits at ${width}`);
-      const buttons = zar.getByRole("button", { name: /^Remove (NPN|STX40)\.JO from/ });
-      assert.equal(await buttons.count(), 2);
+      const lines = await zar.evaluate((root) =>
+        [...root.querySelectorAll("tbody tr td:first-child")].map((td) => {
+          const range = document.createRange();
+          range.selectNodeContents(td);
+          return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+        }),
+      );
+      assert.deepEqual(lines, [1, 1, 1], `each symbol stays on one line at ${width}`);
+      const legend = await zar.locator("legend").boundingBox();
+      assert.ok(legend.width <= 1 && legend.height <= 1, "the Cash and fees label is not shown");
+      assert.equal(await zar.getByRole("group", { name: "Cash and fees" }).count(), 1);
+      const buttons = zar.getByRole("button", { name: /^Remove (NPN|STX40|ABCDEFGH)\.JO from/ });
+      assert.equal(await buttons.count(), 3);
       const cardBox = await zar.boundingBox();
       for (const button of await buttons.all()) {
         const box = await button.boundingBox();
