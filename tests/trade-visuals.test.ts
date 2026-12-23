@@ -17,11 +17,7 @@ import { planSingle as planTrades } from "./fixtures/single-wallet-plan.ts";
 import { StandardFeeSchedule } from "../src/fees/standard-fee-schedule.ts";
 import type { TradeReviewRow } from "../src/trade-review.ts";
 
-const row = (
-  currentWeight: number,
-  projectedWeight: number,
-  targetWeight = projectedWeight,
-) => ({
+const row = (currentWeight: number, projectedWeight: number, targetWeight = projectedWeight) => ({
   currentWeight,
   projectedWeight,
   targetWeight,
@@ -72,11 +68,7 @@ test("the scale is the largest weight and amounts are relative to the largest tr
   assert.equal(signedAmount("sell", "1.00"), "\u22121.00");
 });
 
-const buy = (
-  grossAmount: number,
-  fee: number,
-  fundedBySalesAmount: number,
-): TradeReviewRow => ({
+const buy = (grossAmount: number, fee: number, fundedBySalesAmount: number): TradeReviewRow => ({
   id: "b",
   walletId: "w",
   walletName: "W",
@@ -111,17 +103,11 @@ test("a single funding source shows no bar and is named in words", () => {
   const sales = fundingSegments([buy(80, 2, 82)], 0);
   assert.equal(showFundingBar(sales), false);
   assert.equal(fundingText(sales), "All from sales after sell fees");
-  assert.equal(
-    fundingText(fundingSegments([buy(80, 2, 0)], 0)),
-    "All from cash to invest",
-  );
+  assert.equal(fundingText(fundingSegments([buy(80, 2, 0)], 0)), "All from cash to invest");
 });
 
 test("cash, sale proceeds and leftover cash each get a segment that sums to the whole", () => {
-  const segments = fundingSegments(
-    [buy(100, 1, 40), { ...buy(50, 1, 0), id: "c" }],
-    9,
-  );
+  const segments = fundingSegments([buy(100, 1, 40), { ...buy(50, 1, 0), id: "c" }], 9);
   assert.deepEqual(
     segments.map((s) => [s.key, s.amount]),
     [
@@ -155,12 +141,8 @@ test("every funding figure reconciles with a labelled summary figure", () => {
   const figures = Object.fromEntries(
     summaryFigures(review.wallets[0]).map((f) => [f.label, f.amount]),
   );
-  const [cash, sales, left] = fundingSegments(
-    review.rows,
-    review.residualCashAmount,
-  );
-  const close = (a: number, b: number) =>
-    assert.ok(Math.abs(a - b) < 0.011, `${a} vs ${b}`);
+  const [cash, sales, left] = fundingSegments(review.rows, review.residualCashAmount);
+  const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.011, `${a} vs ${b}`);
   close(cash.amount + sales.amount, figures["Purchases"] + figures["Buy fees"]);
   close(figures["Sales"] - figures["Sell fees"], review.netSaleProceedsAmount);
   close(left.amount, figures["Cash left over"]);
@@ -172,12 +154,7 @@ test("every funding figure reconciles with a labelled summary figure", () => {
 });
 
 test("the wallet overview counts trades and skips and totals the money per wallet", () => {
-  const total = (
-    id: string,
-    name: string,
-    currency: string,
-    extra: object,
-  ) => ({
+  const total = (id: string, name: string, currency: string, extra: object) => ({
     id,
     name,
     currency,

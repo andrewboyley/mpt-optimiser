@@ -73,8 +73,7 @@ const orderNote =
   "Place each wallet's trades in this order. If you stop part-way, your portfolio stays as balanced as it can be.";
 export const noCashNote =
   "No cash to invest in this wallet, so it can only rebalance by selling to buy.";
-const noTradeMessage =
-  "No trades needed. Your portfolio already matches the target.";
+const noTradeMessage = "No trades needed. Your portfolio already matches the target.";
 
 /** Presents a plan; the funding attribution is the plan's, not re-derived here. */
 export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
@@ -96,13 +95,9 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
   const fromSales = new Map<string, number>();
   for (const row of rows)
     if (row.fundedBySalesAmount > 0)
-      fromSales.set(
-        row.currency,
-        (fromSales.get(row.currency) ?? 0) + row.fundedBySalesAmount,
-      );
+      fromSales.set(row.currency, (fromSales.get(row.currency) ?? 0) + row.fundedBySalesAmount);
   const dependsOnSales = fromSales.size > 0;
-  const list = (parts: string[]) =>
-    parts.join(", ").replace(/, ([^,]*)$/, " and $1");
+  const list = (parts: string[]) => parts.join(", ").replace(/, ([^,]*)$/, " and $1");
   const limitOnly: Record<string, string> = Object.fromEntries(
     plan.limited.map((l) => {
       const wallet = plan.walletTotals.find((w) => w.id === l.walletId)!;
@@ -116,9 +111,7 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
   const limitedNotes: Record<string, string> = { ...limitOnly };
   for (const walletId of new Set(plan.aboveTarget.map((a) => a.walletId))) {
     const name = names.get(walletId)!;
-    const above = plan.aboveTarget
-      .filter((a) => a.walletId === walletId)
-      .map((a) => a.ticker);
+    const above = plan.aboveTarget.filter((a) => a.walletId === walletId).map((a) => a.ticker);
     const tickers = list(above);
     limitedNotes[walletId] = [
       limitedNotes[walletId],
@@ -130,12 +123,8 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
   const limitedNote = Object.keys(limitedNotes).length
     ? Object.values(limitedNotes).join(" ")
     : undefined;
-  const feeSkips = plan.skipped.filter(
-    (s) => s.reason === "fee-over-1-percent",
-  );
-  const valueSkips = plan.skipped.filter(
-    (s) => s.reason === "fee-not-below-value",
-  );
+  const feeSkips = plan.skipped.filter((s) => s.reason === "fee-over-1-percent");
+  const valueSkips = plan.skipped.filter((s) => s.reason === "fee-not-below-value");
   const skippedNote = plan.skipped.length
     ? [
         valueSkips.length &&
@@ -159,13 +148,9 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
   const walletSections = ordered.map((w): WalletSection => {
     const mine = rows.filter((r) => r.walletId === w.id);
     const skips = plan.skipped.filter((s) => s.walletId === w.id);
-    const above = plan.aboveTarget
-      .filter((a) => a.walletId === w.id)
-      .map((a) => a.ticker);
+    const above = plan.aboveTarget.filter((a) => a.walletId === w.id).map((a) => a.ticker);
     const notes = [
-      w.startAmount === 0 &&
-        (mine.length || skips.length || above.length) &&
-        noCashNote,
+      w.startAmount === 0 && (mine.length || skips.length || above.length) && noCashNote,
       mine.length && limitOnly[w.id],
       ...(mine.length ? skips : []).map(
         (s) => `${s.ticker} was not planned because ${feeWord(s)}.`,
@@ -197,9 +182,7 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
     };
   });
   const cashNotes = Object.fromEntries(
-    plan.walletTotals
-      .filter((w) => w.startAmount === 0)
-      .map((w) => [w.id, noCashNote]),
+    plan.walletTotals.filter((w) => w.startAmount === 0).map((w) => [w.id, noCashNote]),
   );
   return {
     kind: rows.length ? "ready" : "none",
@@ -228,10 +211,7 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
   };
 }
 
-export function unavailableTradeReview(
-  reason: string,
-  nextStep: string,
-): UnavailableTradeReview {
+export function unavailableTradeReview(reason: string, nextStep: string): UnavailableTradeReview {
   return {
     kind: "unavailable",
     message: `${reason.replace(/\.?$/, ".")} Next step: ${nextStep}`,

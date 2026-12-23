@@ -43,7 +43,11 @@
   $: scale = weightScale(allocation?.rows ?? []);
   $: overview = review.kind === "ready" ? walletOverview(review) : [];
   let folded: Record<string, boolean> = {};
-  const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const slug = (name: string) =>
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
   const csvHref = (rows: TradeReviewRow[]) =>
     "data:text/csv;charset=utf-8," + encodeURIComponent(tradesCsv(rows));
   /** Opens the wallet if folded, then moves focus to its heading so a screen reader lands there. */

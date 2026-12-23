@@ -476,9 +476,11 @@ try {
     );
     assert.match(
       decodeURIComponent(
-        (await results.getByRole("link", { name: "Download CSV", exact: true }).getAttribute("href")).split(
-          ",",
-        )[1],
+        (
+          await results
+            .getByRole("link", { name: "Download CSV", exact: true })
+            .getAttribute("href")
+        ).split(",")[1],
       ),
       /^step,wallet,side,ticker,currency,amount,estimated_fee\n1,ZAR,/,
     );
