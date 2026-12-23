@@ -21,6 +21,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
+      - name: Install pinned lychee
+        run: scripts/install-lychee.sh
       - run: npm run verify
 
   docs:

@@ -23,6 +23,8 @@ const suites = [
   "test:csp",
   "test:boundary",
   "test:trades-nav",
+  "test:dev-smoke",
+  "test:readme-images",
 ];
 
 // Vite's own API gives a free port (port 0) and a clean shutdown without a custom process manager.

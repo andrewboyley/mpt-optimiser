@@ -9,7 +9,7 @@ import { savedRecord } from "../tests/fixtures/portfolio-record.mjs";
 import { historyMeta } from "../tests/fixtures/history-meta.mjs";
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:5173";
-const out = "docs/images";
+const out = process.env.README_IMAGES_DIR ?? "docs/images";
 await mkdir(out, { recursive: true });
 const systemChromium = spawnSync("which", ["chromium"], { encoding: "utf8" }).stdout.trim();
 const browser = await chromium.launch({

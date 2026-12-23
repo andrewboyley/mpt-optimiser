@@ -48,7 +48,7 @@ Run `npm ci` first. CI runs the same commands.
 | Check                             | Command                                                                |
 | --------------------------------- | ---------------------------------------------------------------------- |
 | Formatting (Oxfmt, includes docs) | `npm run format:check`; fix with `npx oxfmt <file>`                    |
-| Local links and anchors (offline) | `scripts/install-lychee.sh` once, then `npm run docs:links`            |
+| Local links and anchors (offline) | `just install` once, then `npm run docs:links`                         |
 | OpenSpec specs and changes        | `npm run docs:openspec` (set `OPENSPEC_TELEMETRY=0` to skip telemetry) |
 
 The link check is offline and skips external URLs; open cited sources yourself.

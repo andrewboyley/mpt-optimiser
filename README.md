@@ -183,13 +183,9 @@ npm run verify
 ```
 
 The [`Justfile`](Justfile) wraps the common commands: `just install`, `just dev`,
-`just verify`, `just browser` and `just openspec`. To install the hooks that
-lint and format-check staged JavaScript, TypeScript and Svelte files:
-
-```sh
-python -m pip install -r requirements-dev.txt
-pre-commit install
-```
+`just verify`, `just browser` and `just openspec`. `just install` also installs the
+link checker that `verify` needs. `just diagram` renders the diagram in this README
+to an image.
 
 ### Tests
 
