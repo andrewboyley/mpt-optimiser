@@ -36,7 +36,8 @@
     "test:wallets": "node tests/wallets-e2e.mjs",
     "test:ux-flow": "node tests/ux-flow-e2e.mjs",
     "test:csp": "node tests/csp-e2e.mjs",
-    "test:boundary": "node tests/boundary-e2e.mjs"
+    "test:boundary": "node tests/boundary-e2e.mjs",
+    "test:trades-nav": "node tests/trades-nav-e2e.mjs"
   },
   "dependencies": {
     "@ui-sdk/core": "^0.1.0-beta.24",

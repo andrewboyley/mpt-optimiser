@@ -74,6 +74,9 @@ try {
     assert.match(rows[0], /^1 Buy CCC .*JP¥9,950.*JP¥50$/, "whole yen, no decimals");
     assert.match(rows[3], /^2 Buy DDD .*US\$28\.31 US\$0\.14$/, rows[3]);
     // Per-wallet totals, each in its own currency.
+    await page.evaluate(() =>
+      document.querySelectorAll("details.totals").forEach((d) => (d.open = true)),
+    );
     const group = (name) => region.getByRole("group", { name: `Trade totals ${name}` });
     const jpy = flat(await group("JPY").innerText());
     assert.match(jpy, /Purchases JP¥9,950 Buy fees JP¥50 Cash left over JP¥0/);

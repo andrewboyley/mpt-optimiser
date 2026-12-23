@@ -7,6 +7,7 @@ import {
   fundingText,
   showFundingBar,
   summaryFigures,
+  walletOverview,
   signedAmount,
   weightBar,
   weightScale,
@@ -149,5 +150,60 @@ test("every funding figure reconciles with a labelled summary figure", () => {
   close(
     figures["Sales"] - figures["Sell fees"] + review.cashToInvestAmount,
     figures["Purchases"] + figures["Buy fees"] + figures["Cash left over"],
+  );
+});
+
+test("the wallet overview counts trades and skips and totals the money per wallet", () => {
+  const total = (id: string, name: string, currency: string, extra: object) => ({
+    id,
+    name,
+    currency,
+    startAmount: 0,
+    salesAmount: 0,
+    sellFeesAmount: 0,
+    purchasesAmount: 0,
+    buyFeesAmount: 0,
+    residualAmount: 0,
+    ...extra,
+  });
+  const overview = walletOverview({
+    wallets: [
+      total("a", "ZAR", "ZAR", {
+        salesAmount: 1000,
+        sellFeesAmount: 5,
+        purchasesAmount: 990,
+        buyFeesAmount: 4.95,
+        residualAmount: 0.05,
+      }),
+      total("b", "TFSA", "ZAR", {}),
+      total("c", "USD", "USD", {}),
+    ],
+    walletSections: [
+      { id: "a", notes: [], skippedCount: 0 },
+      { id: "b", notes: [], skippedCount: 1, emptyReason: "No trades. x." },
+      { id: "c", notes: [], skippedCount: 0, emptyReason: "No trades. y." },
+    ],
+    rows: [{ walletId: "a" }, { walletId: "a" }, { walletId: "a" }],
+  } as never);
+  assert.deepEqual(
+    overview.map((w) => [w.id, w.label, w.trades, w.status]),
+    [
+      ["a", "ZAR wallet", 3, "3 trades"],
+      ["b", "TFSA wallet (ZAR)", 0, "No trades, 1 skipped"],
+      ["c", "USD wallet", 0, "No trades"],
+    ],
+  );
+  assert.equal(
+    overview[0].line,
+    "Sell ZAR\u00a01,000.00 · Buy ZAR\u00a0990.00 · Fees ZAR\u00a09.95 · Left over ZAR\u00a00.05",
+  );
+  assert.equal(overview[1].line, undefined);
+  assert.equal(
+    walletOverview({
+      wallets: [total("a", "ZAR", "ZAR", {})],
+      walletSections: [{ id: "a", notes: [], skippedCount: 0 }],
+      rows: [{ walletId: "a" }],
+    } as never)[0].status,
+    "1 trade",
   );
 });

@@ -1,4 +1,4 @@
-import { formatMoney, formatWeight } from "./format.ts";
+import { formatMoney, formatWeight, walletLabel } from "./format.ts";
 import type { WalletTotals } from "./trade-plan.ts";
 import type { TradeReviewRow } from "./trade-review.ts";
 
@@ -20,7 +20,11 @@ export type WeightBar = {
   label: string;
 };
 
-type WeightPair = { currentWeight: number; projectedWeight: number; targetWeight: number };
+type WeightPair = {
+  currentWeight: number;
+  projectedWeight: number;
+  targetWeight: number;
+};
 
 /** Track scale: the largest now, after-trades or target weight among the rows. */
 export const weightScale = (rows: WeightPair[]) =>
@@ -133,4 +137,40 @@ export function summaryFigures(wallet: WalletTotals): SummaryFigure[] {
     figure("Buy fees", wallet.buyFeesAmount),
     figure("Cash left over", wallet.residualAmount),
   ];
+}
+
+export type WalletOverview = {
+  id: string;
+  label: string;
+  trades: number;
+  /** "3 trades", "No trades" or "No trades, 1 skipped". */
+  status: string;
+  /** One line of totals; absent when the wallet has no trades. */
+  line?: string;
+};
+
+/** One entry per wallet section, in section order, for the jump strip and the section headers. */
+export function walletOverview(review: {
+  wallets: WalletTotals[];
+  walletSections: { id: string; skippedCount: number }[];
+  rows: { walletId: string }[];
+}): WalletOverview[] {
+  return review.walletSections.map((section) => {
+    const wallet = review.wallets.find((w) => w.id === section.id)!;
+    const trades = review.rows.filter((r) => r.walletId === section.id).length;
+    const skipped = section.skippedCount ? `${section.skippedCount} skipped` : "";
+    const status = trades
+      ? [`${trades} ${trades === 1 ? "trade" : "trades"}`, skipped].filter(Boolean).join(", ")
+      : ["No trades", skipped].filter(Boolean).join(", ");
+    const money = (amount: number) => formatMoney(amount, wallet.currency);
+    return {
+      id: wallet.id,
+      label: walletLabel(wallet.name, wallet.currency),
+      trades,
+      status,
+      line: trades
+        ? `Sell ${money(wallet.salesAmount)} · Buy ${money(wallet.purchasesAmount)} · Fees ${money(wallet.sellFeesAmount + wallet.buyFeesAmount)} · Left over ${money(wallet.residualAmount)}`
+        : undefined,
+    };
+  });
 }
