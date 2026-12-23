@@ -10,6 +10,10 @@
 
 - [x] 3.1 Start with blocked local storage; ignore malformed collapsed-card preference.
 
+## 3b. Remaining audit items
+
+- [x] CDN cache, Retry-After, control characters, client timeout, CSP styles, theme-color, error boundary, charts split, CI audit, Dependabot.
+
 ## 4. Verify
 
 - [x] 4.1 `just verify` and `just browser` pass.

@@ -13,3 +13,8 @@ The market-data functions SHALL answer methods other than GET with 405 and an `A
 
 - **WHEN** an unexpected error occurs while reading an upstream reply
 - **THEN** the reply is 502 `invalid_response` with generic text and no internal detail
+
+#### Scenario: Cached success, uncached failure
+
+- **WHEN** history or FX succeeds
+- **THEN** the reply is cacheable on the CDN for five minutes, and every error reply is `no-store`

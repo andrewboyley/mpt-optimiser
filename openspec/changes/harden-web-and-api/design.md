@@ -6,6 +6,6 @@
 - Headers are checked by a test that reads `netlify.toml`, with no TOML dependency.
 - `browserStorage()` falls back to an empty store whose saves fail, which reuses the existing "could not save" message.
 
-## Not done
-
-Short CDN cache for history, spend limits, Dependabot, dropping `'unsafe-inline'` styles, bundle splitting and an error boundary need a decision or browser probing. See the audit.
+- Help stays in the main bundle: its focus handling in `syncRoute` needs it to render synchronously.
+- No service worker: holdings are local, prices need the network and are cached in IndexedDB, and a worker risks serving stale app code after a deploy.
+- Rate limits stay as `config.rateLimit` per IP, which Netlify documents as available on all plans. Global spend caps are an account setting and not buildable here.
