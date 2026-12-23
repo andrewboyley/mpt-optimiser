@@ -20,18 +20,35 @@ export type WeightBar = {
   label: string;
 };
 
-type WeightPair = { currentWeight: number; projectedWeight: number; targetWeight: number };
+type WeightPair = {
+  currentWeight: number;
+  projectedWeight: number;
+  targetWeight: number;
+};
 
 /** Track scale: the largest now, after-trades or target weight among the rows. */
 export const weightScale = (rows: WeightPair[]) =>
-  Math.max(0, ...rows.flatMap((r) => [r.currentWeight, r.projectedWeight, r.targetWeight]));
+  Math.max(
+    0,
+    ...rows.flatMap((r) => [
+      r.currentWeight,
+      r.projectedWeight,
+      r.targetWeight,
+    ]),
+  );
 
 /** Now and after trades share one base, so the signed change has the sign of the trade. */
 export function weightBar(row: WeightPair, scaleMax: number): WeightBar {
-  const { currentWeight: current, projectedWeight: after, targetWeight: target } = row;
-  const at = (weight: number) => (scaleMax > 0 ? clampPct((weight / scaleMax) * 100) : 0);
+  const {
+    currentWeight: current,
+    projectedWeight: after,
+    targetWeight: target,
+  } = row;
+  const at = (weight: number) =>
+    scaleMax > 0 ? clampPct((weight / scaleMax) * 100) : 0;
   const points = (after - current) * 100;
-  const direction = Math.abs(points) < 1e-9 ? "flat" : points > 0 ? "up" : "down";
+  const direction =
+    Math.abs(points) < 1e-9 ? "flat" : points > 0 ? "up" : "down";
   const sign = direction === "up" ? "+" : MINUS;
   const magnitude = Math.abs(points).toFixed(2);
   const tiny = direction !== "flat" && magnitude === "0.00";
@@ -68,7 +85,10 @@ export function amountShare(amount: number, largest: number) {
 export function largestByWallet(rows: TradeReviewRow[]) {
   const largest: Record<string, number> = {};
   for (const row of rows)
-    largest[row.walletId] = Math.max(largest[row.walletId] ?? 0, row.grossAmount);
+    largest[row.walletId] = Math.max(
+      largest[row.walletId] ?? 0,
+      row.grossAmount,
+    );
   return largest;
 }
 
@@ -87,10 +107,16 @@ export type FundingSegment = {
 };
 
 /** How one wallet's buys and their fees were paid, and what stays unspent. */
-export function fundingSegments(rows: TradeReviewRow[], residualCash: number): FundingSegment[] {
+export function fundingSegments(
+  rows: TradeReviewRow[],
+  residualCash: number,
+): FundingSegment[] {
   const buys = rows.filter((row) => row.side === "buy");
   const fromSales = buys.reduce((sum, row) => sum + row.fundedBySalesAmount, 0);
-  const cost = buys.reduce((sum, row) => sum + row.grossAmount + row.estimatedFeeAmount, 0);
+  const cost = buys.reduce(
+    (sum, row) => sum + row.grossAmount + row.estimatedFeeAmount,
+    0,
+  );
   const amounts = [
     ["cash", "Cash to invest", round2(cost - fromSales)],
     ["sales", "Sales after sell fees", round2(fromSales)],
@@ -112,8 +138,10 @@ export const showFundingBar = (segments: FundingSegment[]) =>
 /** Plain-text funding line, naming a single source in words. */
 export function fundingText(segments: FundingSegment[]) {
   const used = segments.filter((segment) => segment.amount > 0);
-  if (used.length === 1 && used[0].key === "sales") return "All from sales after sell fees";
-  if (used.length === 1 && used[0].key === "cash") return "All from cash to invest";
+  if (used.length === 1 && used[0].key === "sales")
+    return "All from sales after sell fees";
+  if (used.length === 1 && used[0].key === "cash")
+    return "All from cash to invest";
   return "";
 }
 
@@ -154,9 +182,13 @@ export function walletOverview(review: {
   return review.walletSections.map((section) => {
     const wallet = review.wallets.find((w) => w.id === section.id)!;
     const trades = review.rows.filter((r) => r.walletId === section.id).length;
-    const skipped = section.skippedCount ? `${section.skippedCount} skipped` : "";
+    const skipped = section.skippedCount
+      ? `${section.skippedCount} skipped`
+      : "";
     const status = trades
-      ? [`${trades} ${trades === 1 ? "trade" : "trades"}`, skipped].filter(Boolean).join(", ")
+      ? [`${trades} ${trades === 1 ? "trade" : "trades"}`, skipped]
+          .filter(Boolean)
+          .join(", ")
       : ["No trades", skipped].filter(Boolean).join(", ");
     const money = (amount: number) => formatMoney(amount, wallet.currency);
     return {

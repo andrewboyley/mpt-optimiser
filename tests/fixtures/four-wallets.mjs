@@ -69,10 +69,15 @@ export async function routeApi(route, baseURL, json) {
   if (url.origin !== baseURL) return route.abort();
   if (url.pathname === "/api/search") return json(route, { results: [] });
   if (url.pathname === "/api/fx") {
-    const [base, quote] = ["base", "quote"].map((key) => url.searchParams.get(key));
+    const [base, quote] = ["base", "quote"].map((key) =>
+      url.searchParams.get(key),
+    );
     return json(route, {
       ...historyMeta(`${base}${quote}`, { currency: quote }),
-      observations: syntheticSessionDates.map((date, i) => ({ date, close: 18 + (i % 5) / 10 })),
+      observations: syntheticSessionDates.map((date, i) => ({
+        date,
+        close: 18 + (i % 5) / 10,
+      })),
     });
   }
   if (url.pathname !== "/api/history") return route.continue();
@@ -84,7 +89,11 @@ export async function routeApi(route, baseURL, json) {
     ...historyMeta(symbol, { currency: currencies[symbol] }),
     observations: syntheticSessionDates.map((date, i) => ({
       date,
-      close: 100 + i / 10 + 5 * Math.sin(i / (3 + n) + n * 1.7) + 2 * Math.cos(i / (11 - (n % 5)) + n),
+      close:
+        100 +
+        i / 10 +
+        5 * Math.sin(i / (3 + n) + n * 1.7) +
+        2 * Math.cos(i / (11 - (n % 5)) + n),
     })),
   });
 }

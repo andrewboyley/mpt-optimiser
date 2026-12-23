@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import {
     Button,
     CopyButton,
@@ -12,6 +13,7 @@
   } from "carbon-components-svelte";
   import ArrowDown from "carbon-components-svelte/src/icons/ArrowDown.svelte";
   import ArrowUp from "carbon-components-svelte/src/icons/ArrowUp.svelte";
+  import ChevronDown from "carbon-components-svelte/src/icons/ChevronDown.svelte";
   import Download from "carbon-components-svelte/src/icons/Download.svelte";
   import type { AllocationReview } from "../allocation-review.ts";
   import { formatMoney, walletLabel } from "../format.ts";
@@ -22,6 +24,7 @@
     feeFlag,
     largestByWallet,
     signedAmount,
+    walletOverview,
     weightBar,
     weightScale,
   } from "../trade-visuals.ts";
@@ -38,6 +41,23 @@
 
   $: largest = review.kind === "ready" ? largestByWallet(review.rows) : {};
   $: scale = weightScale(allocation?.rows ?? []);
+  $: overview = review.kind === "ready" ? walletOverview(review) : [];
+  let folded: Record<string, boolean> = {};
+  const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const csvHref = (rows: TradeReviewRow[]) =>
+    "data:text/csv;charset=utf-8," + encodeURIComponent(tradesCsv(rows));
+  /** Opens the wallet if folded, then moves focus to its heading so a screen reader lands there. */
+  async function jump(event: Event, id: string) {
+    event.preventDefault();
+    folded[id] = false;
+    await tick();
+    const target = document.getElementById(`wallet-${id}`);
+    target?.focus();
+    target?.scrollIntoView({
+      block: "start",
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  }
   const weightBarFor = (ticker: string) => {
     const row = allocation?.rows.find((r) => r.ticker === ticker);
     return row ? weightBar(row, scale) : undefined;
@@ -136,24 +156,85 @@
     <p class="bx--type-body-compact-01 trades-intro order-note">
       {review.orderNote} In the trades below, pt means percentage points of your portfolio.
     </p>
-    {#each review.walletSections as section (section.id)}
+    {#if overview.length > 1}
+      <nav class="strip" aria-label="Wallets in proposed trades">
+        <ul>
+          {#each overview as item (item.id)}
+            <li>
+              <a href={`#wallet-${item.id}`} on:click={(e) => jump(e, item.id)}>
+                <span class="bx--type-heading-compact-01">{item.label}</span>
+                <span class="bx--type-helper-text-01">{item.status}</span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      </nav>
+    {/if}
+    {#each review.walletSections as section, index (section.id)}
       {@const wallet = review.wallets.find((w) => w.id === section.id)!}
       {@const rows = review.rows.filter((r) => r.walletId === section.id)}
+      {@const info = overview[index]}
+      {@const open = !folded[section.id]}
       <section class="wallet" aria-labelledby={`wallet-${section.id}`}>
-        <h4 id={`wallet-${section.id}`} class="bx--type-heading-02">
-          {walletLabel(wallet.name, wallet.currency)}
-        </h4>
+        <div class="wallet-head">
+          <h4 class="bx--type-heading-02" id={`wallet-${section.id}`} tabindex="-1">
+            {#if rows.length}
+              <button
+                type="button"
+                class="fold"
+                aria-expanded={open}
+                aria-controls={`wallet-body-${section.id}`}
+                on:click={() => (folded[section.id] = open)}
+              >
+                {info.label}
+                <span class="chevron" class:open aria-hidden="true"><ChevronDown size={16} /></span>
+              </button>
+            {:else}
+              {info.label}
+            {/if}
+          </h4>
+          {#if rows.length}
+            <span class="status bx--type-label-01">{info.status}</span>
+            {#if overview.length > 1}
+              <div class="toolbar">
+                <CopyButton
+                  iconDescription={`Copy trades for ${info.label}`}
+                  feedback="Copied"
+                  text={tradesText(rows, 2)}
+                />
+                <Button
+                  kind="ghost"
+                  icon={Download}
+                  iconDescription={`Download CSV for ${info.label}`}
+                  tooltipPosition="left"
+                  href={csvHref(rows)}
+                  download={`trades-${slug(wallet.name)}.csv`}
+                />
+              </div>
+            {/if}
+          {/if}
+        </div>
         {#if section.emptyReason}
           <p class="bx--type-body-compact-01">{section.emptyReason}</p>
         {:else}
-          <TradeSummary {wallet} {rows} label={`Trade totals ${wallet.name}`} />
+          <p class="wallet-line bx--type-body-compact-01">{info.line}</p>
         {/if}
-        {#if section.notes.length}
-          <ul class="notes bx--type-helper-text-01">
-            {#each section.notes as note (note)}<li>{note}</li>{/each}
-          </ul>
-        {/if}
-        {#if rows.length}{@render trades(rows, `${wallet.name} trades`)}{/if}
+        <div id={`wallet-body-${section.id}`} hidden={!open}>
+          {#if open}
+            {#if rows.length}
+              <details class="totals">
+                <summary class="bx--type-label-01">Totals and funding</summary>
+                <TradeSummary {wallet} {rows} label={`Trade totals ${wallet.name}`} />
+              </details>
+            {/if}
+            {#if section.notes.length}
+              <ul class="notes bx--type-helper-text-01">
+                {#each section.notes as note (note)}<li>{note}</li>{/each}
+              </ul>
+            {/if}
+            {#if rows.length}{@render trades(rows, `${wallet.name} trades`)}{/if}
+          {/if}
+        </div>
       </section>
     {/each}
   {/if}
@@ -179,11 +260,105 @@
   .trades-intro + .wallet {
     margin-block-start: 0;
   }
-  .wallet h4 {
-    margin: 0 0 var(--cds-spacing-04);
+  .wallet-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cds-spacing-02) var(--cds-spacing-04);
+    margin-block-end: var(--cds-spacing-03);
+  }
+  .wallet-head h4 {
+    margin: 0;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+  .wallet-head h4:focus-visible {
+    outline: 2px solid var(--cds-focus);
+    outline-offset: 2px;
+  }
+  .fold {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cds-spacing-03);
+    min-block-size: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    text-align: start;
+  }
+  .fold:focus-visible {
+    outline: 2px solid var(--cds-focus);
+    outline-offset: 2px;
+  }
+  .chevron {
+    display: inline-flex;
+    transition: transform 110ms ease;
+  }
+  .chevron.open {
+    transform: rotate(180deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chevron {
+      transition: none;
+    }
+  }
+  .status {
+    color: var(--cds-text-secondary);
   }
   .wallet > p {
     margin: 0 0 var(--cds-spacing-04);
+  }
+  .wallet-line {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .totals {
+    margin-block-end: var(--cds-spacing-04);
+  }
+  .totals summary {
+    display: flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    cursor: pointer;
+    color: var(--cds-link-primary);
+  }
+  .totals summary:focus-visible {
+    outline: 2px solid var(--cds-focus);
+    outline-offset: 2px;
+  }
+  .strip ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: var(--cds-spacing-03);
+    margin: 0 0 var(--cds-spacing-05);
+    padding: 0;
+    list-style: none;
+  }
+  .strip a {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-block-size: 2.75rem;
+    block-size: 100%;
+    box-sizing: border-box;
+    padding: var(--cds-spacing-03) var(--cds-spacing-04);
+    background: var(--cds-layer);
+    border: 1px solid var(--cds-border-subtle);
+    color: var(--cds-text-primary);
+    text-decoration: none;
+  }
+  .strip a:hover {
+    background: var(--cds-layer-hover);
+  }
+  .strip a:focus-visible {
+    outline: 2px solid var(--cds-focus);
+    outline-offset: -2px;
+  }
+  .strip a span + span {
+    color: var(--cds-text-secondary);
   }
   .notes {
     margin: 0 0 var(--cds-spacing-05);
