@@ -56,3 +56,10 @@ test("a single group among several wallets still names its wallet; one wallet in
   assert.equal(tradesText(one, 2), "TFSA wallet (ZAR)\nSell STX40 25329.67 ZAR");
   assert.equal(tradesText(one, 1), "Sell STX40 25329.67 ZAR");
 });
+
+test("a wallet named after its currency is not repeated in the group line", () => {
+  assert.equal(
+    tradesText([row(1, "ZAR", "sell", "STX40", "ZAR", 5, 0)], 2),
+    "ZAR wallet\nSell STX40 5.00 ZAR",
+  );
+});

@@ -56,6 +56,14 @@
         input.dispatchEvent(new Event("change", { bubbles: true }));
         await wait();
         frame.contentWindow.confirm = original;
+        const dialog = doc().querySelector(".bx--modal.is-visible");
+        if (dialog) {
+          const label = accepted ? "Replace" : "Cancel";
+          [...dialog.querySelectorAll("button")]
+            .find((button) => button.textContent.trim() === label)
+            .click();
+          await wait();
+        }
       };
       // Hand-written provider answers; the app looks each symbol up when it is added.
       const currencies = { AAPL: "USD" };
@@ -126,7 +134,7 @@
             frame.contentWindow.__latestPortfolio = event.detail;
           });
           await set("Symbol", "ETF5IT.JO");
-          await set("Value", "1200");
+          await set("Amount held", "1200");
           await click("Add holding");
           await wait();
           await set("Cash to invest (ZAR)", "250");
@@ -142,7 +150,7 @@
           );
           assert(holds("ETF5IT.JO", "1,200.00"), "a confirmed symbol must be addable");
           await set("Symbol", "AAPL");
-          await set("Value", "333");
+          await set("Amount held", "333");
           await click("Add holding");
           await wait();
           assert(!holds("AAPL", "333.00", "USD"), "a USD symbol is refused in a ZAR wallet");

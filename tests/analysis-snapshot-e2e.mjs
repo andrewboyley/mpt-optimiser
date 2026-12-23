@@ -64,12 +64,12 @@ try {
   while (held < 2) await page.waitForTimeout(25);
 
   // An import that completes while history is outstanding replaces the portfolio.
-  page.on("dialog", (dialog) => dialog.accept());
   await page.locator("#holdings-csv").setInputFiles({
     name: "holdings.csv",
     mimeType: "text/csv",
     buffer: Buffer.from("ticker,value\nSTX40,900\n"),
   });
+  await page.getByRole("button", { name: "Replace", exact: true }).click();
   await page.getByRole("row", { name: /STX40\.JO.*900\.00/ }).waitFor();
   release();
   await page.getByText("Fetching market history").waitFor({ state: "detached" });

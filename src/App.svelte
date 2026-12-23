@@ -15,6 +15,7 @@
     Stack,
     Tile,
   } from "carbon-components-svelte";
+  import Add from "carbon-components-svelte/src/icons/Add.svelte";
   import Download from "carbon-components-svelte/src/icons/Download.svelte";
   import { onMount, tick } from "svelte";
   import type { LookbackYears } from "./alignment";
@@ -31,10 +32,10 @@
     type EditableField,
     type FeeField,
     emptyPortfolio,
-    findWallet,
     freeWalletName,
     holdingCount,
     holdingsCsv,
+    type ImportRow,
     parseHoldingsCsv,
     walletForCurrency,
   } from "./portfolio";
@@ -43,7 +44,6 @@
   import AnalysisResults from "./components/AnalysisResults.svelte";
   import AddWallet from "./components/AddWallet.svelte";
   import WalletCard from "./components/WalletCard.svelte";
-  import UndoNotice from "./components/UndoNotice.svelte";
   const session = new PortfolioSession(new PortfolioStorage(browserStorage()));
   let storageError = "";
   let message = "";
@@ -53,6 +53,10 @@
   /** A symbol refused for its currency, kept with its value so one action can add it elsewhere. */
   let mismatch: { walletId: string; symbol: string; currency: string; amount: number } | undefined;
   let confirmClear = false;
+  let pendingImport: ImportRow[] | undefined;
+  let confirmImport = false;
+  let walletFormOpen = false;
+  let messageTitle = "Check your input:";
   let unsaved = false;
   const lifecycle = createAnalysisLifecycle(getHistory, getFx);
   let lookbackYears: LookbackYears = 3;
@@ -82,6 +86,7 @@
     publish();
     unsaved = result.status === "failed";
     message = unsaved ? "Unable to save in this browser. Your changes may be lost on reload." : "";
+    messageTitle = "Not saved:";
     return true;
   }
   function initialize() {
@@ -149,7 +154,19 @@
     await tick();
     document.getElementById(`card-heading-${id}`)?.focus();
   };
+  async function openWalletForm() {
+    walletFormOpen = !walletFormOpen;
+    if (!walletFormOpen) return;
+    await tick();
+    document.getElementById("new-wallet-name")?.focus();
+  }
+  async function closeUndo(walletId: string, hadFocus: boolean) {
+    session.dismissUndo();
+    removed = undefined;
+    if (hadFocus) await focusCard(walletId);
+  }
   const walletOfField = (inputId: string) => inputId.slice(inputId.indexOf("-") + 1);
+  /** Resolves true when added, or the refusal text for that card's Symbol field. */
   async function addHolding(walletId: string, symbol: string, amount: number) {
     adding = true;
     const result = await session.add(walletId, symbol, amount, (held) =>
@@ -160,7 +177,7 @@
       result.status === "invalid" && result.mismatch
         ? { walletId, amount, ...result.mismatch }
         : undefined;
-    if (result.status === "invalid" && !result.mismatch) message = result.message;
+    if (result.status === "invalid" && !result.mismatch) return result.message;
     return applied(result);
   }
   /** Adds the refused symbol to a wallet in its currency: the first one, or a new one named for it. */
@@ -175,7 +192,7 @@
     }
     mismatch = undefined;
     expand(target.id);
-    if (await addHolding(target.id, symbol, amount)) await focusCard(target.id);
+    if ((await addHolding(target.id, symbol, amount)) === true) await focusCard(target.id);
   }
   const updateHoldingValue = (walletId: string, symbol: string, amount: number | null) =>
     applied(session.updateValue(walletId, symbol, amount));
@@ -212,7 +229,10 @@
   };
   function addWalletCard(name: string, currency: string) {
     const refusal = walletChange(session.addWallet(name, currency));
-    if (!refusal) focusCard(portfolio.wallets[portfolio.wallets.length - 1].id);
+    if (!refusal) {
+      walletFormOpen = false;
+      focusCard(portfolio.wallets[portfolio.wallets.length - 1].id);
+    }
     return refusal;
   }
   function firstInvalidVisibleInput() {
@@ -249,18 +269,31 @@
     importFiles = [];
     if (!file) return;
     message = "";
+    messageTitle = "Couldn't import:";
     try {
       const parsed = parseHoldingsCsv(await file.text());
       if (!parsed.ok) {
         message = parsed.message;
         return;
       }
-      if (!confirm("Replace all holdings in this portfolio?")) return;
-      const result = session.importRows(parsed.value);
-      if (result.status === "invalid") message = result.message;
-      if (applied(result) && !unsaved) message = "Holdings imported.";
+      pendingImport = parsed.value;
+      confirmImport = true;
     } catch (error) {
       message = error instanceof Error ? error.message : "Unable to import CSV.";
+    }
+  }
+  function confirmedImport() {
+    confirmImport = false;
+    const rows = pendingImport ?? [];
+    pendingImport = undefined;
+    const result = session.importRows(rows);
+    messageTitle = "Couldn't import:";
+    if (result.status === "invalid") message = result.message;
+    if (applied(result) && !unsaved) {
+      const names = portfolio.wallets.filter((w) => w.holdings.length).map((w) => w.name);
+      messageKind = "success";
+      messageTitle = "Done:";
+      message = `Imported ${rows.length} ${rows.length === 1 ? "holding" : "holdings"} into the ${names.join(" and ")} ${names.length === 1 ? "wallet" : "wallets"}.`;
     }
   }
   $: if ($lifecycle.status === "success" && $lifecycle.analysis !== focusedAnalysis) {
@@ -281,7 +314,8 @@
   $: running = $lifecycle.status === "running";
   $: csv = holdingsCsv(portfolio);
   $: holdingTotal = holdingCount(portfolio);
-  $: messageKind = (message === "Holdings imported." ? "success" : "error") as "success" | "error";
+  let messageKind: "success" | "error" = "error";
+  $: if (!message) messageKind = "error";
 </script>
 
 <Header platformName="MPT Optimiser" href="/" uiShellAriaLabel="MPT Optimiser">
@@ -306,6 +340,18 @@
   <div class="workspace" hidden={helpOpen}>
     <Stack gap={5}>
       <h1 class="bx--type-heading-05">Rebalance a portfolio</h1>
+      {#if !holdingTotal && !helpOpen}
+        <section class="intro" data-intro aria-label="How it works">
+          <p class="bx--type-body-02">
+            See what to buy and sell to bring your holdings back to a lower-risk mix.
+          </p>
+          <p class="bx--type-body-01 steps">
+            <span>1 Add holdings to a wallet</span> · <span>2 Set cash and fees</span> ·
+            <span>3 Analyse</span>
+          </p>
+          <p class="bx--type-body-01"><a href="#/help">See how it works</a></p>
+        </section>
+      {/if}
       {#if storageError}
         <InlineNotification
           role="alert"
@@ -321,7 +367,7 @@
           hideCloseButton
           lowContrast
           kind={messageKind}
-          title={messageKind === "success" ? "Done:" : "Check your input:"}
+          title={messageTitle}
           subtitle={message}
         />
       {/if}
@@ -334,53 +380,13 @@
             <Stack gap={6}>
               <section aria-labelledby="wallets-heading">
                 <Stack gap={5}>
-                  <h2 id="wallets-heading" class="bx--type-heading-03">Wallets</h2>
-                  {#each portfolio.wallets as wallet (wallet.id)}
-                    <WalletCard
-                      {wallet}
-                      errors={inputErrors}
-                      {adding}
-                      mismatch={mismatch?.walletId === wallet.id ? mismatch : undefined}
-                      target={mismatch
-                        ? walletForCurrency(portfolio, mismatch.currency)
-                        : undefined}
-                      canRemove={!wallet.holdings.length && portfolio.wallets.length > 1}
-                      collapsed={!!collapsed[wallet.id]}
-                      onToggle={toggleCard}
-                      onField={updateField}
-                      onRename={(id, name) => walletChange(session.renameWallet(id, name))}
-                      onRemove={(id) => walletChange(session.removeWallet(id))}
-                      onUpdate={updateHoldingValue}
-                      onDelete={removeHoldingRow}
-                      onAdd={addHolding}
-                      onMove={moveHolding}
-                      onDismiss={() => (mismatch = undefined)}
-                    />
-                  {/each}
-                  {#if removed}
-                    {#key removed}
-                      <UndoNotice
-                        message="Removed {removed.holding.ticker} from {findWallet(
-                          portfolio,
-                          removed.walletId,
-                        )?.name ?? 'its wallet'}."
-                        onUndo={undoRemove}
-                        onClose={() => {
-                          session.dismissUndo();
-                          removed = undefined;
-                        }}
-                      />
-                    {/key}
-                  {/if}
-                  <div class="wallet-toolbar">
-                    <AddWallet onAdd={addWalletCard} />
-                    {#if portfolio.wallets.length > 1}
-                      <Button kind="ghost" on:click={() => setAll(!allCollapsed)}
-                        >{allCollapsed ? "Expand all" : "Collapse all"}</Button
-                      >
-                    {/if}
+                  <div>
+                    <h2 id="wallets-heading" class="bx--type-heading-03">Wallets</h2>
+                    <p class="bx--type-helper-text-01 secondary">
+                      Each wallet is a separate account. Money stays in the wallet it's in.
+                    </p>
                   </div>
-                  <div class="button-row">
+                  <div class="portfolio-toolbar" role="group" aria-label="Portfolio actions">
                     <FileUploaderButton
                       id="holdings-csv"
                       labelText="Import holdings CSV"
@@ -403,7 +409,47 @@
                       disabled={!holdingTotal}
                       on:click={() => (confirmClear = true)}>Clear all holdings</Button
                     >
+                    <Button
+                      kind="tertiary"
+                      icon={Add}
+                      aria-expanded={walletFormOpen}
+                      aria-controls="add-wallet-panel"
+                      on:click={openWalletForm}>Add a wallet</Button
+                    >
+                    {#if portfolio.wallets.length > 1}
+                      <Button kind="ghost" on:click={() => setAll(!allCollapsed)}
+                        >{allCollapsed ? "Expand all" : "Collapse all"}</Button
+                      >
+                    {/if}
                   </div>
+                  <div id="add-wallet-panel" hidden={!walletFormOpen}>
+                    {#if walletFormOpen}<AddWallet onAdd={addWalletCard} />{/if}
+                  </div>
+                  {#each portfolio.wallets as wallet (wallet.id)}
+                    <WalletCard
+                      {wallet}
+                      errors={inputErrors}
+                      {adding}
+                      mismatch={mismatch?.walletId === wallet.id ? mismatch : undefined}
+                      target={mismatch
+                        ? walletForCurrency(portfolio, mismatch.currency)
+                        : undefined}
+                      canRemove={!wallet.holdings.length && portfolio.wallets.length > 1}
+                      collapsed={!!collapsed[wallet.id]}
+                      onToggle={toggleCard}
+                      onField={updateField}
+                      onRename={(id, name) => walletChange(session.renameWallet(id, name))}
+                      onRemove={(id) => walletChange(session.removeWallet(id))}
+                      onUpdate={updateHoldingValue}
+                      onDelete={removeHoldingRow}
+                      onAdd={addHolding}
+                      onMove={moveHolding}
+                      onDismiss={() => (mismatch = undefined)}
+                      undo={removed?.walletId === wallet.id ? removed : undefined}
+                      onUndo={undoRemove}
+                      onCloseUndo={closeUndo}
+                    />
+                  {/each}
                 </Stack>
               </section>
             </Stack>
@@ -522,4 +568,16 @@
   }}
 >
   <p>Wallets, their cash and fee settings are kept.</p>
+</Modal>
+<Modal
+  size="xs"
+  bind:open={confirmImport}
+  modalHeading="Replace all holdings?"
+  primaryButtonText="Replace"
+  secondaryButtonText="Cancel"
+  on:click:button--secondary={() => (confirmImport = false)}
+  on:close={() => (pendingImport = undefined)}
+  on:submit={confirmedImport}
+>
+  <p>Every wallet's holdings are replaced by the file. Cash and fees are kept.</p>
 </Modal>

@@ -65,12 +65,13 @@
   <ComboBox
     {id}
     labelText="Symbol"
+    placeholder="AAPL, VOD.L, BTC-USD"
     {items}
     itemToString={(item) => item?.id ?? ""}
     shouldFilterItem={() => true}
     {loading}
     allowCustomValue
-    helperText={failed ? "Search unavailable. Type a symbol, like AAPL." : ""}
+    helperText={failed ? "Search unavailable. Type the full symbol, like AAPL, and add it." : ""}
     {invalid}
     {invalidText}
     bind:value
@@ -145,7 +146,8 @@
   .symbol :global(.bx--list-box__menu-item--highlighted .detail) {
     color: var(--cds-text-primary);
   }
-  /* An empty list has nothing to pick; its "No results" row would sit over the button below. */
+  /* An empty list has nothing to pick; its "No results" row would sit over the button below,
+     and when search is down it would also say the wrong thing. */
   .empty :global(.bx--list-box__menu) {
     display: none;
   }

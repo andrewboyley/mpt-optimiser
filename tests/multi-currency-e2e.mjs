@@ -52,6 +52,7 @@ try {
   // Each holding is added in a card of its own currency.
   await addInCard(page, "NPN.JO", "10");
   await card(page).getByRole("cell", { name: "NPN.JO", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Add a wallet" }).click();
   await page.getByLabel("New wallet name").fill("US");
   await page.getByRole("combobox", { name: "Currency" }).fill("USD");
   await page.getByRole("option", { name: /USD — / }).click();

@@ -57,7 +57,7 @@
       size="lg"
       headers={[
         { key: "ticker", value: "Symbol" },
-        { key: "value", value: "Value" },
+        { key: "value", value: "Amount" },
         { key: "actions", empty: true },
       ]}
       rows={holdings.map((holding) => ({ id: holding.ticker, ...holding }))}

@@ -49,7 +49,7 @@ try {
 
   await page.goto(baseURL);
   await page.getByLabel("Symbol").fill("NPN");
-  await page.getByLabel("Value", { exact: true }).fill("100");
+  await page.getByLabel("Amount held (ZAR)").fill("100");
   await page.getByRole("button", { name: "Add holding" }).click();
   await openFees(page);
   for (const label of [

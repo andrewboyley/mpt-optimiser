@@ -84,7 +84,7 @@ try {
     const heights = await page.evaluate(() =>
       ["Import holdings CSV", "Export holdings CSV"].map(
         (t) =>
-          [...document.querySelectorAll(".button-row .bx--btn")]
+          [...document.querySelectorAll(".portfolio-toolbar .bx--btn")]
             .find((b) => b.textContent.includes(t))
             .getBoundingClientRect().height,
       ),
@@ -107,7 +107,7 @@ try {
     await cash.fill("100");
 
     await page.getByLabel("Symbol").fill("NPN.JO");
-    await page.getByLabel("Value", { exact: true }).fill("500");
+    await page.getByLabel("Amount held (ZAR)").fill("500");
     await page.getByRole("button", { name: "Add holding" }).click();
     await page.getByRole("row", { name: /NPN\.JO.*500\.00/ }).waitFor();
     await page.getByLabel("Symbol").fill("../BAD");
@@ -187,7 +187,7 @@ try {
       assert.ok(seen.has(name), `Tab reaches ${name}`);
     assert.ok(seen.has("Import holdings CSV"), "Tab reaches CSV import");
     assert.ok(seen.has("fees-wallet-ZAR-button"), "Tab reaches the fee disclosure inside the card");
-    assert.ok(seen.has("Add wallet"), "Tab reaches Add wallet");
+    assert.ok(seen.has("Add a wallet"), "Tab reaches Add a wallet");
     await page.getByLabel("Symbol").focus();
     const outline = await page
       .getByLabel("Symbol")

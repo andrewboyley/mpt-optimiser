@@ -64,7 +64,7 @@
             request.onerror = () => reject(request.error);
           });
           await set("Symbol", "ETF5IT.JO");
-          await set("Value", "100");
+          await set("Amount held", "100");
           await click("Add holding");
           await until(
             () =>
@@ -72,7 +72,7 @@
             "ETF5IT.JO should be added",
           );
           await set("Symbol", "STX40.JO");
-          await set("Value", "100");
+          await set("Amount held", "100");
           await click("Add holding");
           await until(
             () =>
@@ -158,7 +158,7 @@
           );
 
           await set("Symbol", "UNKNOWN");
-          await set("Value", "50");
+          await set("Amount held", "50");
           await click("Add holding");
           await until(
             () => doc().body.textContent.includes("UNKNOWN was not found"),

@@ -1,5 +1,6 @@
 import Papa from "papaparse";
 import { minorDigits } from "./fees/money.ts";
+import { walletLabel } from "./format.ts";
 import type { TradeReviewRow } from "./trade-review.ts";
 
 const plain = (amount: number, currency: string) => amount.toFixed(minorDigits(currency));
@@ -17,7 +18,7 @@ export const tradesText = (rows: TradeReviewRow[], walletCount = 0): string => {
   if (Math.max(groups.size, walletCount) < 2) return rows.map(line).join("\n");
   return [...groups.values()]
     .map((list) =>
-      [`${list[0].walletName} wallet (${list[0].currency})`, ...list.map(line)].join("\n"),
+      [walletLabel(list[0].walletName, list[0].currency), ...list.map(line)].join("\n"),
     )
     .join("\n\n");
 };

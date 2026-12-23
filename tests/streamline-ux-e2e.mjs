@@ -106,7 +106,7 @@ try {
     await context.close();
   }
 
-  // Remove: no browser dialog, undo restores the position, the notice times out on the clock.
+  // Remove: no browser dialog, undo restores the position, the notice waits 15 s once focus leaves it.
   {
     const { context, page } = await openApp({ width: 390, height: 844 });
     let dialogs = 0;
@@ -127,11 +127,18 @@ try {
     );
     await page.getByRole("button", { name: "Remove CCC" }).click();
     await page.getByText("Removed CCC from ZAR.").waitFor();
-    await page.clock.fastForward(7000);
+    await page.clock.fastForward(60_000);
     assert.equal(
       await page.getByText("Removed CCC from ZAR.").count(),
       1,
-      "still offered before 8 s",
+      "kept while focus is on Undo",
+    );
+    await page.getByLabel("Cash to invest (ZAR)").focus();
+    await page.clock.fastForward(14_000);
+    assert.equal(
+      await page.getByText("Removed CCC from ZAR.").count(),
+      1,
+      "still offered before 15 s",
     );
     await page.clock.fastForward(2000);
     await page.getByText("Removed CCC from ZAR.").waitFor({ state: "detached" });

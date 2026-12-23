@@ -5,7 +5,7 @@ export const card = (page, name = "ZAR wallet") => page.getByRole("region", { na
 export async function addInCard(page, symbol, value, name = "ZAR wallet") {
   const inCard = card(page, name);
   await inCard.getByLabel("Symbol").fill(symbol);
-  await inCard.getByLabel("Value", { exact: true }).fill(value);
+  await inCard.getByLabel(/^Amount held/).fill(value);
   await inCard.getByRole("button", { name: "Add holding" }).click();
 }
 

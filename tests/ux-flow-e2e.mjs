@@ -279,6 +279,216 @@ try {
     await context.close();
   }
 
+  // Slice C: first visit intro, wallet line and the portfolio toolbar.
+  for (const width of [320, 1440]) {
+    const { context, page } = await openApp({ width, height: 900 });
+    const intro = page.locator("[data-intro]");
+    await intro.waitFor();
+    const text = (await intro.innerText()).replace(/\s+/g, " ");
+    assert.match(text, /Add holdings to a wallet/);
+    assert.match(text, /Set cash and fees/);
+    assert.match(text, /Analyse/);
+    assert.equal(
+      await intro.getByRole("link", { name: "See how it works" }).getAttribute("href"),
+      "#/help",
+    );
+    assert.equal(
+      await page.getByRole("combobox", { name: "Symbol" }).getAttribute("placeholder"),
+      "AAPL, VOD.L, BTC-USD",
+    );
+    await page
+      .getByText("Each wallet is a separate account. Money stays in the wallet it's in.")
+      .waitFor();
+    await noOverflow(page, `${width}px first visit`);
+    await assertAAA(page, `${width}px first visit`);
+    await shot(page, `${width}-first-visit`);
+    await addInCard(page, "AAA", "10");
+    await card(page).getByRole("cell", { name: "AAA", exact: true }).waitFor();
+    assert.equal(await intro.count(), 0, "the intro goes once there is a holding");
+    await context.close();
+  }
+  {
+    const seed = record([
+      wallet("ZAR", [["AAA", 10]]),
+      wallet("USD", [["AAPL", 5]], { amount: 5 }),
+      wallet("ZAR", [], { name: "Spare" }),
+    ]);
+    const { context, page } = await openApp({ width: 1440, height: 900 }, { seed });
+    const toolbar = page.getByRole("group", { name: "Portfolio actions" });
+    for (const name of [
+      "Import holdings CSV",
+      "Export holdings CSV",
+      "Clear all holdings",
+      "Add a wallet",
+      "Collapse all",
+    ])
+      await toolbar.getByText(name).first().waitFor();
+    const toolbarBottom = (await toolbar.boundingBox()).y + (await toolbar.boundingBox()).height;
+    const firstCard = (await card(page).boundingBox()).y;
+    assert.ok(toolbarBottom <= firstCard, "portfolio actions sit above the first wallet");
+    assert.equal(
+      await page.getByLabel("New wallet name").count(),
+      0,
+      "the add form opens on demand",
+    );
+    await toolbar.getByRole("button", { name: "Add a wallet" }).click();
+    await page.getByLabel("New wallet name").waitFor();
+    await context.close();
+  }
+
+  // Slice C: CSV import replaces holdings only, in the Clear all modal pattern.
+  {
+    const seed = record([
+      wallet("ZAR", [["AAA", 10]], { amount: 75 }),
+      wallet("USD", [["AAPL", 5]], { amount: 5 }),
+    ]);
+    seed.wallets[0].fees = { ...zero, buyFee: 0.4 };
+    const { context, page, dialogs } = await openApp({ width: 1440, height: 900 }, { seed });
+    const upload = (text) =>
+      page.locator("#holdings-csv").setInputFiles({
+        name: "h.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(text),
+      });
+    const csv =
+      "wallet,symbol,currency,value\nZAR,BBB,ZAR,20\nRetirement,MSFT,USD,30\nRetirement,AAPL,USD,40\n";
+    await upload(csv);
+    const dialog = page.getByRole("dialog", { name: "Replace all holdings?" });
+    await dialog.waitFor();
+    await dialog.getByText("Cash and fees are kept.").waitFor();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    assert.deepEqual(
+      (await saved(page)).wallets[0].holdings.map((h) => h.ticker),
+      ["AAA"],
+    );
+    await upload(csv);
+    await dialog.getByRole("button", { name: "Replace", exact: true }).click();
+    await page.getByText("Imported 3 holdings into the ZAR and Retirement wallets.").waitFor();
+    const after = await saved(page);
+    assert.deepEqual(
+      after.wallets.map((w) => [w.name, w.amount, w.fees.buyFee, w.holdings.map((h) => h.ticker)]),
+      [
+        ["ZAR", 75, 0.4, ["BBB"]],
+        ["USD", 5, 0, []],
+        ["Retirement", 0, 0, ["MSFT", "AAPL"]],
+      ],
+    );
+    assert.equal(dialogs(), 0, "no browser dialog");
+    await context.close();
+  }
+
+  // Slice C: errors sit on the field they belong to.
+  {
+    const { context, page } = await openApp({ width: 390, height: 900 }, { searchStatus: 503 });
+    const symbol = page.getByRole("combobox", { name: "Symbol" });
+    await symbol.fill("zzz.jo");
+    await page.getByText(/^Search unavailable/).waitFor();
+    assert.equal(
+      await page.getByText("No results").first().isVisible(),
+      false,
+      "search down is not 'No results'",
+    );
+    await page.getByLabel(/^Amount held/).fill("10");
+    await page.getByRole("button", { name: "Add holding" }).click();
+    await page.getByText(/ZZZ\.JO was not found/).waitFor();
+    assert.equal(await symbol.getAttribute("aria-invalid"), "true");
+    assert.match(
+      await card(page).locator(".bx--form-requirement").innerText(),
+      /ZZZ\.JO was not found/,
+    );
+    assert.equal(await page.evaluate(() => document.activeElement?.id), "ticker-wallet-ZAR");
+    assert.equal(await page.getByText("Check your input").count(), 0, "no page-top notice");
+    await context.close();
+  }
+
+  // Slice C: the undo notice sits in the card that lost the row and waits.
+  {
+    const seed = record([
+      wallet("ZAR", [
+        ["AAA", 10],
+        ["BBB", 20],
+      ]),
+      wallet("USD", [["AAPL", 5]], { amount: 5 }),
+    ]);
+    const { context, page } = await openApp({ width: 390, height: 900 }, { seed });
+    await card(page).getByRole("button", { name: "Remove BBB from ZAR" }).click();
+    const note = card(page).getByRole("status").filter({ hasText: "Removed BBB from ZAR." });
+    await note.waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Undo" })
+        .evaluate((el) => document.activeElement === el),
+      true,
+    );
+    await page.clock.fastForward(60_000);
+    assert.equal(await note.count(), 1, "stays while focus is on Undo");
+    await page.getByLabel("Cash to invest (ZAR)").focus();
+    await page.clock.fastForward(14_000);
+    assert.equal(await note.count(), 1, "still there before 15 s");
+    await page.clock.fastForward(2_000);
+    await note.waitFor({ state: "detached" });
+    await context.close();
+  }
+  {
+    const seed = record([
+      wallet("ZAR", [
+        ["AAA", 10],
+        ["BBB", 20],
+      ]),
+    ]);
+    const { context, page } = await openApp({ width: 390, height: 900 }, { seed });
+    await page.getByRole("button", { name: "Remove AAA from ZAR" }).click();
+    await page.getByRole("button", { name: "Undo" }).waitFor();
+    await page.getByRole("button", { name: "close" }).press("Enter");
+    await page.waitForFunction(() => document.activeElement?.id === "card-heading-wallet-ZAR");
+    await context.close();
+  }
+
+  // Slice C: plain words and the wallet in what you copy.
+  {
+    const seed = record([
+      wallet(
+        "ZAR",
+        [
+          ["AAA", 5000],
+          ["BBB", 100],
+          ["CCC", 100],
+        ],
+        { amount: 0 },
+      ),
+      wallet("USD", [["AAPL", 100]], { amount: 50 }),
+    ]);
+    const { context, page } = await openApp({ width: 390, height: 900 }, { seed });
+    await analyse(page).click();
+    await tradesHeading(page).waitFor();
+    const results = page.locator("[data-results]");
+    assert.equal(
+      await results.getByRole("heading", { name: "USD wallet" }).count(),
+      0,
+      "USD has no trades, so no group",
+    );
+    const zarGroup = results.getByRole("heading", { name: "ZAR wallet" });
+    await zarGroup.waitFor();
+    const body = await results.innerText();
+    assert.match(body, /Cash left over/);
+    assert.doesNotMatch(body, /Residual/);
+    assert.match(body, /pt means percentage points/);
+    await results.getByRole("button", { name: "Copy trades" }).click();
+    assert.match(
+      await page.evaluate(() => navigator.clipboard.readText()),
+      /^ZAR wallet\nSell AAA /,
+    );
+    assert.match(
+      decodeURIComponent(
+        (await results.getByRole("link", { name: "Download CSV" }).getAttribute("href")).split(
+          ",",
+        )[1],
+      ),
+      /^step,wallet,side,ticker,currency,amount,estimated_fee\n1,ZAR,/,
+    );
+    await context.close();
+  }
+
   console.log("PASS UX flow");
 } finally {
   await browser.close();

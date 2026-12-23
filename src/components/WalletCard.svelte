@@ -19,6 +19,7 @@
   import HoldingsTable from "./HoldingsTable.svelte";
   import NumberField from "./NumberField.svelte";
   import TickerSearch from "./TickerSearch.svelte";
+  import UndoNotice from "./UndoNotice.svelte";
 
   export let wallet: Wallet;
   export let errors: Record<string, string>;
@@ -40,8 +41,12 @@
   export let onRemove: (id: string) => string;
   export let onUpdate: (id: string, ticker: string, value: number | null) => boolean;
   export let onDelete: (id: string, ticker: string) => void;
-  /** Resolves true when the holding was added. */
-  export let onAdd: (id: string, symbol: string, amount: number) => Promise<boolean>;
+  /** Resolves true when the holding was added, or the refusal text for the Symbol field. */
+  export let onAdd: (id: string, symbol: string, amount: number) => Promise<boolean | string>;
+  /** The holding just removed from this wallet, while its undo is offered. */
+  export let undo: { holding: { ticker: string } } | undefined = undefined;
+  export let onUndo: () => void;
+  export let onCloseUndo: (walletId: string, hadFocus: boolean) => void;
   export let onMove: () => void;
   export let onDismiss: () => void;
 
@@ -55,7 +60,12 @@
   let nameInput: HTMLInputElement | null = null;
   let feesOpen = false;
   let removeError = "";
-  $: if (ticker !== undefined) tickerError = "";
+  // A new symbol clears the last refusal; the message set after a failed add stays until then.
+  let shownTicker = ticker;
+  $: if (ticker !== shownTicker) {
+    shownTicker = ticker;
+    tickerError = "";
+  }
   // Follows the saved name unless the user is mid-edit with a refused one.
   $: if (!nameError) nameText = wallet.name;
 
@@ -116,7 +126,12 @@
       document.getElementById(tickerError ? `ticker-${wallet.id}` : `value-${wallet.id}`)?.focus();
       return;
     }
-    if (await onAdd(wallet.id, ticker, amount)) ticker = valueText = "";
+    const result = await onAdd(wallet.id, ticker, amount);
+    if (result === true) ticker = valueText = "";
+    else if (typeof result === "string") {
+      tickerError = result;
+      document.getElementById(`ticker-${wallet.id}`)?.focus();
+    }
   }
 </script>
 
@@ -230,6 +245,15 @@
       onUpdate={(symbol, value) => onUpdate(wallet.id, symbol, value)}
       onRemove={(symbol) => onDelete(wallet.id, symbol)}
     />
+    {#if undo}
+      {#key undo}
+        <UndoNotice
+          message="Removed {undo.holding.ticker} from {wallet.name}."
+          {onUndo}
+          onClose={(hadFocus) => onCloseUndo(wallet.id, hadFocus)}
+        />
+      {/key}
+    {/if}
     <form
       class="holding-form"
       onsubmit={(event) => {
@@ -245,7 +269,7 @@
       />
       <TextInput
         id="value-{wallet.id}"
-        labelText="Value"
+        labelText="Amount held ({wallet.currency})"
         inputmode="decimal"
         autocomplete="off"
         invalid={!!valueError}

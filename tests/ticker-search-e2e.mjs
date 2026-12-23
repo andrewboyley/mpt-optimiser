@@ -79,7 +79,7 @@ try {
     await assertAAA(page, "search open");
     await option.click();
     assert.equal(await ticker.inputValue(), "NPN.JO");
-    await page.getByLabel(/^Value/).fill("100");
+    await page.getByLabel(/^Amount held/).fill("100");
     await page.getByRole("button", { name: "Add holding" }).click();
     await page.getByRole("cell", { name: "NPN.JO", exact: true }).waitFor();
     await context.close();
@@ -90,8 +90,10 @@ try {
     });
     const ticker = page.getByRole("combobox", { name: "Symbol" });
     await ticker.fill("stx40.jo");
-    await page.getByText("Search unavailable. Type a symbol, like AAPL.").waitFor();
-    await page.getByLabel(/^Value/).fill("50");
+    await page
+      .getByText("Search unavailable. Type the full symbol, like AAPL, and add it.")
+      .waitFor();
+    await page.getByLabel(/^Amount held/).fill("50");
     await page.getByRole("button", { name: "Add holding" }).click();
     await page.getByRole("cell", { name: "STX40.JO", exact: true }).waitFor();
     await context.close();
@@ -102,7 +104,7 @@ try {
     });
     const ticker = page.getByRole("combobox", { name: "Symbol" });
     await ticker.fill("AAPL");
-    await page.getByLabel(/^Value/).fill("50");
+    await page.getByLabel(/^Amount held/).fill("50");
     await page.getByRole("combobox", { name: "Symbol" }).press("ArrowDown");
     await page.waitForTimeout(400);
     await page.getByRole("button", { name: "Add holding" }).click({ timeout: 5000 });

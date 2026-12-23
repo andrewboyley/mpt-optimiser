@@ -73,7 +73,7 @@ try {
     {
       const { context, page } = await openApp({ width, height: 900 });
       await page.getByLabel("Symbol").fill("stx40.jo");
-      await page.getByLabel("Value", { exact: true }).fill("1234,50");
+      await page.getByLabel("Amount held (ZAR)").fill("1234,50");
       await page.getByRole("button", { name: "Add holding" }).click();
       await page.getByRole("cell", { name: "STX40.JO", exact: true }).waitFor();
       assert.deepEqual((await saved(page)).wallets[0].holdings, [
@@ -86,13 +86,10 @@ try {
         },
       ]);
       await page.getByLabel("Symbol").fill("NPN.JO");
-      await page.getByLabel("Value", { exact: true }).fill("1,234.50");
+      await page.getByLabel("Amount held (ZAR)").fill("1,234.50");
       await page.getByRole("button", { name: "Add holding" }).click();
       await page.getByText("Enter the value like 1234.50.").waitFor();
-      assert.equal(
-        await page.getByLabel("Value", { exact: true }).getAttribute("aria-invalid"),
-        "true",
-      );
+      assert.equal(await page.getByLabel("Amount held (ZAR)").getAttribute("aria-invalid"), "true");
       assert.equal(
         (await saved(page)).wallets[0].holdings.length,
         1,
@@ -212,13 +209,13 @@ try {
   // M-2: a semicolon, decimal-comma spreadsheet export imports; a bad row is named.
   {
     const { context, page } = await openApp({ width: 1440, height: 900 });
-    page.on("dialog", (dialog) => dialog.accept());
     const upload = (name, text) =>
       page
         .locator('input[type="file"][aria-label="Import holdings CSV"]')
         .setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
     await upload("a.csv", "Ticker;Value (ZAR)\r\nSTX40.JO;1234,50\r\n\r\nNPN;10\r\n\r\n");
-    await page.getByText("Holdings imported.").waitFor();
+    await page.getByRole("button", { name: "Replace", exact: true }).click();
+    await page.getByText("Imported 2 holdings into the ZAR wallet.").waitFor();
     assert.deepEqual((await saved(page)).wallets[0].holdings, [
       { ticker: "STX40.JO", value: 1234.5, currency: "ZAR" },
       { ticker: "NPN.JO", value: 10, currency: "ZAR" },

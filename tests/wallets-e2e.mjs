@@ -450,6 +450,7 @@ try {
     // Add a named wallet, remove an empty one; the currency list has no crypto.
     {
       const { context, page } = await openApp(width);
+      await page.getByRole("button", { name: "Add a wallet" }).click();
       const newName = page.getByLabel("New wallet name");
       assert.ok(
         await newName.evaluate((el) => {
@@ -469,8 +470,9 @@ try {
       assert.equal(await page.getByRole("option", { name: /BTC/ }).count(), 0, "no crypto");
       await input.fill("zar");
       await page.getByRole("option", { name: /ZAR — / }).click();
-      await page.getByRole("button", { name: "Add wallet" }).click();
+      await page.getByRole("button", { name: "Add wallet", exact: true }).click();
       await card(page, "TFSA wallet (ZAR)").waitFor();
+      await page.getByRole("button", { name: "Add a wallet" }).click();
       await page.getByLabel("New wallet name").fill("tfsa");
       await input.fill("zar");
       await page.getByRole("option", { name: /ZAR — / }).click();

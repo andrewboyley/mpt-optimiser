@@ -158,6 +158,7 @@
       <p class="bx--type-helper-text-01 secondary">{review.skippedNote}</p>
     {/if}
     <p class="bx--type-helper-text-01 secondary order-note">{review.orderNote}</p>
+    <p class="bx--type-helper-text-01 secondary">pt means percentage points of your portfolio.</p>
     {#each groups as group (group.id)}
       {#if multi}
         <section class="wallet" aria-labelledby={`wallet-${group.id}`}>
