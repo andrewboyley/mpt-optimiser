@@ -152,3 +152,35 @@
   flex: 1 1 14rem;
   margin: 0;
 }
+.analyse-bar {
+  display: none;
+}
+@media (max-width: 41.99rem) {
+  .analyse-bar {
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cds-spacing-05);
+    padding: var(--cds-spacing-04) var(--cds-spacing-05);
+    padding-block-end: calc(var(--cds-spacing-04) + env(safe-area-inset-bottom, 0px));
+    padding-inline: max(var(--cds-spacing-05), env(safe-area-inset-left, 0px))
+      max(var(--cds-spacing-05), env(safe-area-inset-right, 0px));
+    background: var(--cds-layer);
+    border-block-start: 1px solid var(--cds-border-strong);
+  }
+  .analyse-bar .bx--btn {
+    min-block-size: 2.75rem;
+    max-inline-size: 100%;
+  }
+  .button-row .analyse-inline {
+    display: none;
+  }
+  /* The bar is out of the flow, so the page ends above it. */
+  .bx--content {
+    padding-block-end: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}

@@ -80,7 +80,7 @@ try {
     "superseded run must not publish an error",
   );
   assert.equal(
-    await page.getByRole("button", { name: "Allow stale history for this analysis" }).count(),
+    await page.getByRole("button", { name: "Use old prices anyway" }).count(),
     0,
     "superseded run must not offer a stale retry",
   );

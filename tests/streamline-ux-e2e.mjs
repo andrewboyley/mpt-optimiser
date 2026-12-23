@@ -64,7 +64,7 @@ const row = (page, ticker) => page.getByRole("row", { name: new RegExp(`^${ticke
 
 async function analyse(page) {
   await page.getByRole("button", { name: "Analyse portfolio" }).click();
-  await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
+  await page.getByRole("button", { name: "Use old prices anyway" }).click();
   await page.getByRole("heading", { name: "Proposed trades (ZAR)" }).waitFor();
 }
 

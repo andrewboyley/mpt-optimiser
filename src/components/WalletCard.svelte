@@ -14,6 +14,7 @@
   import { tick } from "svelte";
   import { formatMoney, walletLabel } from "../format";
   import { AMOUNT_HINT, parseAmount, type FeeField, type Wallet } from "../portfolio";
+  import { noCashNote } from "../trade-review";
   import { isSymbol, normaliseSymbol } from "../market/symbol";
   import HoldingsTable from "./HoldingsTable.svelte";
   import NumberField from "./NumberField.svelte";
@@ -69,6 +70,7 @@
   $: if (fees.some(({ field }) => errors[`${field}-${wallet.id}`])) feesOpen = true;
   $: invested = wallet.holdings.reduce((sum, h) => sum + h.value, 0);
   $: count = wallet.holdings.length;
+  $: noCash = count > 0 && wallet.amount === 0;
   const feeSummary = (w: Wallet) => {
     const f = w.fees;
     if (!f.buyFee && !f.buyMinimum && !f.sellFee && !f.sellMinimum) return "Fees: none";
@@ -180,6 +182,7 @@
       {formatMoney(wallet.amount, wallet.currency)} cash · {count}
       {count === 1 ? "holding" : "holdings"} · {formatMoney(invested, wallet.currency)} invested
     </p>
+    {#if noCash}<p class="bx--type-helper-text-01 summary">{noCashNote}</p>{/if}
   {/if}
   <div id="card-body-{wallet.id}" hidden={collapsed}>
     {#if removeError}
@@ -198,6 +201,7 @@
           id="walletAmount-{wallet.id}"
           labelText="Cash to invest ({wallet.currency})"
           value={wallet.amount}
+          helperText={noCash && !collapsed ? noCashNote : ""}
           invalidText={errors[`walletAmount-${wallet.id}`] ?? ""}
           onInput={(input) => onField(input, "walletAmount", wallet.id)}
         />

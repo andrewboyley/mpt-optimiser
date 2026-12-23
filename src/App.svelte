@@ -27,6 +27,7 @@
     type EditResult,
     LEGACY_RESET_PROMPT,
     browserStorage,
+    effectiveHomeCurrency,
     type EditableField,
     type FeeField,
     emptyPortfolio,
@@ -233,7 +234,11 @@
       lookbackYears,
       refresh,
       allowStale,
+      homeCurrency: measureIn,
     });
+  }
+  function updateMeasure(event: CustomEvent<number | string | null>) {
+    applied(session.setHomeCurrency(String(event.detail)));
   }
   function updateLookback(event: CustomEvent<number | string | null>) {
     lookbackYears = Number(event.detail) as LookbackYears;
@@ -271,6 +276,9 @@
     failedRun = $lifecycle;
     tick().then(() => analysisError?.focus());
   }
+  $: measureIn = effectiveHomeCurrency(portfolio);
+  $: measureCurrencies = [...new Set(portfolio.wallets.map((w) => w.currency))];
+  $: running = $lifecycle.status === "running";
   $: csv = holdingsCsv(portfolio);
   $: holdingTotal = holdingCount(portfolio);
   $: messageKind = (message === "Holdings imported." ? "success" : "error") as "success" | "error";
@@ -413,8 +421,19 @@
                   <SelectItem value={3} text="3 years" />
                   <SelectItem value={1} text="1 year" />
                 </Select>
+                <Select
+                  id="measure-in"
+                  labelText="Measure in"
+                  helperText="Changes how risk is measured, not where your money sits."
+                  selected={measureIn}
+                  on:update={updateMeasure}
+                >
+                  {#each measureCurrencies as currency (currency)}
+                    <SelectItem value={currency} text={currency} />
+                  {/each}
+                </Select>
                 <div class="button-row">
-                  <Button disabled={!holdingTotal} on:click={() => analyse()}
+                  <Button class="analyse-inline" disabled={!holdingTotal} on:click={() => analyse()}
                     >Analyse portfolio</Button
                   >
                   <Button kind="ghost" disabled={!holdingTotal} on:click={() => analyse(true)}
@@ -436,14 +455,14 @@
                       hideCloseButton
                       lowContrast
                       kind={$lifecycle.offerStaleRetry ? "warning" : "error"}
-                      title={$lifecycle.offerStaleRetry ? "Stale history:" : "Analysis stopped:"}
+                      title={$lifecycle.offerStaleRetry ? "Old prices:" : "Analysis stopped:"}
                       subtitle={$lifecycle.message}
                     />
                   </div>
                   {#if $lifecycle.status === "failure" && $lifecycle.offerStaleRetry}
                     <div>
                       <Button kind="secondary" on:click={() => analyse(false, true)}
-                        >Allow stale history for this analysis</Button
+                        >Use old prices anyway</Button
                       >
                     </div>
                   {/if}
@@ -475,6 +494,16 @@
       </fieldset>
     </Stack>
   </div>
+  {#if !helpOpen}
+    <div class="analyse-bar">
+      <span class="bx--type-body-01"
+        >{holdingTotal} {holdingTotal === 1 ? "holding" : "holdings"}</span
+      >
+      <Button disabled={!holdingTotal || running || !!storageError} on:click={() => analyse()}
+        >Analyse portfolio</Button
+      >
+    </div>
+  {/if}
   <footer class="site-footer">
     Made by <a href="https://andrewboyley.co.za">Andrew Boyley</a>
   </footer>

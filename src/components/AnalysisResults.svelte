@@ -22,10 +22,10 @@
   <div role="status" aria-live="polite">
     <span title="{result.startDate} to {result.endDate} ({result.lookbackYears}-year window)">
       <Tag type={result.stale ? "warm-gray" : "gray"}>
-        {result.stale ? "Stale: prices" : "Prices"} to {result.endDate}
+        {result.stale ? "Old prices" : "Prices"} to {result.endDate}
       </Tag>
     </span>
-    <Tag type="gray">Home currency: {result.homeCurrency}</Tag>
+    <Tag type="gray">Measured in {result.homeCurrency}</Tag>
     {#each result.unadjusted as symbol}
       <Tag type="warm-gray" title="No adjusted close; close prices are used"
         >{symbol}: unadjusted</Tag

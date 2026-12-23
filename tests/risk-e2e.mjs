@@ -47,7 +47,7 @@ async function openApp(viewport, holdings) {
   );
   await page.goto(baseURL);
   await page.getByRole("button", { name: "Analyse portfolio" }).click();
-  await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
+  await page.getByRole("button", { name: "Use old prices anyway" }).click();
   await page
     .getByRole("button", { name: "Target weights" })
     .waitFor({ timeout: 8000 })

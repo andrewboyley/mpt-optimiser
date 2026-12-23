@@ -36,6 +36,7 @@
   export let allocation: AllocationReview | undefined = undefined;
   export let heading: HTMLElement | undefined = undefined;
 
+  $: multi = review.kind === "ready" && review.wallets.length > 1;
   $: largest = review.kind === "ready" ? largestByWallet(review.rows) : {};
   $: groups =
     review.kind === "ready"
@@ -111,7 +112,7 @@
         <CopyButton
           iconDescription="Copy trades"
           feedback="Copied"
-          text={tradesText(review.rows)}
+          text={tradesText(review.rows, review.wallets.length)}
         />
         <Button
           kind="ghost"
@@ -150,7 +151,7 @@
         subtitle={review.settlementNote}
       />
     {/if}
-    {#if groups.length === 1 && review.limitedNote}
+    {#if groups.length === 1 && !multi && review.limitedNote}
       <p class="bx--type-helper-text-01 secondary">{review.limitedNote}</p>
     {/if}
     {#if review.skippedNote}
@@ -158,7 +159,7 @@
     {/if}
     <p class="bx--type-helper-text-01 secondary order-note">{review.orderNote}</p>
     {#each groups as group (group.id)}
-      {#if groups.length > 1}
+      {#if multi}
         <section class="wallet" aria-labelledby={`wallet-${group.id}`}>
           <h4 id={`wallet-${group.id}`} class="bx--type-heading-01">
             {walletLabel(group.wallet.name, group.wallet.currency)}
@@ -168,6 +169,9 @@
             rows={group.rows}
             label={`Trade totals ${group.wallet.name}`}
           />
+          {#if review.cashNotes[group.id]}
+            <p class="bx--type-helper-text-01 secondary">{review.cashNotes[group.id]}</p>
+          {/if}
           {#if review.limitedNotes[group.id]}
             <p class="bx--type-helper-text-01 secondary">{review.limitedNotes[group.id]}</p>
           {/if}

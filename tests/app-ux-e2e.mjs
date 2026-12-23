@@ -120,7 +120,7 @@ try {
       ])
         assert.equal(await page.locator(`#${id}`).inputValue(), "0", id);
       await page.getByRole("button", { name: "Analyse portfolio" }).click();
-      await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
+      await page.getByRole("button", { name: "Use old prices anyway" }).click();
       const totals = page.getByRole("group", { name: "Trade totals" });
       await totals.waitFor();
       assert.match(await totals.innerText(), /Sell fees\s+ZAR\s0\.00/);

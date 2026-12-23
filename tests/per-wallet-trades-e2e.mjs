@@ -61,7 +61,12 @@ try {
       "JPY buys are limited to the JP¥10,000 in your JPY wallet.",
     );
     assert.equal(
-      flat(await section("USD").locator("p.secondary").innerText()),
+      flat(
+        await section("USD")
+          .locator("p.secondary")
+          .filter({ hasText: /buys are limited/ })
+          .innerText(),
+      ),
       "USD buys are limited to the US$28.45 in your USD wallet and sales.",
     );
     assert.match(rows[2], /^1 Sell BBB .*US\$28\.59.*US\$0\.14/, rows[2]);
@@ -71,9 +76,9 @@ try {
     // Per-wallet totals, each in its own currency.
     const group = (name) => region.getByRole("group", { name: `Trade totals ${name}` });
     const jpy = flat(await group("JPY").innerText());
-    assert.match(jpy, /Purchases JP¥9,950 Buy fees JP¥50 Residual cash JP¥0/);
+    assert.match(jpy, /Purchases JP¥9,950 Buy fees JP¥50 Cash left over JP¥0/);
     const zar = flat(await group("ZAR").innerText());
-    assert.match(zar, /Purchases ZAR 1,324\.00 Buy fees ZAR 13\.24 Residual cash ZAR 1,162\.76/);
+    assert.match(zar, /Purchases ZAR 1,324\.00 Buy fees ZAR 13\.24 Cash left over ZAR 1,162\.76/);
     const usd = flat(await group("USD").innerText());
     assert.match(
       usd,

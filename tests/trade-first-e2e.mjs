@@ -69,7 +69,7 @@ async function openApp(viewport, holdings = threeRows, cashToInvest = 0, fees = 
 
 async function analyse(page) {
   await page.getByRole("button", { name: "Analyse portfolio" }).click();
-  await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
+  await page.getByRole("button", { name: "Use old prices anyway" }).click();
   await page.getByRole("heading", { name: "Proposed trades (ZAR)" }).waitFor();
 }
 
@@ -125,7 +125,7 @@ try {
       .getByRole("region", { name: "Proposed trades (ZAR)" })
       .getByRole("group", { name: "Trade totals" });
     const totalsText = await totals.innerText();
-    for (const label of ["Sales", "Sell fees", "Purchases", "Buy fees", "Residual cash"])
+    for (const label of ["Sales", "Sell fees", "Purchases", "Buy fees", "Cash left over"])
       assert.match(totalsText, new RegExp(`${label}\\s+ZAR\\s[\\d,]+\\.\\d\\d`));
     await totals.getByRole("img", { name: /^Purchases and buy fees paid from/ }).waitFor();
     // Each row carries its meaning as text and in accessible names, not colour alone.
@@ -149,7 +149,10 @@ try {
     await assertTableFits(page, `${width} three rows`);
     assert.equal(await totals.locator(".seg").count(), 0, "no bar for a single funding source");
     assert.match(totalsText, /All from sales after sell fees/);
-    assert.match(await bars.first().getAttribute("aria-label"), /decrease [\d.<]+ points$/);
+    assert.match(
+      await bars.first().getAttribute("aria-label"),
+      /decrease [\d.<]+ percentage points$/,
+    );
     assert.match(await main.innerText(), /sales may not settle first/);
     const headers = await table.getByRole("columnheader").allInnerTexts();
     assert.deepEqual(headers.slice(0, 4), ["Step and action", "Ticker", "Amount", "Fee"]);
@@ -192,16 +195,20 @@ try {
       (await figure("Purchases")) + (await figure("Buy fees")),
       "funding adds up to purchases plus buy fees",
     );
-    near(named("residual cash"), await figure("Residual cash"), "left over is the residual cash");
+    near(
+      named("cash left over"),
+      await figure("Cash left over"),
+      "left over is the cash left over",
+    );
     near(
       300 + (await figure("Sales")) - (await figure("Sell fees")),
-      (await figure("Purchases")) + (await figure("Buy fees")) + (await figure("Residual cash")),
+      (await figure("Purchases")) + (await figure("Buy fees")) + (await figure("Cash left over")),
       "cash plus sales after sell fees pays for purchases, buy fees and what is left",
     );
     assert.match(name, /sales after sell fees ZAR\s[1-9]\d*\.\d\d/);
-    assert.match(name, /residual cash ZAR\s0\.01/); // rounding cents: sales are spent in full
+    assert.match(name, /cash left over ZAR\s0\.01/); // rounding cents: sales are spent in full
     assert.equal(await funding.locator(".seg").count(), 3, "one segment per funding source");
-    assert.match(await totals.innerText(), /Residual cash\sZAR\s0\.01/);
+    assert.match(await totals.innerText(), /Cash left over\sZAR\s0\.01/);
     assert.ok((await overflow(page)) <= 0, "no horizontal overflow");
     await context.close();
   }
@@ -257,7 +264,7 @@ try {
     );
     await page.getByRole("button", { name: "Analyse portfolio" }).focus();
     await page.keyboard.press("Enter");
-    const stale = page.getByRole("button", { name: "Allow stale history for this analysis" });
+    const stale = page.getByRole("button", { name: "Use old prices anyway" });
     await stale.waitFor();
     await stale.focus();
     await page.keyboard.press("Enter");

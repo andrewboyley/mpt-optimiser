@@ -134,11 +134,11 @@ try {
     release();
 
     // Stale: the latest completed session is missing under the fixed clock.
-    await page.getByText(/explicitly allow stale data/).waitFor();
+    await page.getByText(/use the old prices anyway/).waitFor();
     await shot(page, `${width}-stale-offer`);
     await assertAAA(page, `${width}px stale-offer`);
-    await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
-    await page.getByText("Stale: prices to 2026-12-02").waitFor();
+    await page.getByRole("button", { name: "Use old prices anyway" }).click();
+    await page.getByText("Old prices to 2026-12-02").waitFor();
     await page.getByRole("heading", { name: "Proposed trades (ZAR)" }).waitFor();
     assert.equal(
       await page.evaluate(() => document.activeElement?.id),

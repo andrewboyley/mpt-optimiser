@@ -97,7 +97,7 @@
           );
           await click("Analyse portfolio");
           await until(
-            () => doc().body.textContent.includes("explicitly allow stale data"),
+            () => doc().body.textContent.includes("use the old prices anyway"),
             `missing latest session should offer stale opt-in: ${doc().querySelector('[role="alert"]')?.textContent}; requests=${requestEntries()
               .map((entry) => entry.name)
               .join(
@@ -108,9 +108,9 @@
             requestEntries().length === 2,
             "cache miss should fetch one request per held symbol",
           );
-          await click("Allow stale history for this analysis");
+          await click("Use old prices anyway");
           await until(
-            () => doc().body.textContent.includes("Stale: prices to"),
+            () => doc().body.textContent.includes("Old prices to"),
             "stale opt-in should produce a marked analysis",
           );
           assert(
@@ -129,10 +129,10 @@
           await set("Analysis window", "1");
           await click("Analyse portfolio");
           await until(
-            () => doc().body.textContent.includes("explicitly allow stale data"),
+            () => doc().body.textContent.includes("use the old prices anyway"),
             `one-year path should preserve the explicit stale choice: alert=${doc().querySelector('[role="alert"]')?.textContent}; tail=${doc().body.textContent.slice(-400)}`,
           );
-          await click("Allow stale history for this analysis");
+          await click("Use old prices anyway");
           await until(
             () =>
               doc().body.textContent.replace(/\s+/g, " ").includes("(1-year window)") ||

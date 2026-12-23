@@ -7,6 +7,7 @@
   /** The saved number, or "" when none; the field keeps its own text so a typed comma is not rewritten. */
   export let value: number | string = "";
   export let invalidText = "";
+  export let helperText = "";
   export let onInput: (input: HTMLInputElement) => void;
 
   let ref: HTMLInputElement | null = null;
@@ -21,6 +22,7 @@
 <TextInput
   {id}
   {labelText}
+  {helperText}
   bind:value={text}
   inputmode="decimal"
   autocomplete="off"

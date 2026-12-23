@@ -220,7 +220,7 @@ async function verifyFixtureBrowser() {
   );
   const focused = await evaluate(`(() => {
     const buttons = [...document.querySelector('iframe').contentDocument.querySelectorAll('button')];
-    const analyse = buttons.find(button => button.textContent.trim() === 'Analyse portfolio');
+    const analyse = buttons.find(button => button.textContent.trim() === 'Analyse portfolio' && button.offsetParent);
     analyse.focus();
     return document.activeElement.contentDocument.activeElement === analyse;
   })()`);
@@ -240,8 +240,9 @@ async function verifyFixtureBrowser() {
   const nextControl = await evaluate(
     `document.querySelector('iframe').contentDocument.activeElement.textContent.trim()`,
   );
+  // At 390px the visible Analyse button is the phone bar, which follows the page content.
   assert(
-    nextControl === "Refresh prices",
+    nextControl === "Andrew Boyley",
     `Tab should move to the next action; got "${nextControl}"`,
   );
   await evaluate("window.dispatchEvent(new Event('continue-rebalance-test'))");

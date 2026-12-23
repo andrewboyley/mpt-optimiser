@@ -62,8 +62,8 @@ try {
   await page.getByLabel("Cash to invest (USD)").fill("200");
 
   await page.getByRole("button", { name: "Analyse portfolio" }).click();
-  await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
-  await page.getByText("Home currency: ZAR").waitFor();
+  await page.getByRole("button", { name: "Use old prices anyway" }).click();
+  await page.getByText("Measured in ZAR").waitFor();
   await page.getByRole("heading", { name: "Proposed trades" }).waitFor();
   assert.equal(await page.getByText(/need the next update/).count(), 0, "no interim block");
 

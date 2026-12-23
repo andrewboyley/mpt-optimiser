@@ -61,10 +61,10 @@ try {
     await page.getByLabel(label).fill("0");
 
   await page.getByRole("button", { name: "Analyse portfolio" }).click();
-  await page.getByText(/explicitly allow stale data/i).waitFor();
+  await page.getByText(/use the old prices anyway/i).waitFor();
   assert.deepEqual(historyRequests, ["NPN"]);
-  await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
-  const prices = page.getByRole("status").getByText("Stale: prices to 2026-12-02");
+  await page.getByRole("button", { name: "Use old prices anyway" }).click();
+  const prices = page.getByRole("status").getByText("Old prices to 2026-12-02");
   await prices.waitFor();
   assert.match(
     await prices.locator("xpath=ancestor::span[@title][1]").getAttribute("title"),
@@ -72,7 +72,7 @@ try {
   );
 
   await page.getByRole("button", { name: "Analyse portfolio" }).click();
-  await page.getByText(/explicitly allow stale data/i).waitFor();
+  await page.getByText(/use the old prices anyway/i).waitFor();
   assert.deepEqual(
     historyRequests,
     ["NPN"],

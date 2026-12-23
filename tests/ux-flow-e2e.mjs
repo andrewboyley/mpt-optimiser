@@ -34,7 +34,10 @@ const record = (wallets, homeCurrency = wallets[0].currency) => ({ homeCurrency,
 const json = (route, body, status = 200) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
-async function openApp(viewport, { seed, search = { results: [] }, searchStatus = 200 } = {}) {
+async function openApp(
+  viewport,
+  { seed, search = { results: [] }, searchStatus = 200, now = "2026-12-04T10:00:00Z" } = {},
+) {
   const context = await browser.newContext({ viewport });
   const external = [];
   const requests = [];
@@ -66,7 +69,7 @@ async function openApp(viewport, { seed, search = { results: [] }, searchStatus 
   });
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL });
   const page = await context.newPage();
-  await page.clock.install({ time: new Date("2026-12-04T10:00:00Z") });
+  await page.clock.install({ time: new Date(now) });
   if (seed)
     await page.addInitScript(
       (value) => localStorage.getItem("portfolio") || localStorage.setItem("portfolio", value),
@@ -83,6 +86,10 @@ const shot = (page, name) =>
 const analyse = (page) => page.getByRole("button", { name: "Analyse portfolio" }).first();
 const tradesHeading = (page) => page.getByRole("heading", { name: /^Proposed trades/ });
 const OUTDATED = "Your inputs changed. Analyse again to update.";
+const noOverflow = (page, label) =>
+  page
+    .evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+    .then((fits) => assert.ok(fits, `no horizontal overflow: ${label}`));
 const twoWallets = () =>
   record([
     wallet(
@@ -143,6 +150,132 @@ try {
     await page.getByText(OUTDATED).waitFor({ state: "detached" });
     await tradesHeading(page).waitFor();
     assert.equal(await results.getAttribute("data-outdated"), "false");
+    await context.close();
+  }
+
+  // Slice B: a sticky Analyse bar on phones; results scroll into view with focus on their heading.
+  for (const width of [320, 390]) {
+    const { context, page } = await openApp({ width, height: 800 }, { seed: twoWallets() });
+    const bar = page.locator(".analyse-bar");
+    await bar.waitFor();
+    const barButton = bar.getByRole("button", { name: "Analyse portfolio" });
+    assert.match(await bar.innerText(), /4 holdings/);
+    const box = await bar.boundingBox();
+    assert.equal(Math.round(box.y + box.height), 800, "the bar sits at the bottom of the screen");
+    assert.ok((await barButton.boundingBox()).height >= 44, "44px target");
+    assert.equal(
+      await page.getByRole("button", { name: "Analyse portfolio" }).count(),
+      1,
+      "only the bar's Analyse button is on screen on a phone",
+    );
+    assert.match(
+      await bar.evaluate((el) => getComputedStyle(el).paddingBottom),
+      /px/,
+      "safe-area inset is part of the padding",
+    );
+    await noOverflow(page, `${width}px bar`);
+    await assertAAA(page, `${width}px with the bar`);
+    await barButton.click();
+    const heading = tradesHeading(page);
+    await heading.waitFor();
+    await page.waitForFunction(() => document.activeElement?.id === "proposed-trades");
+    const top = (await heading.boundingBox()).y;
+    assert.ok(top >= 0 && top < 800, `the trades heading is on screen (${top})`);
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    const footer = await page.locator(".site-footer").boundingBox();
+    const barTop = (await bar.boundingBox()).y;
+    assert.ok(footer.y + footer.height <= barTop + 1, "the bar covers no content at the end");
+    await noOverflow(page, `${width}px results`);
+    await context.close();
+  }
+  {
+    const { context, page } = await openApp({ width: 1440, height: 900 }, { seed: twoWallets() });
+    assert.equal(await page.locator(".analyse-bar").isVisible(), false, "no bar on desktop");
+    const columns = await page.evaluate(() => {
+      const [a, b] = [...document.querySelectorAll(".workspace-grid > .bx--tile")].map((el) =>
+        el.getBoundingClientRect(),
+      );
+      return { sideBySide: b.left >= a.right - 1 };
+    });
+    assert.equal(columns.sideBySide, true, "results sit beside the inputs on desktop");
+    await context.close();
+  }
+  {
+    const { context, page } = await openApp({ width: 390, height: 800 });
+    assert.equal(
+      await page
+        .locator(".analyse-bar")
+        .getByRole("button", { name: "Analyse portfolio" })
+        .isDisabled(),
+      true,
+      "nothing to analyse yet",
+    );
+    await context.close();
+  }
+
+  // Slice B: a wallet with holdings and no cash gets a gentle hint; analysis still runs.
+  {
+    const NOCASH = "No cash to invest in this wallet, so it can only rebalance by selling to buy.";
+    const seed = record([
+      wallet(
+        "ZAR",
+        [
+          ["AAA", 5000],
+          ["BBB", 100],
+          ["CCC", 100],
+        ],
+        { amount: 0 },
+      ),
+      wallet(
+        "USD",
+        [
+          ["AAPL", 100],
+          ["MSFT", 20],
+        ],
+        { amount: 50 },
+      ),
+      wallet("ZAR", [], { name: "Spare", amount: 0 }),
+    ]);
+    const { context, page } = await openApp({ width: 1440, height: 900 }, { seed });
+    assert.equal(await card(page).getByText(NOCASH).count(), 1, "hint under the ZAR cash field");
+    assert.equal(await card(page, "USD wallet").getByText(NOCASH).count(), 0, "USD has cash");
+    assert.equal(
+      await card(page, "Spare wallet (ZAR)").getByText(NOCASH).count(),
+      0,
+      "an empty wallet has no hint",
+    );
+    assert.equal(await page.getByRole("alert").count(), 0, "a hint is not an error");
+    await analyse(page).click();
+    await tradesHeading(page).waitFor();
+    const group = page.locator("[data-results]").getByRole("region", { name: "ZAR wallet" });
+    assert.equal(await group.getByText(NOCASH).count(), 1, "hint in that wallet's trade group");
+    assert.equal(
+      await page.locator("[data-results]").getByText(NOCASH).count(),
+      1,
+      "only the ZAR group has it",
+    );
+    await context.close();
+  }
+
+  // Slice B: "Measure in" lists the wallets' currencies, is saved and feeds the analysis.
+  {
+    const { context, page } = await openApp({ width: 1440, height: 900 }, { seed: twoWallets() });
+    const measure = page.getByLabel("Measure in");
+    assert.deepEqual(await measure.locator("option").allInnerTexts(), ["ZAR", "USD"]);
+    assert.equal(await measure.inputValue(), "ZAR");
+    await page.getByText("Changes how risk is measured, not where your money sits.").waitFor();
+    await measure.selectOption("USD");
+    assert.equal((await saved(page)).homeCurrency, "USD");
+    await page.reload();
+    assert.equal(await page.getByLabel("Measure in").inputValue(), "USD", "kept after a reload");
+    await analyse(page).click();
+    await page.getByText("Measured in USD").waitFor();
+    await context.close();
+  }
+  {
+    const seed = record([wallet("ZAR", [["AAA", 10]]), wallet("USD", [])], "EUR");
+    const { context, page } = await openApp({ width: 1440, height: 900 }, { seed });
+    assert.equal(await page.getByLabel("Measure in").inputValue(), "ZAR", "no wallet uses EUR");
     await context.close();
   }
 

@@ -238,7 +238,7 @@ try {
       await assertAAA(page, `${width}px two ZAR cards`);
 
       await page.getByRole("button", { name: "Analyse portfolio" }).click();
-      await page.getByRole("button", { name: "Allow stale history for this analysis" }).click();
+      await page.getByRole("button", { name: "Use old prices anyway" }).click();
       const region = page.getByRole("region", { name: "Proposed trades" });
       await region.waitFor();
       // Both wallets are underweight, so each buys with its own cash: two groups, steps from 1.
