@@ -43,13 +43,3 @@ export async function assertTableFits(page, label) {
   assert.ok(fit.cellOver <= 0.5, `${label}: a cell ends ${fit.cellOver}px outside the table`);
   assert.ok(fit.page <= 0, `${label}: page overflows by ${fit.page}px`);
 }
-
-/** Six tickers where small sells and buys draw a fee flag on the row. */
-export const flagHoldings = [
-  { ticker: "AAA", value: 4000 },
-  { ticker: "BBB", value: 300 },
-  { ticker: "CCC", value: 120 },
-  { ticker: "DDD", value: 60 },
-  { ticker: "EEE", value: 40 },
-  { ticker: "FFF", value: 25 },
-];

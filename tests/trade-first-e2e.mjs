@@ -6,7 +6,7 @@ import { chromium } from "playwright";
 import { savedRecord } from "./fixtures/portfolio-record.mjs";
 import { historyMeta } from "./fixtures/history-meta.mjs";
 import { syntheticSessionDates } from "./fixtures/synthetic-session-dates.mjs";
-import { assertTableFits, flagHoldings, wideHoldings } from "./fixtures/trade-fit.mjs";
+import { assertTableFits, wideHoldings } from "./fixtures/trade-fit.mjs";
 
 // Needs the Vite server from docs/browser-testing.md. SHOTS_DIR saves screenshots.
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4179";
@@ -159,7 +159,7 @@ try {
     await context.close();
   }
 
-  // Cash to invest above zero with cash left over: cash, sale proceeds and left-over segments.
+  // Cash to invest above zero, sales spent in full, a cent left over: cash, sale proceeds and left-over segments.
   {
     const { context, page } = await openApp(
       { width: 320, height: 700 },
@@ -169,7 +169,7 @@ try {
         { ticker: "CCC", value: 10 },
       ],
       300,
-      { buyMinimum: 300 },
+      { buyMinimum: 1 },
     );
     await analyse(page);
     const totals = page.getByRole("group", { name: "Trade totals" });
@@ -199,9 +199,9 @@ try {
       "cash plus sales after sell fees pays for purchases, buy fees and what is left",
     );
     assert.match(name, /sales after sell fees ZAR\s[1-9]\d*\.\d\d/);
-    assert.match(name, /residual cash ZAR\s[1-9]\d*\.\d\d/);
+    assert.match(name, /residual cash ZAR\s0\.01/); // rounding cents: sales are spent in full
     assert.equal(await funding.locator(".seg").count(), 3, "one segment per funding source");
-    assert.match(await totals.innerText(), /Residual cash\sZAR\s[1-9]\d*\.\d\d/);
+    assert.match(await totals.innerText(), /Residual cash\sZAR\s0\.01/);
     assert.ok((await overflow(page)) <= 0, "no horizontal overflow");
     await context.close();
   }
@@ -219,20 +219,6 @@ try {
       if (/^\d+\s+Sell/.test(text)) assert.equal(delta, "\u2212", text);
     }
     if (shots) await page.screenshot({ path: `${shots}/${width}-eight.png`, fullPage: true });
-    await context.close();
-  }
-  // Six small tickers: fee flags stay fully visible inside the table at 320 and 360.
-  for (const width of [320, 360]) {
-    const { context, page } = await openApp({ width, height: 700 }, flagHoldings, 20, {
-      buyMinimum: 5,
-      sellMinimum: 5,
-    });
-    await analyse(page);
-    await assertTableFits(page, `${width} six tickers`);
-    const flags = page.locator("section[aria-labelledby='proposed-trades'] .flag");
-    assert.ok((await flags.count()) > 0, "the fixture draws at least one fee flag");
-    for (const flag of await flags.all()) await inView(flag, width);
-    if (shots) await page.screenshot({ path: `${shots}/${width}-six-flags.png`, fullPage: true });
     await context.close();
   }
   {

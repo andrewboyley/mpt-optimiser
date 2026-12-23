@@ -76,17 +76,17 @@
           );
           await set("Cash to invest (ZAR)", "25");
           await set("Buy fee (%)", "0.25");
-          await set("Buy minimum fee (ZAR)", "0.50");
+          await set("Buy minimum fee (ZAR)", "0.05");
           await set("Sell fee (%)", "0.40");
-          await set("Sell minimum fee (ZAR)", "1.00");
+          await set("Sell minimum fee (ZAR)", "0.05");
           const saved = JSON.parse(frame.contentWindow.localStorage.getItem("portfolio"));
           const zar = saved.wallets[0].fees;
           assert(
             saved.wallets[0].holdings.length === 2 &&
               zar.buyFee === 0.25 &&
-              zar.buyMinimum === 0.5 &&
+              zar.buyMinimum === 0.05 &&
               zar.sellFee === 0.4 &&
-              zar.sellMinimum === 1,
+              zar.sellMinimum === 0.05,
             `portfolio controls did not save expected inputs: ${JSON.stringify(saved)}`,
           );
           await click("Analyse portfolio");

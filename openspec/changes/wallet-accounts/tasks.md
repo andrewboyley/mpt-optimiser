@@ -19,3 +19,8 @@
 ## 4. Docs and verify
 
 - [x] 4.1 DESIGN.md card pattern, README, Help; `just verify`, `just browser`, `npm run lint:market`.
+
+## 5. Sell rules
+
+- [x] 5.1 Sell only to fund same-wallet buys, most overweight first; note when a holding stays above target.
+- [x] 5.2 Drop trades with a fee over 1% of value (`FEE_FLAG_RATIO` in the planner), re-plan, remove the row flag.
