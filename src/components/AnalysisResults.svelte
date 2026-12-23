@@ -7,7 +7,6 @@
     Tag,
   } from "carbon-components-svelte";
   import type { Analysis } from "../analysis";
-  import ChartsPanel from "./ChartsPanel.svelte";
   import WeightMoves from "./WeightMoves.svelte";
   import { targetMoves, weightMoves } from "../allocation-review.ts";
   import RiskReview from "./RiskReview.svelte";
@@ -54,7 +53,9 @@
       />
     </AccordionItem>
     <AccordionItem title="Charts">
-      <ChartsPanel {result} />
+      {#await import("./ChartsPanel.svelte") then { default: ChartsPanel }}
+        <ChartsPanel {result} />
+      {/await}
     </AccordionItem>
     <AccordionItem title="Risk">
       <RiskReview risk={result.risk} startDate={result.startDate} endDate={result.endDate} />
