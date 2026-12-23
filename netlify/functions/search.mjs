@@ -53,8 +53,7 @@ export async function searchYahoo(query, fetchImpl = fetch) {
 }
 
 export default async function handler(request) {
-  if (request.method !== "GET")
-    return methodNotAllowed();
+  if (request.method !== "GET") return methodNotAllowed();
   const url = new URL(request.url);
   const queries = url.searchParams.getAll("q");
   const query = queries[0]?.trim() ?? "";

@@ -196,8 +196,7 @@ export function failureResponse(error) {
 }
 
 export default async function handler(request) {
-  if (request.method !== "GET")
-    return methodNotAllowed();
+  if (request.method !== "GET") return methodNotAllowed();
   const url = new URL(request.url);
   if (
     [...url.searchParams.keys()].some((key) => key !== "symbol") ||

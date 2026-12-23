@@ -12,4 +12,4 @@
 
 ## 4. Verify
 
-- [ ] 4.1 `just verify` and `just browser` pass.
+- [x] 4.1 `just verify` and `just browser` pass.

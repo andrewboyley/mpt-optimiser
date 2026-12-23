@@ -8,8 +8,7 @@ export const config = {
 const isCurrency = (value) => /^[A-Z]{3}$/.test(value ?? "");
 
 export default async function handler(request) {
-  if (request.method !== "GET")
-    return methodNotAllowed();
+  if (request.method !== "GET") return methodNotAllowed();
   const params = new URL(request.url).searchParams;
   const base = params.get("base");
   const quote = params.get("quote");
