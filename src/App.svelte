@@ -343,7 +343,8 @@
       {#if !holdingTotal && !helpOpen}
         <section class="intro" data-intro aria-label="How it works">
           <p class="bx--type-body-02">
-            See what to buy and sell to bring your holdings back to a lower-risk mix.
+            See what to buy and sell to bring your holdings back to a lower-risk mix. Holdings stay
+            in this browser.
           </p>
           <p class="bx--type-body-01 steps">
             <span>1 Add holdings to a wallet</span> · <span>2 Set cash and fees</span> ·
