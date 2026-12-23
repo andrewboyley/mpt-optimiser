@@ -37,13 +37,13 @@ export type PlannedTradeReview = {
   orderNote: string;
   /** Present only when kind is "none". */
   noTradeMessage?: string;
-  /** Present only when sells were left out because their fee is not below their value. */
+  /** Present only when trades were left out because of their fee. */
   skippedNote?: string;
   /** Present only when a buy relies on planned sales. */
   settlementNote?: string;
   /** Present only when a currency's money cannot take its holdings to target. */
   limitedNote?: string;
-  /** The same note split by wallet id, to sit inside that wallet's section. */
+  /** The same notes split by wallet id, to sit inside that wallet's section. */
   limitedNotes: Record<string, string>;
 };
 
@@ -82,7 +82,7 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
       fromSales.set(row.currency, (fromSales.get(row.currency) ?? 0) + row.fundedBySalesAmount);
   const dependsOnSales = fromSales.size > 0;
   const list = (parts: string[]) => parts.join(", ").replace(/, ([^,]*)$/, " and $1");
-  const limitedNotes = Object.fromEntries(
+  const limitedNotes: Record<string, string> = Object.fromEntries(
     plan.limited.map((l) => {
       const wallet = plan.walletTotals.find((w) => w.id === l.walletId)!;
       const where = wallet.salesAmount > 0 ? "wallet and sales" : "wallet";
@@ -92,9 +92,31 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
       ];
     }),
   );
-  const limitedNote = plan.limited.length ? Object.values(limitedNotes).join(" ") : undefined;
+  for (const walletId of new Set(plan.aboveTarget.map((a) => a.walletId))) {
+    const name = names.get(walletId)!;
+    const above = plan.aboveTarget.filter((a) => a.walletId === walletId).map((a) => a.ticker);
+    const tickers = list(above);
+    limitedNotes[walletId] = [
+      limitedNotes[walletId],
+      `${name} wallet: ${tickers} ${above.length === 1 ? "stays" : "stay"} above target because its sale money could only sit as cash in this wallet.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
+  const limitedNote = Object.keys(limitedNotes).length
+    ? Object.values(limitedNotes).join(" ")
+    : undefined;
+  const feeSkips = plan.skipped.filter((s) => s.reason === "fee-over-1-percent");
+  const valueSkips = plan.skipped.filter((s) => s.reason === "fee-not-below-value");
   const skippedNote = plan.skipped.length
-    ? `Not planned because the estimated fee is not below the sale value: ${plan.skipped.map((s) => s.ticker).join(", ")}.`
+    ? [
+        valueSkips.length &&
+          `Not planned because the estimated fee is not below the sale value: ${valueSkips.map((s) => s.ticker).join(", ")}.`,
+        feeSkips.length &&
+          `Not planned because the estimated fee is over 1% of the trade: ${feeSkips.map((s) => s.ticker).join(", ")}.`,
+      ]
+        .filter(Boolean)
+        .join(" ")
     : undefined;
   return {
     kind: rows.length ? "ready" : "none",

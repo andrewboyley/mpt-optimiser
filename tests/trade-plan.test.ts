@@ -127,12 +127,13 @@ test("a sell whose fee equals its value nets nothing and is skipped", () => {
 });
 
 test("a skipped sell adds no proceeds: other buys are funded by cash only and cash is conserved", () => {
+  // Total R150: A 0 (R10 over), B 60 short. Sell A 10 at R0.40 is 4%, dropped. B: R50 buys 49.60 + 0.40.
   const plan = planTrades({
     holdings: { A: 10, B: 0, C: 90 },
     targetWeights: { A: 0, B: 0.4, C: 0.6 },
     currency: "ZAR",
     cashToInvest: 50,
-    feeSchedule: flat(11),
+    feeSchedule: flat(0.4),
   });
   const bought = plan.trades.reduce((sum, t) => sum + t.grossAmount + t.estimatedFeeAmount, 0);
   assert.deepEqual(
