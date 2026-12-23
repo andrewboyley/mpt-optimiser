@@ -55,6 +55,8 @@ export type WalletSection = {
   id: string;
   /** Short notes for this wallet: no cash, limits, above target, skipped trades, sale proceeds. */
   notes: string[];
+  /** Trades left out of this wallet because of their fee. */
+  skippedCount: number;
   /** Present only when the wallet has no trades. */
   emptyReason?: string;
 };
@@ -172,7 +174,12 @@ export function buildTradeReview(plan: TradePlan): PlannedTradeReview {
           : `${list(above.length ? above : ["Your holdings"])} ${above.length === 1 ? "is" : "are"} already at or above target, and money can't move to other wallets`;
       emptyReason = `No trades. ${why}${w.residualAmount > 0 ? `, so ${formatMoney(w.residualAmount, w.currency)} stays as cash` : ""}.`;
     }
-    return { id: w.id, notes: notes.filter((n) => n !== emptyReason), emptyReason };
+    return {
+      id: w.id,
+      notes: notes.filter((n) => n !== emptyReason),
+      skippedCount: skips.length,
+      emptyReason,
+    };
   });
   const cashNotes = Object.fromEntries(
     plan.walletTotals.filter((w) => w.startAmount === 0).map((w) => [w.id, noCashNote]),
