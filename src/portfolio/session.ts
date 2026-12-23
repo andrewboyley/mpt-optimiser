@@ -13,6 +13,7 @@ import {
   removeWallet,
   renameWallet,
   restoreHolding,
+  setHomeCurrency,
   updateHolding,
   type ImportRow,
   type Valid,
@@ -91,6 +92,10 @@ export class PortfolioSession {
 
   addWallet(name: string, currency: string): EditResult {
     return this.apply(addWallet(this.portfolio, name, currency));
+  }
+
+  setHomeCurrency(currency: string): EditResult {
+    return this.apply(setHomeCurrency(this.portfolio, currency));
   }
 
   renameWallet(walletId: string, name: string): EditResult {

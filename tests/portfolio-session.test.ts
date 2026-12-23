@@ -2,7 +2,12 @@ import "fake-indexeddb/auto";
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { IDBFactory } from "fake-indexeddb";
-import { PortfolioSession, PortfolioStorage, memoryStorage } from "../src/portfolio/index.ts";
+import {
+  PortfolioSession,
+  PortfolioStorage,
+  effectiveHomeCurrency,
+  memoryStorage,
+} from "../src/portfolio/index.ts";
 import { syntheticSeries } from "./fixtures/market/synthetic-series.ts";
 
 // Hand-written provider answers keyed by symbol: the add looks the symbol up through /api/history.
@@ -162,4 +167,32 @@ test("a failing store reports failed and a read-only store reports read-only", a
   broken.load(() => false);
   assert.ok(broken.readOnlyReason);
   assert.deepEqual(await broken.add(ZAR, "STX40.JO", 1, yes), { status: "read-only" });
+});
+
+test("the measuring currency is saved, limited to wallet currencies, and falls back to the first wallet's", () => {
+  const { session, reload } = fresh();
+  session.addWallet("US", "USD");
+  const usd = session.portfolio.wallets[1].id;
+  assert.equal(effectiveHomeCurrency(session.portfolio), "ZAR");
+  assert.equal(session.setHomeCurrency("USD").status, "saved");
+  assert.equal(reload().homeCurrency, "USD");
+  assert.equal(effectiveHomeCurrency(reload()), "USD");
+  assert.equal(session.setHomeCurrency("EUR").status, "invalid");
+  assert.equal(session.portfolio.homeCurrency, "USD", "a refused currency changes nothing");
+  session.removeWallet(usd);
+  assert.equal(effectiveHomeCurrency(session.portfolio), "ZAR", "no wallet uses USD any more");
+});
+
+test("import replaces holdings only: cash, fees and names stay, and a named wallet is created", async () => {
+  const { session, reload } = fresh();
+  session.edit("walletAmount", { text: "75" }, ZAR);
+  session.edit("buyFee", { text: "0.4" }, ZAR);
+  await session.add(ZAR, "STX40.JO", 10, yes);
+  const result = session.importRows([
+    { wallet: "Retirement", ticker: "SAP.DE", value: 7, currency: "EUR" },
+  ]);
+  assert.equal(result.status, "saved");
+  const [zar, retirement] = reload().wallets;
+  assert.deepEqual([zar.name, zar.amount, zar.fees.buyFee, zar.holdings.length], ["ZAR", 75, 0.4, 0]);
+  assert.deepEqual([retirement.name, retirement.amount, retirement.holdings.length], ["Retirement", 0, 1]);
 });

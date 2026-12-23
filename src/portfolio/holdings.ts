@@ -244,3 +244,16 @@ export function importHoldings(
   }
   return { ok: true, value: { ...portfolio, wallets } };
 }
+
+/** The currency risk is measured in: the saved one while a wallet still uses it, else the first wallet's. */
+export const effectiveHomeCurrency = (portfolio: Portfolio) =>
+  portfolio.wallets.some((w) => w.currency === portfolio.homeCurrency)
+    ? portfolio.homeCurrency
+    : portfolio.wallets[0].currency;
+
+/** Only a currency one of the wallets uses can be measured in. */
+export function setHomeCurrency(portfolio: Portfolio, currency: string): Valid<Portfolio> {
+  if (!portfolio.wallets.some((w) => w.currency === currency))
+    return fail(`No wallet uses ${currency}.`);
+  return { ok: true, value: { ...portfolio, homeCurrency: currency } };
+}
