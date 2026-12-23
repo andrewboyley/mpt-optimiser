@@ -77,7 +77,7 @@
       result.status === "read-only"
     )
       return false;
-    lifecycle.reset();
+    lifecycle.invalidate();
     publish();
     unsaved = result.status === "failed";
     message = unsaved ? "Unable to save in this browser. Your changes may be lost on reload." : "";
@@ -222,7 +222,7 @@
   async function analyse(refresh = false, allowStale = false) {
     const invalid = firstInvalidVisibleInput();
     if (invalid) {
-      lifecycle.reset();
+      lifecycle.invalidate();
       expand(walletOfField(invalid));
       await tick();
       await tick();
@@ -237,7 +237,7 @@
   }
   function updateLookback(event: CustomEvent<number | string | null>) {
     lookbackYears = Number(event.detail) as LookbackYears;
-    lifecycle.reset();
+    lifecycle.invalidate();
   }
   async function importCsv(event: CustomEvent<readonly File[]>) {
     const file = event.detail[0];
@@ -449,7 +449,24 @@
                   {/if}
                 {/if}
                 {#if $lifecycle.status === "success"}
-                  <AnalysisResults result={$lifecycle.analysis} bind:tradesHeading />
+                  <div
+                    class="results"
+                    class:outdated={$lifecycle.outdated}
+                    data-results
+                    data-outdated={$lifecycle.outdated}
+                  >
+                    {#if $lifecycle.outdated}
+                      <div class="outdated-note" role="status">
+                        <p class="bx--type-body-01">
+                          Your inputs changed. Analyse again to update.
+                        </p>
+                        <Button kind="tertiary" on:click={() => analyse()}>Analyse again</Button>
+                      </div>
+                    {/if}
+                    <div class="results-body">
+                      <AnalysisResults result={$lifecycle.analysis} bind:tradesHeading />
+                    </div>
+                  </div>
                 {/if}
               </Stack>
             </section>

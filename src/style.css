@@ -131,3 +131,24 @@
     align-self: flex-end;
   }
 }
+.results-body {
+  transition: filter 110ms cubic-bezier(0.2, 0, 0.38, 0.9);
+}
+/* Greyscale, not opacity, so text keeps its AAA contrast while the result reads as old. */
+.results.outdated .results-body {
+  filter: grayscale(1);
+}
+.outdated-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cds-spacing-04);
+  margin-block-end: var(--cds-spacing-05);
+  padding: var(--cds-spacing-04) var(--cds-spacing-05);
+  background: var(--cds-layer);
+  border: 1px solid var(--cds-border-strong);
+}
+.outdated-note p {
+  flex: 1 1 14rem;
+  margin: 0;
+}

@@ -69,7 +69,7 @@ async function analyse(page) {
 }
 
 try {
-  // Edit: Enter saves, the analysis clears, others are unchanged; Escape cancels; invalid is refused.
+  // Edit: Enter saves, the analysis is marked out of date, others are unchanged; Escape cancels; invalid is refused.
   {
     const { context, page } = await openApp({ width: 1440, height: 900 });
     await analyse(page);
@@ -97,10 +97,11 @@ try {
       { ticker: "BBB", value: 2500.5, currency: "ZAR" },
       holdings[2],
     ]);
+    await page.getByText("Your inputs changed. Analyse again to update.").waitFor();
     assert.equal(
       await page.getByRole("heading", { name: "Proposed trades (ZAR)" }).count(),
-      0,
-      "a value change clears the previous analysis",
+      1,
+      "a value change keeps the previous analysis, marked out of date",
     );
     await context.close();
   }

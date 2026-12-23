@@ -1,19 +1,7 @@
 {
-  "literals": [
-    "ZAR",
-    "JSE",
-    "\\.JO\\b",
-    "Johannesburg",
-    "JNB",
-    "ZAc",
-    "yahoo"
-  ],
+  "literals": ["ZAR", "JSE", "\\.JO\\b", "Johannesburg", "JNB", "ZAc", "yahoo"],
   "flags": "i",
-  "scan": [
-    "src",
-    "netlify",
-    "vite"
-  ],
+  "scan": ["src", "netlify", "vite"],
   "allowlist": [
     {
       "path": "netlify/functions/",
