@@ -133,7 +133,8 @@
   const COLLAPSED_KEY = "wallet-collapsed";
   const readCollapsed = (): Record<string, boolean> => {
     try {
-      return JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "{}") ?? {};
+      const stored = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "{}");
+      return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
     } catch {
       return {};
     }
