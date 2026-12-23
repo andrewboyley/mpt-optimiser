@@ -64,7 +64,7 @@
     >
       <svelte:fragment slot="cell" let:row let:cell>
         {#if cell.key === "ticker"}
-          {row.id}
+          {#each String(row.id).split(/(?<=\.)/) as part}{part}<wbr />{/each}
         {:else if cell.key === "value"}
           {#if editing === row.id}
             <TextInput
@@ -82,7 +82,13 @@
               on:blur={() => commit()}
             />
           {:else}
-            <span class="numeric">{formatMoney(Number(cell.value), row.currency)}</span>
+            {@const money = formatMoney(Number(cell.value), row.currency)}
+            {@const at = money.search(/\d/)}
+            <span class="numeric"
+              >{money.slice(0, at).replace("\u00a0", " ")}<span class="digits"
+                >{money.slice(at)}</span
+              ></span
+            >
           {/if}
         {:else if cell.key === "actions"}
           <div class="actions">
@@ -117,6 +123,9 @@
 {/if}
 
 <style>
+  .digits {
+    white-space: nowrap;
+  }
   .numeric {
     font-variant-numeric: tabular-nums;
   }
@@ -138,16 +147,17 @@
   .holdings :global(th) {
     padding-inline: var(--cds-spacing-03);
   }
+  .holdings :global(td:nth-child(2)),
+  .holdings :global(th:nth-child(2)) {
+    padding-inline: var(--cds-spacing-02);
+  }
   .holdings :global(td:last-child),
   .holdings :global(th:last-child) {
-    padding-inline-start: 0;
+    padding-inline: 0;
     inline-size: 1%;
   }
   .holdings :global(td) {
     white-space: normal;
-  }
-  .holdings :global(td:nth-child(2)) {
-    overflow-wrap: anywhere;
   }
   .empty {
     margin-block: var(--cds-spacing-03) var(--cds-spacing-05);
